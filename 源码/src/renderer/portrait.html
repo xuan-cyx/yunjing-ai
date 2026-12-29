@@ -273,6 +273,7 @@
   }
   #brushCursor.on { display: block; }
   #brushCursor.erase { border-style: dashed; border-color: #fca5a5; }
+  #brushCursor.protect { border-color: #5eead4; box-shadow: 0 0 0 1px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(94,234,212,0.35); }
   #brushCursor.spot { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(0,0,0,0.55); }
   .spot-dot {
     position: absolute; transform: translate(-50%, -50%);
@@ -456,6 +457,29 @@
   .section-actions .btn.sm.icon { width: 24px; height: 24px; padding: 0; }
 
   #catWrap { padding: 9px 13px 8px; border-bottom: 1px solid var(--line); }
+
+  /* Global Master Strength Bar */
+  #masterBar {
+    padding: 8px 13px 7px; border-bottom: 1px solid var(--line);
+    background: var(--bg-panel-2);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  #masterBar .m-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; }
+  #masterBar .m-label { font-weight: 600; color: var(--text); }
+  #masterBar .m-val {
+    font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 600;
+    color: var(--accent-text); background: var(--accent-soft);
+    padding: 1px 6px; border-radius: 5px; cursor: pointer;
+  }
+  #masterBar input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 4px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16); outline: none; cursor: pointer;
+  }
+  #masterBar input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--accent);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45); cursor: pointer;
+  }
   #catTabs {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
     padding: 3px; border-radius: 9px;
@@ -495,6 +519,16 @@
     border-bottom: 1px solid var(--line);
   }
   .sl-group-title { font-size: 11.5px; font-weight: 600; color: var(--text); letter-spacing: 0.2px; }
+  .sl-group-acts { display: inline-flex; align-items: center; gap: 3px; }
+  .sl-group-eye {
+    border: none; background: transparent; color: var(--text-dim);
+    cursor: pointer; padding: 2px 4px; border-radius: 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background 120ms var(--ease), color 120ms var(--ease);
+  }
+  .sl-group-eye:hover { color: #fff; background: rgba(255,255,255,0.08); }
+  .sl-group-eye.muted { color: #f87171; background: rgba(248,113,113,0.14); }
+  .sl-group.muted .sl-item, .sl-group.muted .spot-panel { opacity: 0.42; }
   .sl-group-reset {
     border: none; background: transparent; color: var(--text-mute);
     font-family: inherit; font-size: 10.5px; cursor: pointer; padding: 1px 4px; border-radius: 4px;
@@ -502,21 +536,45 @@
   .sl-group-reset:hover { color: #fff; background: rgba(255,255,255,0.08); }
 
   .sl-item { display: flex; flex-direction: column; gap: 4px; }
-  .sl-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
-  .sl-label { color: var(--text-dim); cursor: pointer; transition: color 120ms var(--ease); }
+  .sl-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; gap: 6px; }
+  .sl-label { color: var(--text-dim); cursor: pointer; transition: color 120ms var(--ease); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sl-label:hover { color: #fff; }
+  .sl-val-wrap { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+  .sl-step-btn {
+    width: 16px; height: 16px; border: 1px solid transparent; border-radius: 4px;
+    background: transparent; color: var(--text-mute);
+    font-size: 12px; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 110ms var(--ease), background 110ms var(--ease), color 110ms var(--ease);
+  }
+  .sl-item:hover .sl-step-btn, .sl-item:focus-within .sl-step-btn { opacity: 1; }
+  .sl-step-btn:hover { background: rgba(255,255,255,0.10); border-color: var(--line); color: #fff; }
   .sl-val {
     font-variant-numeric: tabular-nums;
     font-size: 11px; font-weight: 500; color: var(--text-mute);
-    min-width: 34px; padding: 1px 6px; border-radius: 5px; text-align: center;
+    min-width: 34px; padding: 1px 5px; border-radius: 5px; text-align: center;
+    cursor: text; transition: background 110ms var(--ease), color 110ms var(--ease);
   }
+  .sl-val:hover { background: rgba(255,255,255,0.08); color: #fff; }
   .sl-val.nonzero { color: var(--accent-text); background: var(--accent-soft); font-weight: 600; }
+  .sl-val.high { color: #fbbf24; background: rgba(251, 191, 36, 0.16); font-weight: 600; }
+  .sl-val-input {
+    width: 44px; height: 19px; padding: 0 4px; border-radius: 4px;
+    border: 1px solid var(--accent); background: var(--bg-elev); color: #fff;
+    font-family: inherit; font-size: 11px; font-variant-numeric: tabular-nums;
+    text-align: center; outline: none; user-select: text;
+  }
 
   .sl-track-wrap { position: relative; display: flex; align-items: center; height: 15px; }
   .sl-center-tick {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     width: 2px; height: 8px; border-radius: 1px;
     background: rgba(255, 255, 255, 0.28); pointer-events: none; z-index: 1;
+  }
+  .sl-safe-tick {
+    position: absolute; left: 60%; top: 50%; transform: translate(-50%, -50%);
+    width: 1.5px; height: 9px; border-radius: 1px;
+    background: rgba(251, 191, 36, 0.42); pointer-events: none; z-index: 1;
   }
   .sl-item input[type="range"] {
     position: relative; z-index: 2; -webkit-appearance: none;
@@ -690,9 +748,9 @@
     .btn { padding: 0 8px; font-size: 11px; gap: 4px; }
     #inspector { flex: 0 0 282px; }
     .t-sep { margin: 0; }
-    #liquifyBar { gap: 4px; padding: 4px 7px; }
-    #liquifyBar .btn.sm { padding: 0 7px; }
-    #liquifyBar .liq-ctrl input[type="range"] { width: 48px; }
+    #liquifyBar { gap: 4px; padding: 4px 7px; max-width: calc(100% - 16px); }
+    #liquifyBar .btn.sm { padding: 0 6px; font-size: 11px; }
+    #liquifyBar .liq-ctrl input[type="range"] { width: 44px; }
   }
   @media (max-width: 1050px) {
     .hide-xs { display: none !important; }
@@ -702,6 +760,10 @@
     #topbar .btn.primary svg.ico, .btn.icon svg.ico, .win-ctrls svg.ico { display: inline-block; }
     .win-ctrls { padding-left: 4px; margin-left: 2px; }
     .win-btn { width: 26px; height: 26px; }
+    #liquifyBar { gap: 3px; padding: 4px 6px; }
+    #liquifyBar .btn.sm { padding: 0 5px; font-size: 10.5px; }
+    #liquifyBar .liq-ctrl input[type="range"] { width: 38px; }
+    #liquifyBar .liq-sep { margin: 0 1px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -811,6 +873,7 @@
         <button class="btn sm" data-liq="pinch" title="按住向内收缩瘦身">收缩</button>
         <button class="btn sm" data-liq="bloat" title="按住向外膨胀放大">膨胀</button>
         <button class="btn sm" data-liq="erase" title="擦除附近的手动液化笔触">还原</button>
+        <button class="btn sm" data-liq="protect" title="涂抹保护/还原原图（修复被拉弯的背景/发丝/饰品；右键可擦除保护 · 快捷键 E）">保护原图</button>
         <span class="liq-sep"></span>
         <label class="liq-ctrl" title="画笔大小（快捷键 [ / ]）">
           <span>大小</span>
@@ -819,11 +882,11 @@
         </label>
         <label class="liq-ctrl" title="液化力度">
           <span>力度</span>
-          <input id="liqStrRange" type="range" min="10" max="100" step="1" value="45" />
-          <span id="liqStrVal" class="liq-num">45</span>
+          <input id="liqStrRange" type="range" min="10" max="100" step="1" value="35" />
+          <span id="liqStrVal" class="liq-num">35</span>
         </label>
         <span class="liq-sep"></span>
-        <button id="btnClearLiquify" class="btn sm" title="清除当前照片所有手动液化笔触" disabled>清除 (0)</button>
+        <button id="btnClearLiquify" class="btn sm" title="清除当前照片所有手动液化与保护笔触" disabled>清除 (0)</button>
       </div>
 
       <div class="zoom-group" title="缩放与中性灰底色切换">
@@ -871,11 +934,19 @@
         </div>
       </div>
 
+      <div id="masterBar" title="按比例整体缩放所有自动微调强度（不影响手动液化/保护笔触，双击归百）">
+        <div class="m-head">
+          <span class="m-label">整体强度</span>
+          <span id="masterVal" class="m-val" title="双击复位 100%">100%</span>
+        </div>
+        <input id="masterRange" type="range" min="0" max="100" step="1" value="100" />
+      </div>
+
       <div id="catWrap"><div id="catTabs"></div></div>
       <div id="sliderList"></div>
 
       <div id="inspFoot">
-        <kbd>B</kbd> 框选识脸 · <kbd>Space</kbd> 原图 · <kbd>M</kbd> 蒙版 · <kbd>1</kbd> 1:1 · <kbd>Ctrl+Z</kbd> 撤销<br />
+        <kbd>B</kbd> 框选 · <kbd>E</kbd> 保护原图 · <kbd>Space</kbd> 原图 · <kbd>M</kbd> 蒙版 · <kbd>Shift</kbd> 精调 · <kbd>Ctrl+Z</kbd> 撤销<br />
         确认后新建「云景人像微调」智能对象 + 羽化蒙版
       </div>
     </aside>
@@ -946,12 +1017,13 @@
     liquifyMode: false,
     liquifyTool: 'push',
     liquifySize: 96,
-    liquifyStrength: 45,
+    liquifyStrength: 35,
     boxSelectMode: false,
   };
 
   let renderer = null;
   let uploadedUid = null;
+  let restoreSig = '';
   let rafRender = 0;
 
   const el = (id) => document.getElementById(id);
@@ -982,6 +1054,8 @@
   const presetSel = el('presetSel');
   const presetChips = el('presetChips');
   const btnPresetDel = el('btnPresetDel');
+  const masterRange = el('masterRange');
+  const masterVal = el('masterVal');
   const catTabs = el('catTabs');
   const sliderList = el('sliderList');
   const stripList = el('stripList');
@@ -1070,6 +1144,8 @@
       faceParams: fp,
       blemishes: (item.blemishes || []).map((s) => Object.assign({}, s)),
       manualWarps: (item.manualWarps || []).map((w) => Object.assign({}, w)),
+      restoreDabs: (item.restoreDabs || []).map((d) => Object.assign({}, d)),
+      mutedSections: Object.assign({}, item.mutedSections || {}),
     };
   }
   function pushHistory(item) {
@@ -1089,8 +1165,12 @@
     item.faceParams = fp;
     item.blemishes = (snap.blemishes || []).map((s) => Object.assign({}, s));
     item.manualWarps = (snap.manualWarps || []).map((w) => Object.assign({}, w));
+    item.restoreDabs = (snap.restoreDabs || []).map((d) => Object.assign({}, d));
+    item.mutedSections = Object.assign({}, snap.mutedSections || {});
+    restoreSig = '';
     state.activePresetId = '';
     updateItemDirty(item);
+    syncMasterBar();
     renderPresets(); renderFaceUI(); renderSpotOverlay(); renderCatTabs(); renderSliders(); renderFilmstrip();
     updateLiquifyBar(); updateCurInfo(); scheduleRender(); updateUndoBtns();
   }
@@ -1126,7 +1206,9 @@
   // ===== Brush Tool Toggles & Live Cursor =====
   function updateLiquifyBar() {
     const item = currentItem();
-    const cnt = (item && item.manualWarps) ? item.manualWarps.length : 0;
+    const warpCnt = (item && item.manualWarps) ? item.manualWarps.length : 0;
+    const restCnt = (item && item.restoreDabs) ? item.restoreDabs.length : 0;
+    const cnt = warpCnt + restCnt;
     liquifyBar.classList.toggle('on', state.liquifyMode && !!item);
     document.body.classList.toggle('liquify-on', state.liquifyMode && !!item);
     liquifyBar.querySelectorAll('[data-liq]').forEach((b) => {
@@ -1186,12 +1268,17 @@
   });
   btnClearLiquify.addEventListener('click', () => {
     const cur = currentItem();
-    if (!cur || !cur.manualWarps || !cur.manualWarps.length) return;
+    if (!cur) return;
+    const hasW = !!(cur.manualWarps && cur.manualWarps.length);
+    const hasR = !!(cur.restoreDabs && cur.restoreDabs.length);
+    if (!hasW && !hasR) return;
     pushHistory(cur);
     cur.manualWarps = [];
+    cur.restoreDabs = [];
+    restoreSig = '';
     updateItemDirty(cur);
     updateLiquifyBar(); renderFilmstrip(); scheduleRender(); updateCurInfo();
-    toast('已清除手动液化笔触');
+    toast('已清除手动液化与保护笔触');
   });
 
   function currentItem() {
@@ -1204,6 +1291,25 @@
     return item.globalParams || PE.DEFAULT_PARAMS;
   }
 
+  function getEffectiveParams(item, fi) {
+    const raw = getParamsForFace(item, fi);
+    const ms = item && item.mutedSections;
+    if (!ms) return raw;
+    const hasMuted = Object.keys(ms).some((k) => ms[k]);
+    if (!hasMuted) return raw;
+    const copy = Object.assign({}, raw);
+    for (const g of PE.PARAM_GROUPS) {
+      for (const sec of (g.sections || [])) {
+        if (!ms[sec.id]) continue;
+        for (const it of sec.items) {
+          if (it.key === 'blemishSens') continue;
+          copy[it.key] = (PE.NEUTRAL_KEYS && Object.prototype.hasOwnProperty.call(PE.NEUTRAL_KEYS, it.key)) ? PE.NEUTRAL_KEYS[it.key] : 0;
+        }
+      }
+    }
+    return copy;
+  }
+
   function getEditableParams(item) {
     if (!item) return Object.assign({}, PE.DEFAULT_PARAMS);
     if (state.activeFace >= 0 && item.faces && state.activeFace < item.faces.length) {
@@ -1214,6 +1320,39 @@
     }
     return item.globalParams;
   }
+
+  function syncMasterBar() {
+    const item = currentItem();
+    const p = getEditableParams(item);
+    const v = (p && p.masterStrength != null) ? Number(p.masterStrength) : 100;
+    masterRange.value = v;
+    masterVal.textContent = Math.round(v) + '%';
+    updateSliderTrackFill(masterRange, 0, 100, v);
+  }
+
+  let masterDragArmed = false;
+  masterRange.addEventListener('pointerdown', () => { masterDragArmed = true; });
+  masterRange.addEventListener('input', () => {
+    const cur = currentItem();
+    if (!cur) return;
+    if (masterDragArmed) { masterDragArmed = false; pushHistory(cur); }
+    const v = Number(masterRange.value);
+    const target = getEditableParams(cur);
+    target.masterStrength = v;
+    masterVal.textContent = Math.round(v) + '%';
+    updateSliderTrackFill(masterRange, 0, 100, v);
+    scheduleRender();
+  });
+  const resetMaster = () => {
+    const cur = currentItem();
+    if (!cur) return;
+    pushHistory(cur);
+    getEditableParams(cur).masterStrength = 100;
+    syncMasterBar();
+    scheduleRender();
+  };
+  masterRange.addEventListener('dblclick', resetMaster);
+  masterVal.addEventListener('dblclick', resetMaster);
 
   function neutralOf(key) {
     return (PE.NEUTRAL_KEYS && Object.prototype.hasOwnProperty.call(PE.NEUTRAL_KEYS, key)) ? PE.NEUTRAL_KEYS[key] : 0;
@@ -1229,6 +1368,7 @@
     }
     if (item.blemishes && item.blemishes.some((s) => s.manual && s.enabled)) return true;
     if (item.manualWarps && item.manualWarps.length > 0) return true;
+    if (item.restoreDabs && item.restoreDabs.length > 0) return true;
     return false;
   }
 
@@ -1278,7 +1418,7 @@
       }
     }
     const bodyActive = PE.hasBodyOrFullEdits(item.globalParams) || (item.faces || []).some((_f, fi) => PE.hasBodyOrFullEdits(getParamsForFace(item, fi)));
-    const url = PE.buildMaskPreviewDataUrl(item.naturalW, item.naturalH, item.faces || [], editedFaceIndices, item.seg || null, bodyActive, legStretch, item.poses || [], item.manualWarps || []);
+    const url = PE.buildMaskPreviewDataUrl(item.naturalW, item.naturalH, item.faces || [], editedFaceIndices, item.seg || null, bodyActive, legStretch, item.poses || [], item.manualWarps || [], item.restoreDabs || []);
     maskPreviewImg.src = url;
     maskPreviewImg.classList.add('on');
   }
@@ -1301,6 +1441,7 @@
       item.faceParams = {};
     }
     updateItemDirty(item);
+    syncMasterBar();
     renderPresets();
     renderCatTabs();
     renderSliders();
@@ -1456,15 +1597,34 @@
     }
 
     const sections = g.sections || [{ id: g.id, label: g.label, items: g.items }];
+    const EYE_OPEN_SVG = '<svg class="ico xs" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_OFF_SVG = '<svg class="ico xs" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
     for (const sec of sections) {
+      const isMuted = !!(item && item.mutedSections && item.mutedSections[sec.id]);
       const card = document.createElement('div');
-      card.className = 'sl-group';
+      card.className = 'sl-group' + (isMuted ? ' muted' : '');
 
       const sh = document.createElement('div');
       sh.className = 'sl-group-head';
       const st = document.createElement('span');
       st.className = 'sl-group-title';
       st.textContent = sec.label;
+      const acts = document.createElement('div');
+      acts.className = 'sl-group-acts';
+      const eyeBtn = document.createElement('button');
+      eyeBtn.type = 'button';
+      eyeBtn.className = 'sl-group-eye' + (isMuted ? ' muted' : '');
+      eyeBtn.innerHTML = isMuted ? EYE_OFF_SVG : EYE_OPEN_SVG;
+      eyeBtn.title = isMuted ? `恢复「${sec.label}」效果` : `临时隐藏「${sec.label}」对比效果`;
+      eyeBtn.addEventListener('click', () => {
+        const cur = currentItem();
+        if (!cur) return;
+        pushHistory(cur);
+        if (!cur.mutedSections) cur.mutedSections = {};
+        cur.mutedSections[sec.id] = !cur.mutedSections[sec.id];
+        renderSliders();
+        scheduleRender();
+      });
       const sr = document.createElement('button');
       sr.type = 'button';
       sr.className = 'sl-group-reset';
@@ -1476,6 +1636,7 @@
         pushHistory(cur);
         const target = getEditableParams(cur);
         for (const it of sec.items) target[it.key] = neutralOf(it.key);
+        if (cur.mutedSections) delete cur.mutedSections[sec.id];
         state.activePresetId = '';
         updateItemDirty(cur);
         renderPresets();
@@ -1484,7 +1645,8 @@
         renderFilmstrip();
         scheduleRender();
       });
-      sh.appendChild(st); sh.appendChild(sr);
+      acts.appendChild(eyeBtn); acts.appendChild(sr);
+      sh.appendChild(st); sh.appendChild(acts);
       card.appendChild(sh);
 
       // Inside 瑕疵清理 section: embed interactive 点祛画笔 panel
@@ -1551,13 +1713,36 @@
         wrap.className = 'sl-item';
         const head = document.createElement('div'); head.className = 'sl-head';
         const lab = document.createElement('span'); lab.className = 'sl-label';
-        lab.textContent = it.label; lab.title = '双击归零';
-        const valEl = document.createElement('span');
+        lab.textContent = it.label; lab.title = '双击归零 · 拖动按住 Shift 精调';
         const neuDef = neutralOf(it.key);
-        const v = Number(params[it.key] != null ? params[it.key] : neuDef);
-        const isNeu = v === neuDef;
-        valEl.className = 'sl-val' + (isNeu ? '' : ' nonzero');
-        valEl.textContent = (v > 0 && it.min < 0 ? '+' : '') + v;
+        const isNeuKey = PE.NEUTRAL_KEYS && Object.prototype.hasOwnProperty.call(PE.NEUTRAL_KEYS, it.key);
+        const fmtVal = (n) => {
+          const rounded = Math.round(n * 2) / 2;
+          return (rounded > 0 && it.min < 0 ? '+' : '') + (Number.isInteger(rounded) ? rounded : rounded.toFixed(1));
+        };
+        let v = Number(params[it.key] != null ? params[it.key] : neuDef);
+
+        const valWrap = document.createElement('div');
+        valWrap.className = 'sl-val-wrap';
+        const btnMinus = document.createElement('button');
+        btnMinus.type = 'button'; btnMinus.className = 'sl-step-btn'; btnMinus.textContent = '−';
+        btnMinus.title = '微减 1（Shift 5 / Alt 0.5）';
+        const btnPlus = document.createElement('button');
+        btnPlus.type = 'button'; btnPlus.className = 'sl-step-btn'; btnPlus.textContent = '+';
+        btnPlus.title = '微加 1（Shift 5 / Alt 0.5）';
+
+        const valEl = document.createElement('span');
+        valEl.title = '单击直接输入数值 · 双击归零';
+        const refreshValStyle = (nv) => {
+          const neu = nv === neuDef;
+          valEl.textContent = fmtVal(nv);
+          valEl.className = 'sl-val' + (neu ? '' : ' nonzero') + (!isNeuKey && Math.abs(nv) > 75 ? ' high' : '');
+        };
+        refreshValStyle(v);
+
+        valWrap.appendChild(btnMinus);
+        valWrap.appendChild(valEl);
+        valWrap.appendChild(btnPlus);
 
         const trackWrap = document.createElement('div');
         trackWrap.className = 'sl-track-wrap';
@@ -1565,21 +1750,29 @@
           const tick = document.createElement('span');
           tick.className = 'sl-center-tick';
           trackWrap.appendChild(tick);
+        } else if (it.min === 0 && it.max === 100 && !isNeuKey) {
+          const safeTick = document.createElement('span');
+          safeTick.className = 'sl-safe-tick';
+          safeTick.title = '自然推荐区间参考线 (60)';
+          trackWrap.appendChild(safeTick);
         }
         const input = document.createElement('input');
-        input.type = 'range'; input.min = it.min; input.max = it.max; input.step = it.step || 1; input.value = v;
+        input.type = 'range'; input.min = it.min; input.max = it.max; input.step = 0.5; input.value = v;
         updateSliderTrackFill(input, it.min, it.max, v);
+
+        const clampHalf = (n) => Math.max(it.min, Math.min(it.max, Math.round(Number(n) * 2) / 2));
 
         const applyVal = (nv) => {
           const cur = currentItem();
           if (!cur) return;
+          const clamped = clampHalf(nv);
+          v = clamped;
           const target = getEditableParams(cur);
-          target[it.key] = nv;
+          target[it.key] = clamped;
           state.activePresetId = '';
-          const neu = nv === neuDef;
-          valEl.textContent = (nv > 0 && it.min < 0 ? '+' : '') + nv;
-          valEl.className = 'sl-val' + (neu ? '' : ' nonzero');
-          updateSliderTrackFill(input, it.min, it.max, nv);
+          refreshValStyle(clamped);
+          input.value = clamped;
+          updateSliderTrackFill(input, it.min, it.max, clamped);
           updateItemDirty(cur);
           renderCatTabs();
           if (it.key === 'blemishSens' && spotMetaNode) {
@@ -1594,17 +1787,81 @@
           btnPresetDel.style.display = 'none';
         };
 
+        const nudge = (dir, e) => {
+          const cur = currentItem();
+          if (!cur) return;
+          const stepAmt = e.altKey ? 0.5 : (e.shiftKey ? 5 : 1);
+          pushHistory(cur);
+          applyVal(v + dir * stepAmt);
+        };
+        btnMinus.addEventListener('click', (e) => nudge(-1, e));
+        btnPlus.addEventListener('click', (e) => nudge(1, e));
+
+        // Inline numeric editing on click
+        valEl.addEventListener('click', () => {
+          const cur = currentItem();
+          if (!cur) return;
+          const ed = document.createElement('input');
+          ed.type = 'number'; ed.className = 'sl-val-input';
+          ed.min = it.min; ed.max = it.max; ed.step = 0.5; ed.value = v;
+          let done = false;
+          const finish = (commit) => {
+            if (done) return; done = true;
+            if (commit) {
+              const num = parseFloat(ed.value);
+              if (!Number.isNaN(num)) { pushHistory(cur); applyVal(num); }
+            }
+            if (ed.parentNode) ed.parentNode.replaceChild(valEl, ed);
+          };
+          ed.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') finish(true);
+            if (e.key === 'Escape') finish(false);
+          });
+          ed.addEventListener('blur', () => finish(true));
+          valWrap.replaceChild(ed, valEl);
+          ed.focus(); ed.select();
+        });
+
         let dragSnapArmed = false;
-        input.addEventListener('pointerdown', () => { dragSnapArmed = true; });
+        let shiftAnchorRaw = null;
+        let shiftAnchorVal = null;
+        let pointerShift = false;
+        input.addEventListener('pointerdown', (e) => {
+          dragSnapArmed = true;
+          pointerShift = !!e.shiftKey;
+          shiftAnchorRaw = pointerShift ? v : null;
+          shiftAnchorVal = pointerShift ? v : null;
+        });
+        input.addEventListener('pointermove', (e) => {
+          if (e.buttons !== 1) return;
+          if (e.shiftKey && !pointerShift) {
+            pointerShift = true;
+            shiftAnchorRaw = Number(input.value);
+            shiftAnchorVal = v;
+          } else if (!e.shiftKey && pointerShift) {
+            pointerShift = false;
+            shiftAnchorRaw = null;
+            shiftAnchorVal = null;
+          }
+        });
         input.addEventListener('input', () => {
           if (dragSnapArmed) { dragSnapArmed = false; pushHistory(currentItem()); }
-          applyVal(Number(input.value));
+          const raw = Number(input.value);
+          if (pointerShift && shiftAnchorRaw != null && shiftAnchorVal != null) {
+            applyVal(shiftAnchorVal + (raw - shiftAnchorRaw) * 0.25);
+          } else {
+            applyVal(Math.round(raw));
+          }
         });
-        const resetOne = () => { pushHistory(currentItem()); input.value = neuDef; applyVal(neuDef); };
+        const endDrag = () => { pointerShift = false; shiftAnchorRaw = null; shiftAnchorVal = null; };
+        input.addEventListener('pointerup', endDrag);
+        input.addEventListener('pointercancel', endDrag);
+        const resetOne = () => { pushHistory(currentItem()); applyVal(neuDef); };
         input.addEventListener('dblclick', resetOne);
         lab.addEventListener('dblclick', resetOne);
 
-        head.appendChild(lab); head.appendChild(valEl);
+        head.appendChild(lab); head.appendChild(valWrap);
         trackWrap.appendChild(input);
         wrap.appendChild(head); wrap.appendChild(trackWrap);
         card.appendChild(wrap);
@@ -1889,11 +2146,19 @@
           item.masks ? item.masks.mask3 : null
         );
         uploadedUid = item.uid;
+        restoreSig = '__force__';
       }
-      const info = r.render(item.faces || [], (fi) => getParamsForFace(item, fi), {
+      const rd = item.restoreDabs || [];
+      const curSig = rd.length ? (rd.length + ':' + rd[0].x.toFixed(3) + ':' + rd[rd.length - 1].x.toFixed(3) + ':' + rd[rd.length - 1].y.toFixed(3)) : '0';
+      if (restoreSig !== curSig) {
+        r.updateRestoreMask(rd.length ? PE.buildRestoreMaskCanvas(item.naturalW, item.naturalH, rd) : null);
+        restoreSig = curSig;
+      }
+      const effBody = getEffectiveParams(item, -1);
+      const info = r.render(item.faces || [], (fi) => getEffectiveParams(item, fi), {
         original: state.holdOrig,
         poses: item.poses || [],
-        bodyParams: item.globalParams || {},
+        bodyParams: effBody || {},
         blemishes: item.blemishes || [],
         manualWarps: item.manualWarps || [],
       });
@@ -1958,7 +2223,8 @@
     const activeCnt = item.blemishes ? PE.filterActiveSpots(item.blemishes, getEditableParams(item).blemishSens).length : 0;
     const spTag = item.detected && activeCnt > 0 ? ` · ${activeCnt}处瑕疵` : '';
     const liqTag = item.manualWarps && item.manualWarps.length ? ` · ${item.manualWarps.length}笔液化` : '';
-    curInfo.textContent = `${item.name} · ${item.naturalW}×${item.naturalH} · ${srcTag} · ${fc}${poseTag}${spTag}${liqTag}`;
+    const rstTag = item.restoreDabs && item.restoreDabs.length ? ` · ${item.restoreDabs.length}笔保护` : '';
+    curInfo.textContent = `${item.name} · ${item.naturalW}×${item.naturalH} · ${srcTag} · ${fc}${poseTag}${spTag}${liqTag}${rstTag}`;
   }
 
   function selectItem(idx) {
@@ -1968,6 +2234,7 @@
       emptyState.style.display = 'flex';
       faceBar.classList.remove('on');
       curInfo.textContent = '';
+      syncMasterBar();
       updateCounts();
       return;
     }
@@ -1977,7 +2244,9 @@
     stage.style.display = 'block';
     origImg.src = item.dataUrl;
     uploadedUid = null;
+    restoreSig = '';
     fitZoom();
+    syncMasterBar();
     renderFaceUI(); renderSpotOverlay(); renderCatTabs(); renderSliders(); renderFilmstrip();
     updateLiquifyBar(); updateUndoBtns();
     scheduleRender(); updateCurInfo();
@@ -2077,7 +2346,7 @@
         newItems.push({
           uid: 'ps_' + d.id, source: 'ps', docId: d.id, filePath: null, name: d.name,
           dataUrl, selection: cap.selection, imgEl, naturalW: imgEl.naturalWidth, naturalH: imgEl.naturalHeight,
-          faces: [], poses: [], seg: null, blemishes: [], manualWarps: [], history: { undo: [], redo: [] }, masks: null, detected: false, checked: true,
+          faces: [], poses: [], seg: null, blemishes: [], manualWarps: [], restoreDabs: [], mutedSections: {}, history: { undo: [], redo: [] }, masks: null, detected: false, checked: true,
           globalParams: Object.assign({}, PE.DEFAULT_PARAMS), faceParams: {}, dirty: false, applied: false,
         });
       }
@@ -2099,7 +2368,7 @@
           uid: 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
           source: 'local', docId: null, filePath: f.path || null, name: f.name || '本地图片',
           dataUrl: f.dataUrl, selection: null, imgEl, naturalW: imgEl.naturalWidth, naturalH: imgEl.naturalHeight,
-          faces: [], poses: [], seg: null, blemishes: [], manualWarps: [], history: { undo: [], redo: [] }, masks: null, detected: false, checked: true,
+          faces: [], poses: [], seg: null, blemishes: [], manualWarps: [], restoreDabs: [], mutedSections: {}, history: { undo: [], redo: [] }, masks: null, detected: false, checked: true,
           globalParams: Object.assign({}, PE.DEFAULT_PARAMS), faceParams: {}, dirty: false, applied: false,
         };
         state.items.push(it); added.push(it);
@@ -2131,14 +2400,15 @@
           }
           const bodyActive = PE.hasBodyOrFullEdits(it.globalParams) || (it.faces || []).some((_f, fi) => PE.hasBodyOrFullEdits(getParamsForFace(it, fi)));
           const hasManualWarps = !!(it.manualWarps && it.manualWarps.length);
-          const rendered = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getParamsForFace(it, fi), it.masks, {
-            poses: it.poses || [], bodyParams: it.globalParams || {}, blemishes: it.blemishes || [], seg: it.seg || null,
-            manualWarps: it.manualWarps || [],
+          const hasRestore = !!(it.restoreDabs && it.restoreDabs.length);
+          const rendered = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getEffectiveParams(it, fi), it.masks, {
+            poses: it.poses || [], bodyParams: getEffectiveParams(it, -1) || {}, blemishes: it.blemishes || [], seg: it.seg || null,
+            manualWarps: it.manualWarps || [], restoreDabs: it.restoreDabs || [],
           });
           const docW = (it.selection && it.selection.right > it.selection.left) ? Math.round(it.selection.right - it.selection.left) : it.naturalW;
           const docH = (it.selection && it.selection.bottom > it.selection.top) ? Math.round(it.selection.bottom - it.selection.top) : it.naturalH;
-          const maskDataUrl = (it.faces && it.faces.length) || bodyActive || hasManualWarps
-            ? PE.exportFullResMaskDataUrl(docW, docH, it.faces || [], editedFaceIndices, it.seg || null, bodyActive, rendered.legStretch, it.poses || [], it.manualWarps || [])
+          const maskDataUrl = (it.faces && it.faces.length) || bodyActive || hasManualWarps || hasRestore
+            ? PE.exportFullResMaskDataUrl(docW, docH, it.faces || [], editedFaceIndices, it.seg || null, bodyActive, rendered.legStretch, it.poses || [], it.manualWarps || [], it.restoreDabs || [])
             : '';
           setBusy(true, `正在回贴 PS (${i + 1}/${targets.length})`, `写入图层与蒙版：${it.name}`, ((i + 0.6) / targets.length) * 100);
           const res = await window.yunjing.portrait('apply-one', {
@@ -2173,9 +2443,9 @@
         const it = targets[i];
         setBusy(true, `正在导出 (${i + 1}/${targets.length})`, it.name, (i / targets.length) * 100);
         await new Promise((r) => setTimeout(r, 10));
-        const rendered = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getParamsForFace(it, fi), it.masks, {
-          poses: it.poses || [], bodyParams: it.globalParams || {}, blemishes: it.blemishes || [], seg: it.seg || null,
-          manualWarps: it.manualWarps || [],
+        const rendered = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getEffectiveParams(it, fi), it.masks, {
+          poses: it.poses || [], bodyParams: getEffectiveParams(it, -1) || {}, blemishes: it.blemishes || [], seg: it.seg || null,
+          manualWarps: it.manualWarps || [], restoreDabs: it.restoreDabs || [],
         });
         const er = await window.yunjing.portrait('export-local', { dir: dr.dir, name: it.name, imageDataUrl: rendered.dataUrl });
         if (er && er.ok) okCount++;
@@ -2278,8 +2548,8 @@
     pushHistory(cur);
     state.activePresetId = '';
     if (state.activeFace >= 0 && cur.faces && state.activeFace < cur.faces.length) cur.faceParams[state.activeFace] = Object.assign({}, PE.DEFAULT_PARAMS);
-    else { cur.globalParams = Object.assign({}, PE.DEFAULT_PARAMS); cur.faceParams = {}; cur.manualWarps = []; }
-    updateItemDirty(cur); renderPresets(); renderCatTabs(); renderSliders(); renderFilmstrip(); updateLiquifyBar(); scheduleRender(); updateCurInfo();
+    else { cur.globalParams = Object.assign({}, PE.DEFAULT_PARAMS); cur.faceParams = {}; cur.manualWarps = []; cur.restoreDabs = []; cur.mutedSections = {}; restoreSig = ''; }
+    updateItemDirty(cur); syncMasterBar(); renderPresets(); renderCatTabs(); renderSliders(); renderFilmstrip(); updateLiquifyBar(); scheduleRender(); updateCurInfo();
     toast('已重置当前参数');
   });
   el('btnSelAll').addEventListener('click', () => { state.items.forEach((x) => { x.checked = true; }); renderFilmstrip(); });
@@ -2287,8 +2557,9 @@
   el('btnSelFaces').addEventListener('click', () => { state.items.forEach((x) => { x.checked = !!(x.faces && x.faces.length); }); renderFilmstrip(); });
   el('btnResetAll').addEventListener('click', () => {
     state.activePresetId = '';
-    state.items.forEach((x) => { pushHistory(x); x.globalParams = Object.assign({}, PE.DEFAULT_PARAMS); x.faceParams = {}; x.manualWarps = []; x.dirty = false; });
-    renderPresets(); renderCatTabs(); renderSliders(); renderFilmstrip(); updateLiquifyBar(); scheduleRender(); updateCurInfo();
+    state.items.forEach((x) => { pushHistory(x); x.globalParams = Object.assign({}, PE.DEFAULT_PARAMS); x.faceParams = {}; x.manualWarps = []; x.restoreDabs = []; x.mutedSections = {}; x.dirty = false; });
+    restoreSig = '';
+    syncMasterBar(); renderPresets(); renderCatTabs(); renderSliders(); renderFilmstrip(); updateLiquifyBar(); scheduleRender(); updateCurInfo();
     toast('已重置全部照片参数');
   });
 
@@ -2321,7 +2592,8 @@
     if (state.liquifyMode) {
       const rNorm = state.liquifySize / 900;
       diaPx = Math.max(12, 2 * rNorm * stRect.height);
-      brushCursor.className = 'on' + (state.liquifyTool === 'erase' ? ' erase' : '');
+      const cls = state.liquifyTool === 'erase' ? ' erase' : (state.liquifyTool === 'protect' ? ' protect' : '');
+      brushCursor.className = 'on' + cls;
     } else {
       const rNorm = Math.max(0.003, state.spotSize / 1200);
       diaPx = Math.max(10, 2 * rNorm * stRect.width * 1.1);
@@ -2334,9 +2606,27 @@
   }
   function applyLiquifyDab(item, nx, ny, tool) {
     if (!item.manualWarps) item.manualWarps = [];
+    if (!item.restoreDabs) item.restoreDabs = [];
     const aspect = item.naturalW / Math.max(1, item.naturalH);
     const r = Math.max(0.015, state.liquifySize / 900);
     const str = state.liquifyStrength / 100;
+    if (tool === 'protect') {
+      item.restoreDabs.push({ x: nx, y: ny, r, strength: Math.min(1, 0.35 + str * 0.65) });
+      if (item.restoreDabs.length > 160) item.restoreDabs.shift();
+      restoreSig = '';
+      return true;
+    }
+    if (tool === 'protect-erase') {
+      const prevLen = item.restoreDabs.length;
+      const rad2 = (r * 1.1) * (r * 1.1);
+      item.restoreDabs = item.restoreDabs.filter((d) => {
+        const dx = (d.x - nx) * aspect;
+        const dy = d.y - ny;
+        return (dx * dx + dy * dy) > rad2;
+      });
+      if (item.restoreDabs.length !== prevLen) { restoreSig = ''; return true; }
+      return false;
+    }
     if (tool === 'erase') {
       const prevLen = item.manualWarps.length;
       const rad2 = (r * 1.1) * (r * 1.1);
@@ -2350,15 +2640,18 @@
     if (tool === 'pinch' || tool === 'bloat') {
       item.manualWarps.push({
         mode: 1, x: nx, y: ny, r,
-        dx: (tool === 'pinch' ? -1 : 1) * (0.04 + str * 0.14), dy: 0,
+        dx: (tool === 'pinch' ? -1 : 1) * (0.014 + str * 0.062), dy: 0,
       });
-      if (item.manualWarps.length > 32) item.manualWarps.shift();
+      if (item.manualWarps.length > 64) item.manualWarps.shift();
       return true;
     }
     return false;
   }
 
   let boxDrag = null;
+  viewport.addEventListener('contextmenu', (e) => {
+    if (state.liquifyMode && state.liquifyTool === 'protect') e.preventDefault();
+  });
   viewport.addEventListener('mouseleave', () => { brushCursor.classList.remove('on'); });
   viewport.addEventListener('mousedown', (e) => {
     if (e.target.closest('#splitLine') || e.target.closest('#faceBar') || e.target.closest('#liquifyBar') || e.target.closest('#boxHintBar') || e.target.closest('.zoom-group') || e.target.closest('.face-box') || e.target.closest('.spot-dot') || e.target.closest('#emptyState')) return;
@@ -2376,16 +2669,17 @@
       selectBoxEl.classList.add('on');
       return;
     }
-    if (state.liquifyMode && e.button === 0) {
+    if (state.liquifyMode && (e.button === 0 || (e.button === 2 && state.liquifyTool === 'protect'))) {
       const r = stage.getBoundingClientRect();
       const nx = (e.clientX - r.left) / Math.max(1, r.width);
       const ny = (e.clientY - r.top) / Math.max(1, r.height);
       if (nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1) {
         pushHistory(cur);
         const rad = Math.max(0.015, state.liquifySize / 900);
-        liqStroke = { lastX: nx, lastY: ny, rad, lastDabMs: Date.now(), tool: state.liquifyTool, changed: false };
-        if (state.liquifyTool !== 'push') {
-          if (applyLiquifyDab(cur, nx, ny, state.liquifyTool)) {
+        const activeTool = (e.button === 2 && state.liquifyTool === 'protect') ? 'protect-erase' : state.liquifyTool;
+        liqStroke = { lastX: nx, lastY: ny, rad, lastDabMs: Date.now(), tool: activeTool, changed: false };
+        if (activeTool !== 'push') {
+          if (applyLiquifyDab(cur, nx, ny, activeTool)) {
             liqStroke.changed = true;
             updateItemDirty(cur); updateLiquifyBar(); renderFilmstrip(); scheduleRender(); updateCurInfo();
           }
@@ -2454,20 +2748,27 @@
       if (liqStroke.tool === 'push') {
         if (dist >= Math.max(0.008, liqStroke.rad * 0.28)) {
           if (!cur.manualWarps) cur.manualWarps = [];
-          const gain = 0.45 + (state.liquifyStrength / 100) * 1.15;
+          const gain = 0.14 + (state.liquifyStrength / 100) * 0.48;
           cur.manualWarps.push({
             mode: 0, x: liqStroke.lastX, y: liqStroke.lastY, r: liqStroke.rad,
             dx: (nx - liqStroke.lastX) * aspect * gain,
             dy: (ny - liqStroke.lastY) * gain,
           });
-          if (cur.manualWarps.length > 32) cur.manualWarps.shift();
+          if (cur.manualWarps.length > 64) cur.manualWarps.shift();
           liqStroke.lastX = nx; liqStroke.lastY = ny; liqStroke.changed = true;
           updateItemDirty(cur); updateLiquifyBar(); renderFilmstrip(); scheduleRender(); updateCurInfo();
         }
-      } else if (liqStroke.tool === 'erase') {
-        if (applyLiquifyDab(cur, nx, ny, 'erase')) {
+      } else if (liqStroke.tool === 'erase' || liqStroke.tool === 'protect-erase') {
+        if (applyLiquifyDab(cur, nx, ny, liqStroke.tool)) {
           liqStroke.lastX = nx; liqStroke.lastY = ny; liqStroke.changed = true;
           updateItemDirty(cur); updateLiquifyBar(); renderFilmstrip(); scheduleRender(); updateCurInfo();
+        }
+      } else if (liqStroke.tool === 'protect') {
+        if (dist >= Math.max(0.008, liqStroke.rad * 0.26)) {
+          if (applyLiquifyDab(cur, nx, ny, 'protect')) {
+            liqStroke.lastX = nx; liqStroke.lastY = ny; liqStroke.changed = true;
+            updateItemDirty(cur); updateLiquifyBar(); renderFilmstrip(); scheduleRender(); updateCurInfo();
+          }
         }
       } else {
         const now = Date.now();
@@ -2553,6 +2854,11 @@
     if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !e.altKey && currentItem()) {
       setBoxSelectMode(!state.boxSelectMode); return;
     }
+    if ((e.key === 'e' || e.key === 'E') && !e.ctrlKey && !e.metaKey && !e.altKey && currentItem()) {
+      if (state.liquifyMode && state.liquifyTool === 'protect') setLiquifyMode(false);
+      else { state.liquifyTool = 'protect'; setLiquifyMode(true); }
+      return;
+    }
     if (e.key === '[' || e.key === ']') {
       const dir = e.key === ']' ? 1 : -1;
       if (state.liquifyMode) {
@@ -2596,6 +2902,7 @@
 
   let initialized = false;
   async function boot(autoSyncPs) {
+    syncMasterBar();
     renderCatTabs(); renderSliders();
     if (!initialized) {
       const info = await window.yunjing.portrait('init');
