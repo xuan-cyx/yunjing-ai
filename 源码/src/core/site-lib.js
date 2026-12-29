@@ -66,6 +66,8 @@ function ensureCfg() {
   s.plibDirty = !!s.plibDirty;
   if (typeof s.plibError !== 'string') s.plibError = '';
   if (!s.plibStats || typeof s.plibStats !== 'object') s.plibStats = null;
+  if (!Array.isArray(s.cloudFavs)) s.cloudFavs = [];
+  if (!Array.isArray(s.plibSyncedFavs)) s.plibSyncedFavs = [];
   return s;
 }
 
@@ -96,7 +98,7 @@ function httpJson(urlStr, opts = {}, redirects = 0) {
     const mod = u.protocol === 'https:' ? https : http;
     const headers = Object.assign({
       'Accept': 'application/json',
-      'User-Agent': 'YunjingAI-Plugin/1.0.6',
+      'User-Agent': 'YunjingAI-Plugin/1.0.7',
     }, opts.headers || {});
     let bodyBuf = null;
     if (opts.body !== undefined) {
@@ -283,6 +285,10 @@ function currentView(includePrompts) {
   const privateCount = prompts.filter((p) => p.private).length;
   const publicCount = prompts.length - privateCount;
   const collections = c && sameAccount && Array.isArray(c.collections) ? c.collections : [];
+  let unsyncedCustomCount = 0;
+  try {
+    if (ctx.plibLoad) unsyncedCustomCount = collectUnsyncedCustomPrompts(ctx.plibLoad(), prompts).length;
+  } catch {}
   const out = {
     connected: !!s.token,
     authExpired: lastAuthExpired,
@@ -297,6 +303,8 @@ function currentView(includePrompts) {
     promptCount: prompts.length,
     publicCount,
     privateCount,
+    cloudFavs: Array.isArray(s.cloudFavs) ? s.cloudFavs.slice() : [],
+    unsyncedCustomCount,
     plib: {
       revision: s.plibRevision || 0,
       lastSync: s.plibLastSync || 0,
@@ -312,210 +320,83 @@ function currentView(includePrompts) {
   return out;
 }
 
-// ---------- 本地提示词库（分类/词条/甄选/回收站）双向合并与同步 ----------
-function buildLocalPlibSnapshot(lib) {
-  const groups = ((lib && lib.groups) || []).filter((g) => g && g.id).map((g, i) => ({
-    id: String(g.id),
-    name: String(g.name || g.id).slice(0, 40),
-    icon: g.icon ? String(g.icon).slice(0, 40) : '',
-    order: i,
-    updatedAt: Number(g.updatedAt) || 0,
-  }));
-  const deletedGroups = ((lib && lib.deletedGroups) || []).filter((d) => d && d.id).map((d) => ({
-    id: String(d.id),
-    at: Number(d.at) || 0,
-  })).slice(-120);
-  const prompts = [];
-  const factoryOverrides = {};
-  for (const p of ((lib && lib.prompts) || [])) {
-    if (!p || !p.id) continue;
-    if (isFactoryId(p.id)) {
-      if (p.fav || p.favOrder != null || p.group) {
-        factoryOverrides[String(p.id)] = {
-          fav: !!p.fav,
-          favOrder: p.favOrder != null ? Number(p.favOrder) : null,
-          group: String(p.group || 'other'),
-          updatedAt: Number(p.updatedAt) || 0,
-        };
-      }
-      continue;
-    }
-    if (!p.text) continue;
-    prompts.push({
-      id: String(p.id),
-      name: String(p.name || '未命名').slice(0, 120),
-      text: String(p.text).slice(0, 100000),
-      group: String(p.group || 'other'),
-      fav: !!p.fav,
-      favOrder: p.favOrder != null ? Number(p.favOrder) : null,
-      forge: !!p.forge,
-      presetName: p.presetName ? String(p.presetName) : '',
-      ts: Number(p.ts) || 0,
-      updatedAt: Number(p.updatedAt) || Number(p.ts) || 0,
+// ---------- 甄选收藏（data.favorites）与自建提示词（private-prompts）官方通道双向同步 ----------
+function isBuiltInPrompt(p) {
+  if (!p) return true;
+  if (isFactoryId(p.id)) return true;
+  if (/^forge_/i.test(String(p.id || ''))) return true;
+  if (p.forge) return true;
+  return false;
+}
+
+function groupNameById(localLib, gid) {
+  const gs = (localLib && Array.isArray(localLib.groups)) ? localLib.groups : [];
+  const g = gs.find((x) => x && String(x.id) === String(gid || ''));
+  return g && g.name ? String(g.name).trim() : '摄影与修图';
+}
+
+function collectUnsyncedCustomPrompts(localLib, cloudPrompts) {
+  const cloudTextSet = new Set();
+  for (const cp of (cloudPrompts || [])) {
+    if (!cp) continue;
+    const nt = normText(cp.body !== undefined ? cp.body : cp.text);
+    if (nt) cloudTextSet.add(nt);
+  }
+  const seen = new Set();
+  const out = [];
+  for (const p of ((localLib && localLib.prompts) || [])) {
+    if (!p || isBuiltInPrompt(p)) continue;
+    const text = String(p.text || '').trim();
+    const nt = normText(text);
+    if (!nt || cloudTextSet.has(nt) || seen.has(nt)) continue;
+    seen.add(nt);
+    out.push({
+      id: String(p.id || ''),
+      name: String(p.name || '未命名').trim().slice(0, 160) || '未命名',
+      category: groupNameById(localLib, p.group).slice(0, 80) || '摄影与修图',
+      body: text.slice(0, 100000),
+      format: guessPromptFmt(text),
     });
   }
-  const trash = ((lib && lib.trash) || []).filter((t) => t && t.id).map((t) => ({
-    id: String(t.id),
-    at: Number(t.delTs || t.at) || 0,
-  })).slice(-300);
-  const favs = prompts.filter((p) => p.fav).length + Object.values(factoryOverrides).filter((o) => o && o.fav).length;
-  return {
-    version: 1,
-    groups,
-    deletedGroups,
-    prompts,
-    factoryOverrides,
-    trash,
-    updatedAt: Date.now(),
-    _stats: { groups: groups.length, prompts: prompts.length, favs },
-  };
+  return out;
 }
 
-function stableSnapSig(snap) {
-  if (!snap || typeof snap !== 'object') return '';
-  return sha1(JSON.stringify({
-    g: (snap.groups || []).map((g) => [g.id, g.name, g.icon || '', g.updatedAt || 0]),
-    dg: (snap.deletedGroups || []).map((d) => [d.id, d.at || 0]),
-    p: (snap.prompts || []).map((p) => [p.id, p.name, p.text, p.group, !!p.fav, p.favOrder ?? null, p.updatedAt || 0]).sort((a, b) => a[0].localeCompare(b[0])),
-    f: Object.keys(snap.factoryOverrides || {}).sort().map((k) => {
-      const o = snap.factoryOverrides[k];
-      return [k, !!o.fav, o.favOrder ?? null, o.group || '', o.updatedAt || 0];
-    }),
-    t: (snap.trash || []).map((t) => [t.id, t.at || 0]).sort((a, b) => a[0].localeCompare(b[0])),
-  }));
-}
-
-function mergePlibWithRemote(localLib, remoteSnap) {
-  const local = localLib || { groups: [], prompts: [], trash: [], deletedGroups: [] };
-  const localSnap = buildLocalPlibSnapshot(local);
-  const rem = (remoteSnap && typeof remoteSnap === 'object') ? remoteSnap : null;
-  if (!rem || (!Array.isArray(rem.groups) && !Array.isArray(rem.prompts))) {
-    return {
-      changedLocal: false,
-      changedRemote: true,
-      direction: 'push',
-      mergedLib: local,
-      mergedSnap: Object.assign({}, localSnap, { _stats: undefined }),
-      stats: localSnap._stats,
-    };
+function mergeFavsThreeWay(remoteFavs, localFavs, lastSynced) {
+  const remSet = new Set((remoteFavs || []).map(String).filter(Boolean));
+  const locSet = new Set((localFavs || []).map(String).filter(Boolean));
+  const baseSet = new Set((lastSynced || []).map(String).filter(Boolean));
+  const merged = new Set(remSet);
+  for (const id of locSet) {
+    if (!remSet.has(id) && !baseSet.has(id)) merged.add(id);
   }
-
-  // 1) Merge deleted group tombstones
-  const delG = new Map();
-  for (const d of (localSnap.deletedGroups || [])) if (d && d.id) delG.set(d.id, Math.max(delG.get(d.id) || 0, Number(d.at) || 0));
-  for (const d of (rem.deletedGroups || [])) if (d && d.id) delG.set(d.id, Math.max(delG.get(d.id) || 0, Number(d.at) || 0));
-
-  // 2) Merge groups (union + newest updatedAt wins; respect newer tombstone)
-  const gMap = new Map();
-  const orderHints = new Map();
-  const addGroup = (g, fallbackIdx) => {
-    if (!g || !g.id) return;
-    const id = String(g.id);
-    const upd = Number(g.updatedAt) || 0;
-    const dt = delG.get(id) || 0;
-    if (dt > upd && dt > 0) return;
-    if (dt > 0 && upd >= dt) delG.delete(id);
-    const prev = gMap.get(id);
-    if (!prev || upd > (Number(prev.updatedAt) || 0)) {
-      gMap.set(id, { id, name: String(g.name || id).slice(0, 40), icon: g.icon ? String(g.icon) : undefined, updatedAt: upd });
-      if (!orderHints.has(id)) orderHints.set(id, g.order != null ? Number(g.order) : fallbackIdx);
-    }
-  };
-  (localSnap.groups || []).forEach((g, i) => addGroup(g, i));
-  (rem.groups || []).forEach((g, i) => addGroup(g, 1000 + i));
-  const mergedGroups = Array.from(gMap.values()).sort((a, b) => (orderHints.get(a.id) ?? 9999) - (orderHints.get(b.id) ?? 9999));
-  if (!mergedGroups.length) mergedGroups.push({ id: 'other', name: '其他', icon: 'other', updatedAt: Date.now() });
-  const validGroupIds = new Set(mergedGroups.map((g) => g.id));
-  const fallbackGroup = validGroupIds.has('other') ? 'other' : mergedGroups[0].id;
-
-  // 3) Merge trash tombstones (keep existing local full trash object metadata when available)
-  const localTrashById = new Map(((local.trash) || []).filter((t) => t && t.id).map((t) => [String(t.id), t]));
-  const trashAt = new Map();
-  for (const t of (localSnap.trash || [])) if (t && t.id) trashAt.set(String(t.id), Math.max(trashAt.get(String(t.id)) || 0, Number(t.at) || 0));
-  for (const t of (rem.trash || [])) if (t && t.id) trashAt.set(String(t.id), Math.max(trashAt.get(String(t.id)) || 0, Number(t.at) || 0));
-
-  // 4) Merge user prompts (union + newest updatedAt wins; tombstone wins if newer)
-  const pMap = new Map();
-  const addPrompt = (p) => {
-    if (!p || !p.id || !p.text || isFactoryId(p.id)) return;
-    const id = String(p.id);
-    const upd = Number(p.updatedAt) || Number(p.ts) || 0;
-    const dt = trashAt.get(id) || 0;
-    if (dt > upd && dt > 0) return;
-    if (dt > 0 && upd >= dt) trashAt.delete(id);
-    const prev = pMap.get(id);
-    if (!prev || upd > (Number(prev.updatedAt) || Number(prev.ts) || 0)) {
-      const grp = validGroupIds.has(p.group) ? String(p.group) : fallbackGroup;
-      const obj = {
-        id,
-        name: String(p.name || '未命名').slice(0, 120),
-        text: String(p.text),
-        group: grp,
-        fav: !!p.fav,
-        ts: Number(p.ts) || upd || Date.now(),
-        updatedAt: upd || Number(p.ts) || Date.now(),
-      };
-      if (p.favOrder != null) obj.favOrder = Number(p.favOrder);
-      if (p.forge) obj.forge = true;
-      if (p.presetName) obj.presetName = String(p.presetName);
-      pMap.set(id, obj);
-    }
-  };
-  (localSnap.prompts || []).forEach(addPrompt);
-  (rem.prompts || []).forEach(addPrompt);
-
-  // 5) Preserve local factory prompts and merge factoryOverrides
-  const factoryPrompts = ((local.prompts) || []).filter((p) => p && isFactoryId(p.id));
-  const remFac = (rem.factoryOverrides && typeof rem.factoryOverrides === 'object') ? rem.factoryOverrides : {};
-  const locFac = localSnap.factoryOverrides || {};
-  const mergedFacMap = new Map(factoryPrompts.map((p) => [String(p.id), Object.assign({}, p)]));
-  for (const fid of new Set([...Object.keys(locFac), ...Object.keys(remFac)])) {
-    const dt = trashAt.get(fid) || 0;
-    const lo = locFac[fid];
-    const ro = remFac[fid];
-    const lUpd = lo ? (Number(lo.updatedAt) || 0) : -1;
-    const rUpd = ro ? (Number(ro.updatedAt) || 0) : -1;
-    const win = rUpd > lUpd ? ro : lo;
-    const winUpd = Math.max(lUpd, rUpd);
-    if (dt > winUpd && dt > 0) { mergedFacMap.delete(fid); continue; }
-    const fp = mergedFacMap.get(fid);
-    if (fp && win) {
-      fp.fav = !!win.fav;
-      if (win.favOrder != null) fp.favOrder = Number(win.favOrder); else delete fp.favOrder;
-      if (win.group && validGroupIds.has(win.group)) fp.group = win.group;
-      fp.updatedAt = winUpd;
-    }
+  for (const id of remSet) {
+    if (!locSet.has(id) && baseSet.has(id)) merged.delete(id);
   }
-
-  const mergedPrompts = Array.from(mergedFacMap.values()).concat(Array.from(pMap.values()));
-  const mergedTrash = Array.from(trashAt.entries()).slice(-300).map(([id, at]) => {
-    const full = localTrashById.get(id);
-    return full ? Object.assign({}, full, { delTs: at }) : { id, delTs: at };
-  });
-  const mergedDeletedGroups = Array.from(delG.entries()).slice(-120).map(([id, at]) => ({ id, at }));
-
-  const mergedLib = Object.assign({}, local, {
-    groups: mergedGroups,
-    deletedGroups: mergedDeletedGroups,
-    prompts: mergedPrompts,
-    trash: mergedTrash,
-    defGroupsV1: true,
-  });
-  const nextSnap = buildLocalPlibSnapshot(mergedLib);
-  const localSig = stableSnapSig(localSnap);
-  const remoteSig = stableSnapSig(rem);
-  const nextSig = stableSnapSig(nextSnap);
-  const changedLocal = nextSig !== localSig;
-  const changedRemote = nextSig !== remoteSig;
+  let changedRemote = merged.size !== remSet.size;
+  if (!changedRemote) {
+    for (const id of merged) { if (!remSet.has(id)) { changedRemote = true; break; } }
+  }
+  let changedLocal = merged.size !== locSet.size;
+  if (!changedLocal) {
+    for (const id of merged) { if (!locSet.has(id)) { changedLocal = true; break; } }
+  }
   const direction = (changedLocal && changedRemote) ? 'both' : (changedLocal ? 'pull' : (changedRemote ? 'push' : 'same'));
-  return {
-    changedLocal,
-    changedRemote,
-    direction,
-    mergedLib,
-    mergedSnap: Object.assign({}, nextSnap, { _stats: undefined }),
-    stats: nextSnap._stats,
-  };
+  return { merged: Array.from(merged), changedRemote, changedLocal, direction };
+}
+
+function toggleCloudFav(cloudId) {
+  const id = String(cloudId || '').trim();
+  if (!id) return { ok: false, error: '无效的云端词条 ID' };
+  const s = ensureCfg();
+  const set = new Set((s.cloudFavs || []).map(String).filter(Boolean));
+  let fav = false;
+  if (set.has(id)) { set.delete(id); fav = false; }
+  else { set.add(id); fav = true; }
+  s.cloudFavs = Array.from(set);
+  s.plibDirty = true;
+  flushCfg();
+  schedulePlibPush('cloud-fav');
+  return { ok: true, id, fav, cloudFavs: s.cloudFavs.slice() };
 }
 
 async function syncLocalPlibTwoWay(reason) {
@@ -527,12 +408,29 @@ async function syncLocalPlibTwoWay(reason) {
   const uidAtStart = s.uid || '';
   const tokenAtStart = s.token;
   try {
+    const cache = loadCache();
+    const sameAccount = !!(cache && (!cache.uid || !uidAtStart || cache.uid === uidAtStart));
+    const cloudPrompts = sameAccount && Array.isArray(cache.prompts) ? cache.prompts : [];
+    const cloudIdByText = new Map();
+    for (const cp of cloudPrompts) {
+      if (!cp || !cp.id) continue;
+      const nt = normText(cp.body);
+      if (nt && !cloudIdByText.has(nt)) cloudIdByText.set(nt, String(cp.id));
+    }
+
     let lastErr = '';
+    let nextRev = s.plibRevision || 0;
+    let mergedFavs = Array.isArray(s.cloudFavs) ? s.cloudFavs.slice() : [];
+    let favDirection = 'same';
+    let changedLocal = false;
+    let favSynced = false;
+
+    // 通道 1：甄选收藏双向同步（严格只读写 /api/workspace/personal 的官方字段 data.favorites，不写入任何未知键）
     for (let attempt = 0; attempt < 3; attempt++) {
       if (attempt) await sleep(420 + attempt * 400);
       const got = await ctx.siteApi('/api/workspace/personal', { method: 'GET', timeout: 25000 });
       if (!got.ok) {
-        lastErr = got.error || '读取云端词库备份失败';
+        lastErr = got.error || '读取云端收藏失败';
         if (got.authExpired || !got.status || got.status >= 500) break;
         continue;
       }
@@ -542,45 +440,118 @@ async function syncLocalPlibTwoWay(reason) {
       const doc = got.data && typeof got.data === 'object' ? got.data : {};
       const revision = doc.revision;
       const data = doc.data && typeof doc.data === 'object' ? doc.data : {};
+      const remoteFavs = Array.isArray(data.favorites) ? data.favorites.map(String).filter(Boolean) : [];
       const localLib = ctx.plibLoad();
-      const merged = mergePlibWithRemote(localLib, data.plugin_plib);
-      let nextRev = Number(revision) || 0;
 
-      if (merged.changedRemote) {
-        const nextData = Object.assign({}, data, { plugin_plib: merged.mergedSnap });
+      // 计算当前本地收藏集合：已映射到本地词条的云端 ID 以本地 p.fav 为准，纯云端 ID 取 cfg.cloudFavs
+      const localMappedIds = new Set();
+      const localFavSet = new Set();
+      for (const p of (localLib.prompts || [])) {
+        if (!p || !p.text) continue;
+        const cid = cloudIdByText.get(normText(p.text));
+        if (!cid) continue;
+        localMappedIds.add(cid);
+        if (p.fav) localFavSet.add(cid);
+      }
+      for (const cid of (ensureCfg().cloudFavs || []).map(String).filter(Boolean)) {
+        if (!localMappedIds.has(cid)) localFavSet.add(cid);
+      }
+
+      const mergeRes = mergeFavsThreeWay(remoteFavs, Array.from(localFavSet), ensureCfg().plibSyncedFavs || []);
+      nextRev = Number(revision) || 0;
+
+      if (mergeRes.changedRemote) {
+        const nextData = Object.assign({}, data, { favorites: mergeRes.merged });
         const put = await ctx.siteApi('/api/workspace/personal', {
           method: 'PUT',
           body: { expected_revision: revision, data: nextData },
           timeout: 30000,
         });
         if (!put.ok) {
-          lastErr = put.error || '上传本地词库失败';
+          lastErr = put.error || '同步云端收藏失败';
           if (put.status === 409 || /冲突|revision|已更新|同时|变化/i.test(lastErr)) continue;
           break;
         }
         nextRev = Number(put.data && put.data.revision) || (nextRev + 1);
       }
 
-      if (merged.changedLocal) {
-        ctx.plibReplaceFromSync(merged.mergedLib);
+      mergedFavs = mergeRes.merged;
+      favDirection = mergeRes.direction;
+      const mergedSet = new Set(mergedFavs);
+      for (const p of (localLib.prompts || [])) {
+        if (!p || !p.text) continue;
+        const cid = cloudIdByText.get(normText(p.text));
+        if (!cid) continue;
+        const want = mergedSet.has(cid);
+        if (!!p.fav !== want) {
+          p.fav = want;
+          changedLocal = true;
+        }
       }
-
-      const cur = ensureCfg();
-      cur.plibRevision = nextRev;
-      cur.plibLastSync = Date.now();
-      cur.plibDirection = merged.direction;
-      cur.plibDirty = false;
-      cur.plibError = '';
-      cur.plibStats = merged.stats;
-      flushCfg();
-      dlog('本地词库双向同步完成(' + reason + ')：方向=' + merged.direction + ' 分类=' + merged.stats.groups + ' 词条=' + merged.stats.prompts + ' 甄选=' + merged.stats.favs);
-      return { ok: true, direction: merged.direction, stats: merged.stats, revision: nextRev };
+      if (changedLocal) {
+        ctx.plibReplaceFromSync(localLib);
+      }
+      favSynced = true;
+      break;
     }
+
+    if (!favSynced) {
+      const cur = ensureCfg();
+      cur.plibError = lastErr || '双向同步失败';
+      cur.plibDirty = true;
+      flushCfg();
+      return { ok: false, error: cur.plibError };
+    }
+
+    // 通道 2：真正自建且云端尚不存在的本地提示词 → 官方接口 /api/workspace/private-prompts/import
+    const latestLib = ctx.plibLoad();
+    const unsynced = collectUnsyncedCustomPrompts(latestLib, cloudPrompts);
+    let pushedCount = 0;
+    let pushErr = '';
+    if (unsynced.length > 0 && reason !== 'skip-push' && reason !== 'cloud-fav' && reason !== 'after-plib-push') {
+      for (let i = 0; i < unsynced.length; i += 100) {
+        const chunk = unsynced.slice(i, i + 100).map((it) => ({
+          name: it.name, category: it.category, body: it.body, format: it.format,
+        }));
+        const pr = await ctx.siteApi('/api/workspace/private-prompts/import', {
+          method: 'POST',
+          body: { items: chunk, collection_id: null, collection_name: '云景插件自建' },
+          timeout: 35000,
+        });
+        if (!pr.ok) {
+          pushErr = pr.error || '上传自建提示词失败';
+          break;
+        }
+        pushedCount += chunk.length;
+      }
+      if (pushedCount > 0) {
+        if (!syncRunning) setImmediate(() => { void runSync('after-plib-push'); });
+        else syncQueued = true;
+      }
+    }
+
+    const finalDir = pushedCount > 0
+      ? (changedLocal ? 'both' : 'push')
+      : favDirection;
+
     const cur = ensureCfg();
-    cur.plibError = lastErr || '双向同步失败';
-    cur.plibDirty = true;
+    cur.cloudFavs = mergedFavs.slice();
+    cur.plibSyncedFavs = mergedFavs.slice();
+    cur.plibRevision = nextRev;
+    cur.plibLastSync = Date.now();
+    cur.plibDirection = finalDir;
+    cur.plibDirty = !!pushErr;
+    cur.plibError = pushErr;
+    cur.plibStats = {
+      groups: (latestLib.groups || []).length,
+      custom: Math.max(0, unsynced.length - pushedCount),
+      pushed: pushedCount,
+      favs: mergedFavs.length,
+    };
     flushCfg();
-    return { ok: false, error: cur.plibError };
+    dlog('双向同步完成(' + reason + ')：方向=' + finalDir + ' 甄选=' + mergedFavs.length + ' 待传自建=' + unsynced.length + ' 已传=' + pushedCount + (pushErr ? ' 错误=' + pushErr : ''));
+    if (pushErr) return { ok: false, error: pushErr, direction: finalDir, stats: cur.plibStats, revision: nextRev };
+    return { ok: true, direction: finalDir, stats: cur.plibStats, revision: nextRev };
   } catch (e) {
     const msg = friendlyNet(e);
     const cur = ensureCfg();
@@ -602,7 +573,10 @@ function schedulePlibPush(reason) {
   plibPushTimer = setTimeout(() => {
     void (async () => {
       const r = await syncLocalPlibTwoWay(reason || 'local-edit');
-      emitProgress({ phase: r.ok ? 'done' : 'error', message: r.ok ? (r.direction === 'push' ? '本地改动已上传云端' : '双向同步完成') : (r.error || '上传失败'), plibOnly: true });
+      const msg = r.ok
+        ? (r.stats && r.stats.pushed > 0 ? ('已上传 ' + r.stats.pushed + ' 条自建提示词') : (r.direction === 'push' ? '甄选已同步云端' : '双向同步完成'))
+        : (r.error || '同步失败');
+      emitProgress({ phase: r.ok ? 'done' : 'error', message: msg, plibOnly: true });
     })();
   }, PLIB_PUSH_DEBOUNCE_MS);
 }
@@ -839,16 +813,18 @@ async function runSync(reason) {
     saveCache(nextCache);
     lastAuthExpired = false;
 
-    // 同步本地分类 / 自建词条 / 甄选状态到云端并合并（双向同步）
+    // 同步甄选收藏与自建提示词（双向同步；after-plib-push 仅刷新缓存，不再递归触发上传）
     let plibNote = '';
-    try {
-      const pr = await syncLocalPlibTwoWay(reason || 'site-sync');
-      if (pr && pr.ok) {
-        if (pr.direction === 'both') plibNote = ' · 本地已双向合并';
-        else if (pr.direction === 'pull') plibNote = ' · 已拉回云端本地库改动';
-        else if (pr.direction === 'push') plibNote = ' · 已上传本地库';
-      }
-    } catch {}
+    if (reason !== 'after-plib-push') {
+      try {
+        const pr = await syncLocalPlibTwoWay(reason || 'site-sync');
+        if (pr && pr.ok) {
+          if (pr.direction === 'both') plibNote = ' · 已双向合并';
+          else if (pr.direction === 'pull') plibNote = ' · 已拉回云端甄选';
+          else if (pr.direction === 'push') plibNote = (pr.stats && pr.stats.pushed > 0) ? (' · 已传' + pr.stats.pushed + '条自建') : ' · 已同步甄选';
+        }
+      } catch {}
+    }
 
     const msg = changed
       ? ('已同步 ' + prompts.length + ' 条 · ' + categories.length + ' 个分类' + syncNote + plibNote)
@@ -945,6 +921,8 @@ function logout() {
   s.plibDirty = false;
   s.plibError = '';
   s.plibStats = null;
+  s.cloudFavs = [];
+  s.plibSyncedFavs = [];
   clearTimeout(plibPushTimer);
   flushCfg();
   lastAuthExpired = false;
@@ -1018,6 +996,7 @@ function importSiteToLocal(payload) {
   }
 
   const existingTexts = new Set((lib.prompts || []).map((p) => normText(p.text)));
+  const cloudFavSet = new Set((ensureCfg().cloudFavs || []).map(String));
   let added = 0, skipped = 0;
   const now = Date.now();
   for (const sp of rawPrompts) {
@@ -1031,7 +1010,7 @@ function importSiteToLocal(payload) {
       name: String((sp && sp.name) || '未命名').trim().slice(0, 120) || '未命名',
       text,
       group: destGid,
-      fav: false,
+      fav: !!(sp && sp.id && cloudFavSet.has(String(sp.id))),
       ts: now + added,
       updatedAt: now + added,
       fromSite: true,
@@ -1056,16 +1035,17 @@ ipcMain.handle('site-lib-sync', (_e, opts) => requestSync(opts || {}));
 ipcMain.handle('site-lib-sync-plib', () => syncLocalPlibTwoWay('manual-plib'));
 ipcMain.handle('site-lib-push-prompts', (_e, payload) => pushPromptsToSite(payload || {}));
 ipcMain.handle('site-lib-import-to-local', (_e, payload) => importSiteToLocal(payload || {}));
+ipcMain.handle('site-lib-toggle-fav', (_e, id) => toggleCloudFav(id));
 ipcMain.handle('site-lib-open-site', async () => {
   const s = ensureCfg();
   try { await shell.openExternal(normalizeBase(s.base)); return { ok: true }; } catch (e) { return { ok: false, error: '打不开浏览器' }; }
 });
 ipcMain.handle('site-lib-open-panel', () => {
-  // 提示词库卡点「词库」：把提示词卡翻到站内词库面；重复广播几次，兼顾卡片刚被打开还在加载的情况
-  const ping = () => { try { if (ctx.broadcast) ctx.broadcast('site-lib-open-panel', {}); } catch {} };
-  setTimeout(ping, 80);
-  setTimeout(ping, 650);
-  setTimeout(ping, 1350);
+  // 统一收口到「提示词库」卡（已融合本地与云端）
+  try {
+    if (ctx.showCard) ctx.showCard('prompts');
+    else if (ctx.openCard) ctx.openCard('prompts');
+  } catch {}
   return { ok: true };
 });
 ipcMain.handle('open-external-url', async (_e, url) => {
@@ -1104,7 +1084,8 @@ ctx.siteLibAutoStart = () => {
 
 ctx.siteLibSyncNow = () => requestSync({ manual: true });
 ctx.siteLibSchedulePush = schedulePlibPush;
-ctx.mergePlibWithRemote = mergePlibWithRemote;
+ctx.mergeFavsThreeWay = mergeFavsThreeWay;
+ctx.collectUnsyncedCustomPrompts = collectUnsyncedCustomPrompts;
 
 // 给 AI 对话接入提示词站用：同一个登录态、同一套错误提示与 401 过期处理
 ctx.siteAuth = () => {

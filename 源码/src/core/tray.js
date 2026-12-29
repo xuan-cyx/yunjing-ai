@@ -29,7 +29,7 @@ function createTray() {
   try {
     const img = nativeImage.createFromPath(path.join(ctx.SRC, 'icon-256.png'));
     tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img.resize({ width: 32, height: 32 }));
-    tray.setToolTip('云景AI插件' + (() => { try { return ' ' + app.getVersion(); } catch (e) { return ' 1.0.6'; } })());   // 云景版：托盘悬浮提示显示 云景AI插件 + 版本号（读 package.json）
+    tray.setToolTip('云景AI插件' + (() => { try { return ' ' + app.getVersion(); } catch (e) { return ' 1.0.7'; } })());   // 云景版：托盘悬浮提示显示 云景AI插件 + 版本号（读 package.json）
     tray.on('click', () => pullFront('托盘左键'));
     tray.on('right-click', () => { try { tray.popUpContextMenu(buildMenu()); } catch (e) {} });
     try { ctx.dlog('[tray] 托盘图标已创建'); } catch (e) {}

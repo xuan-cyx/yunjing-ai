@@ -110,6 +110,7 @@ const API = {
   siteLibSyncPlib: () => ipcRenderer.invoke('site-lib-sync-plib'),
   siteLibPushPrompts: (payload) => ipcRenderer.invoke('site-lib-push-prompts', payload || {}),
   siteLibImportToLocal: (payload) => ipcRenderer.invoke('site-lib-import-to-local', payload || {}),
+  siteLibToggleFav: (id) => ipcRenderer.invoke('site-lib-toggle-fav', id),
   siteLibOpenSite: () => ipcRenderer.invoke('site-lib-open-site'),
   siteLibOpenPanel: () => ipcRenderer.invoke('site-lib-open-panel'),
   onSiteLibProgress: (cb) => ipcRenderer.on('site-lib-progress', (_e, p) => cb(p)),
