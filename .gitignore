@@ -1,0 +1,34 @@
+# Dependencies & backups
+node_modules/
+备份原版/
+_bak_*/
+
+# Binaries, packages & logs
+*.exe
+*.asar
+*.dll
+*.pdb
+*.zip
+*.7z
+*.log
+dist/
+out/
+build/
+
+# Secrets, local config & user data (NEVER commit!)
+.env
+.env.*
+orange-config.json
+chat-sessions.json
+prompt-library.json
+data/*.json
+*.keystore
+*.jks
+*.pem
+*.key
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<link rel="stylesheet" href="theme.css" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+
+  #card {
+    position: absolute; inset: calc(12px * var(--zi, 1));
+    border-radius: 22px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    color: var(--text);
+  }
+  #head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 14px 8px;
+    cursor: grab;
+  }
+  #head:active { cursor: grabbing; }
+  #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; }
+  #head .title svg { width: 16px; height: 16px; color: var(--accent-text); }
+  #head .sp { flex: 1; }
+  .hbtn {
+    -webkit-app-region: no-drag;
+    width: 26px; height: 26px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; cursor: pointer;
+    background: var(--btn-bg);
+  }
+  .hbtn:hover { background: var(--btn-bg-hover); }
+
+  #body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 0 14px 12px; }
+  #prompt {
+    flex: 1; width: 100%; resize: none; min-height: 60px;
+    border: 1px solid var(--inset-border);
+    border-radius: 14px;
+    background: var(--inset-bg);
+    color: var(--text); font-size: 13px; line-height: 1.55;
+    padding: 10px 12px; outline: none;
+    user-select: text;
+  }
+  #prompt:focus { border-color: var(--accent-border); }
+  #foot { display: flex; align-items: center; gap: 8px; }
+  #count { font-size: 10.5px; color: var(--text-dim); }
+  .sp { flex: 1; }
+  /* 转JSON/清空图标化（0904用户裁定：按钮一律线描logo不用文字/emoji） */
+  #btnClear {
+    width: 26px; height: 26px; padding: 0; flex: none;
+    border: none; border-radius: var(--r-btn, 10px);
+    display: flex; align-items: center; justify-content: center;
+    background: var(--btn-bg); color: var(--text);
+    cursor: pointer;
+  }
+  #btnClear:hover { background: var(--btn-bg-hover); color: var(--err); }
+  #btnClear svg { width: 13px; height: 13px; }
+  #btnJson {
+    width: 26px; height: 26px; padding: 0; flex: none;
+    border: none; border-radius: var(--r-btn, 10px);
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent); color: #fff;
+    cursor: pointer;
+    transition: filter 0.15s, opacity 0.15s;
+  }
+  #btnJson svg { width: 14px; height: 14px; }
+  #btnJson:hover { filter: brightness(1.15); }
+  #btnJson.busy { opacity: 0.55; cursor: default; }
+  #btnJson.busy svg { animation: jsonSpin 0.9s linear infinite; }
+  @keyframes jsonSpin { to { transform: rotate(360deg); } }
+  #btnSwap {
+    display: none;
+    height: 26px; padding: 0 12px;
+    border: 1px solid var(--accent-border); border-radius: 9px;
+    background: var(--accent-soft); color: var(--accent-text);
+    font-size: 11px; cursor: pointer;
+  }
+  #btnSwap.on { display: inline-block; }
+  #btnSwap:hover { background: var(--accent); color: #fff; }
+  #jstat { font-size: 10px; color: var(--text-dim); }
+  #jstat.err { color: var(--err); }
+  #jstat.ok { color: var(--accent-text); }
+
+  /* ---------- 翻牌：正面=提示词编辑，背面=滑块/填空控件（提示词带正则控件时可翻） ----------
+     ⚠不用3D翻转：透明窗口上常驻preserve-3d双合成层会持续闪烁+吃满GPU（实测卡死电脑），
+     改用瞬时2D压扁-弹开动效，动完隐藏面display:none，稳态就是普通单层页面 */
+  #flip { flex: 1; min-height: 0; position: relative; }
+  .face {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .face.hidden { display: none; }
+  .face.flipin { animation: flipin 0.22s ease-out; }
+  @keyframes flipin {
+    0% { transform: scaleX(0.06); opacity: 0.4; }
+    100% { transform: scaleX(1); opacity: 1; }
+  }
+  #pcTitle { font-size: 10.5px; color: var(--text-dim); letter-spacing: 1px; padding: 0 2px; }
+  #pcTitle .cnt { color: var(--accent-text); }
+  #pcList { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: min-content; gap: 6px; }
+  #pcList::-webkit-scrollbar { width: 6px; }
+  #pcList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 3px; }
+  /* 翻转钮：检测到控件才现身；在背面时点亮主题色 */
+  #btnFlip { display: none; }
+  #btnFlip.on { display: flex; }
+  #btnFlip svg { width: 14px; height: 14px; }
+  #btnFlip.back { background: var(--accent-soft); color: var(--accent-text); }
+  /* 控件面右下：清除键（0906用户裁定：正则提示词翻卡后可一键清掉并翻回正面） */
+  #pcFoot { display: flex; align-items: center; flex-shrink: 0; }
+  #pcClear {
+    width: 26px; height: 26px; padding: 0; flex: none;
+    border: none; border-radius: var(--r-btn, 10px);
+    display: flex; align-items: center; justify-content: center;
+    background: var(--btn-bg); color: var(--text);
+    cursor: pointer;
+  }
+  #pcClear:hover { background: var(--btn-bg-hover); color: var(--err); }
+  #pcClear svg { width: 13px; height: 13px; }
+  #btnSave svg { width: 13px; height: 13px; }
+  #btnSave.back { background: var(--accent-soft); color: var(--accent-text); }
+
+  /* ---------- 保存面（第三面）：命名 + 点分组logo归类 + 确定入库（0906用户裁定：保存=卡牌翻面） ----------
+     紧凑版（0906二审）：无标题无预览，分组格auto-fit自适应铺满剩余空间——卡拉多大格子跟着多大，全部按钮永远可见不滚动 */
+  #svName {
+    width: 100%; height: 30px; flex: none;
+    border: 1px solid var(--inset-border); border-radius: 9px;
+    background: var(--inset-bg); color: var(--text);
+    font-size: 12px; padding: 0 10px; outline: none; user-select: text;
+  }
+  #svName:focus { border-color: var(--accent-border); }
+  #svGroups {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 6px;
+  }
+  .gpick {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; padding: 4px 2px;
+    border-radius: 10px; background: var(--btn-bg);
+    border: 1px solid transparent; cursor: pointer; min-width: 0; min-height: 0;
+  }
+  .gpick:hover { background: var(--btn-bg-hover); }
+  .gpick.cur { background: var(--accent-soft); border-color: var(--accent-border); }
+  /* logo随格子长大：百分比宽+等比高，卡拉大按钮跟着大 */
+  .gpick svg { width: 42%; max-width: 34px; min-width: 15px; height: auto; aspect-ratio: 1/1; color: var(--text); flex-shrink: 0; }
+  .gpick.cur svg, .gpick.cur .gplab { color: var(--accent-text); }
+  .gplab { font-size: 8.5px; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #svBtns { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-shrink: 0; }
+  #svHint { font-size: 10px; color: var(--text-dim); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .svbtn {
+    height: 28px; padding: 0 14px;
+    border: none; border-radius: 10px;
+    background: var(--btn-bg); color: var(--text);
+    font-size: 11.5px; cursor: pointer; flex: none;
+  }
+  .svbtn:hover { background: var(--btn-bg-hover); }
+  .svbtn.accent { background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border); }
+  .svbtn.accent:hover { background: var(--accent); color: #fff; }
+
+  /* ---------- 云景提示词站面：同账号自动同步网站分类与修图提示词 ---------- */
+  #btnLib { position: relative; }
+  #btnLib svg { width: 14px; height: 14px; }
+  #btnLib.back { background: var(--accent-soft); color: var(--accent-text); }
+  #btnLib.syncing::after {
+    content: ''; position: absolute; right: 4px; top: 4px; width: 5px; height: 5px;
+    border-radius: 50%; background: var(--accent); animation: libPulse 1.1s ease-in-out infinite;
+  }
+  @keyframes libPulse { 0%,100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+  #faceL { gap: 6px; }
+  .libhide { display: none !important; }
+  #libBrowse, #libLogin { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  #libToolbar { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
+  #libAccBtn {
+    display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px;
+    border: 1px solid var(--inset-border); border-radius: 9px;
+    background: var(--btn-bg); color: var(--text); font-size: 10.5px;
+    cursor: pointer; max-width: 160px; flex: none; overflow: hidden; white-space: nowrap;
+  }
+  #libAccBtn:hover { background: var(--btn-bg-hover); }
+  #libAccBtn.warn { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  #libAccBtn svg { width: 12px; height: 12px; flex: none; }
+  #libAccBtn span { overflow: hidden; text-overflow: ellipsis; }
+  #libSearch {
+    flex: 1; min-width: 30px; height: 26px;
+    border: 1px solid var(--inset-border); border-radius: 9px;
+    background: var(--inset-bg); color: var(--text); font-size: 10.5px;
+    padding: 0 8px; outline: none; user-select: text;
+  }
+  #libSearch:focus { border-color: var(--accent-border); }
+  #libReload {
+    width: auto; height: 26px; padding: 0 7px; gap: 4px; flex: none;
+    border: 1px solid var(--inset-border); border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--btn-bg); color: var(--text); cursor: pointer;
+    font-size: 10px; white-space: nowrap;
+  }
+  #libReload:hover { background: var(--btn-bg-hover); }
+  #libReload svg { width: 12px; height: 12px; flex: none; }
+  #libReload span { line-height: 1; }
+  #libReload.busy { color: var(--accent-text); border-color: var(--accent-border); background: var(--accent-soft); }
+  #libReload.busy svg { animation: jsonSpin 0.9s linear infinite; }
+  #libCats { display: flex; gap: 5px; flex: none; overflow-x: auto; overflow-y: hidden; padding-bottom: 1px; scrollbar-width: none; }
+  #libCats::-webkit-scrollbar { display: none; }
+  .libcat {
+    flex: none; height: 23px; padding: 0 8px; border-radius: 8px;
+    border: 1px solid transparent; background: var(--btn-bg); color: var(--text-dim);
+    font-size: 10px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px;
+  }
+  .libcat:hover { background: var(--btn-bg-hover); color: var(--text); }
+  .libcat.cur { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  .libcat .n { opacity: .62; font-size: 9px; }
+  #libList { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+  #libList::-webkit-scrollbar { width: 5px; }
+  #libList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 3px; }
+  .libitem {
+    width: 100%; flex: none; display: flex; flex-direction: column; gap: 2px;
+    text-align: left; border: none; border-radius: 10px; padding: 6px 8px;
+    background: var(--btn-bg); color: var(--text); cursor: pointer; min-width: 0;
+  }
+  .libitem:hover { background: var(--btn-bg-hover); }
+  .libitem .t { font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .libitem .m { font-size: 9px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .libempty { font-size: 10.5px; color: var(--text-dim); padding: 10px 4px; text-align: center; line-height: 1.5; }
+  #libProg { flex: none; height: 2px; border-radius: 2px; background: rgba(255,255,255,0.08); overflow: hidden; display: none; }
+  #libProg.on { display: block; }
+  #libProg i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }
+  #libFoot { flex: none; display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: var(--text-dim); min-height: 14px; }
+  #libStatus { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #libStatus.err { color: var(--err); }
+  #libStatus.ok { color: var(--accent-text); }
+  #libCount { flex: none; opacity: .8; }
+  #libLogin { justify-content: center; gap: 7px; overflow-y: auto; padding: 2px 0; }
+  .libltitle { font-size: 12px; font-weight: 600; color: #fff; flex: none; }
+  .liblsub { font-size: 9.5px; color: var(--text-dim); line-height: 1.45; flex: none; }
+  .libinput {
+    width: 100%; height: 30px; flex: none; border: 1px solid var(--inset-border); border-radius: 9px;
+    background: var(--inset-bg); color: var(--text); font-size: 11px; padding: 0 9px; outline: none; user-select: text;
+  }
+  .libinput:focus { border-color: var(--accent-border); }
+  #libLoginRow { display: flex; align-items: center; gap: 7px; flex: none; }
+  #libLoginMsg { flex: 1; min-width: 0; font-size: 9.5px; color: var(--err); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #libLoginMsg.info { color: var(--text-dim); }
+  #libLoginBtn {
+    height: 28px; padding: 0 13px; border: none; border-radius: 9px; flex: none;
+    background: var(--accent); color: #fff; font-size: 11px; cursor: pointer;
+  }
+  #libLoginBtn:disabled { opacity: .55; cursor: default; }
+  #libLoginLinks { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex: none; }
+  #libOpenSite, #libLoginBack, #libLogout { background: none; border: none; padding: 0; color: var(--accent-text); font-size: 9.5px; cursor: pointer; }
+  #libOpenSite:hover, #libLoginBack:hover { text-decoration: underline; }
+  #libLogout { color: var(--text-dim); }
+  #libLogout:hover { color: var(--err); }
+  #libLogout.armed { color: var(--err); text-decoration: underline; }
+</style>
+</head>
+<body data-arm-id="prompt-box">
+<script src="icons.js"></script>
+<script src="param-controls.js"></script>
+<div id="card" class="lg">
+  <div id="head">
+    <span class="title"><span id="ico"></span>提示词</span>
+    <div class="sp"></div>
+    <div class="hbtn" id="btnCopy" data-pass tabindex="-1" title="一键复制当前提示词"></div>
+    <div class="hbtn" id="btnSave" data-pass tabindex="-1" title="保存提示词：翻面命名+选分组，存进提示词库"></div>
+    <div class="hbtn" id="btnLib" data-pass tabindex="-1" title="云景提示词站词库（同账号自动同步；点开可看账号与立即更新）"></div>
+    <div class="hbtn" id="btnFlip" data-pass title="翻牌：提示词 ⇄ 滑块控件"></div>
+  </div>
+  <div id="body">
+    <div id="flip">
+        <div class="face" id="faceF">
+          <textarea id="prompt" placeholder="描述你想生成的画面…（自动保存，生成时AI生图卡片会读取这里的内容）"></textarea>
+          <div id="foot">
+            <span id="count">0 字</span>
+            <span id="jstat"></span>
+            <span class="sp"></span>
+            <button id="btnSwap" tabindex="-1" title="在转换前的原文和转换后的JSON之间切换（两边都可编辑，各自记住）"></button>
+            <button id="btnJson" tabindex="-1" title="转JSON：把上面的自然语言需求转成JSON格式提示词（用AI对话配置的模型+内置语料工法）"></button>
+            <button id="btnClear" tabindex="-1" title="清空提示词"></button>
+          </div>
+        </div>
+        <div class="face hidden" id="faceB">
+          <div id="pcTitle">控件 <span class="cnt" id="pcCnt"></span> · 右上⇄翻回提示词</div>
+          <div id="pcList"></div>
+          <div id="pcFoot">
+            <span class="sp"></span>
+            <button id="pcClear" data-pass tabindex="-1" title="清除提示词并翻回正面"></button>
+          </div>
+        </div>
+        <div class="face hidden" id="faceS">
+          <input id="svName" data-nodrag placeholder="给它起个名字（留空=取内容前12字）" />
+          <div id="svGroups" data-pass></div>
+          <div id="svBtns">
+            <span id="svHint">保存提示词 · 点logo选分组</span>
+            <button class="svbtn" id="svCancel" data-pass tabindex="-1">取消</button>
+            <button class="svbtn accent" id="svOk" data-pass tabindex="-1">保存</button>
+          </div>
+        </div>
+        <div class="face hidden" id="faceL">
+          <div id="libBrowse">
+            <div id="libToolbar">
+              <button id="libAccBtn" data-pass tabindex="-1" title="云景提示词站账号"></button>
+              <input id="libSearch" data-nodrag placeholder="搜索提示词…" autocomplete="off" />
+              <button id="libReload" data-pass tabindex="-1" title="立即联网检查网站更新"></button>
+            </div>
+            <div id="libCats" data-pass></div>
+            <div id="libList" data-pass></div>
+            <div id="libProg"><i></i></div>
+            <div id="libFoot"><span id="libStatus">正在读取本地词库…</span><span id="libCount"></span></div>
+          </div>
+          <div id="libLogin" class="libhide">
+            <div class="libltitle">登录云景提示词站</div>
+            <div class="liblsub">和网站同一个账号；登录后自动同步全部分类与修图提示词。自动检查：打开插件约 1 秒后先检查一次，之后每 15 分钟后台检查；打开词库时也会检查。只保存登录令牌、不保存密码。</div>
+            <input id="libAcc" class="libinput" data-nodrag placeholder="网站账号或 8 位 UID" autocomplete="username" />
+            <input id="libPwd" class="libinput" data-nodrag type="password" placeholder="网站密码（不会保存）" autocomplete="current-password" />
+            <div id="libLoginRow">
+              <span id="libLoginMsg"></span>
+              <button id="libLoginBtn" data-pass tabindex="-1">登录并同步</button>
+            </div>
+            <div id="libLoginLinks">
+              <button id="libOpenSite" data-pass tabindex="-1">打开提示词站 ↗</button>
+              <button id="libLogout" class="libhide" data-pass tabindex="-1">退出当前账号</button>
+              <button id="libLoginBack" class="libhide" data-pass tabindex="-1">返回词库</button>
+            </div>
+          </div>
+        </div>
+    </div>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  $('ico').innerHTML = window.YUNJING_ICONS['prompt-box'];
+
+  const ta = $('prompt');
+  function updateCount() { $('count').textContent = ta.value.length + ' 字'; }
+
+  // ---------- 一键复制提示词（复制成功按钮短暂变√）----------
+  const btnCopy = $('btnCopy');
+  const I_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const I_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="20 6 9 17 4 12"/></svg>';
+  btnCopy.innerHTML = I_COPY;
+  let copyBackTimer = null;
+  btnCopy.addEventListener('click', async () => {
+    const text = ta.value;
+    if (!text) { jmsg('提示词是空的', 'err'); setTimeout(() => jmsg(''), 1500); return; }
+    try { await navigator.clipboard.writeText(text); } catch (e) {
+      // 剪贴板API偶发被焦点策略拒绝：退回execCommand老路
+      try { ta.select(); document.execCommand('copy'); window.getSelection().removeAllRanges(); } catch (_) {}
+    }
+    btnCopy.innerHTML = I_CHECK;
+    clearTimeout(copyBackTimer);
+    copyBackTimer = setTimeout(() => { btnCopy.innerHTML = I_COPY; }, 1200);
+  });
+
+  // ---------- 翻牌控件面：@param滑块/【填空】在本卡背面（Beta反馈P1第6条+翻牌交互） ----------
+  // 与独立滑块卡写的是同一份config.gen.ctl（两卡同开时后写者胜）
+  const pcList = $('pcList'), pcCnt = $('pcCnt');
+  const flip = $('flip'), btnFlip = $('btnFlip');
+  btnFlip.innerHTML = window.YUNJING_ICONS.params;
+  let pcCtl = { params: {}, blanks: {} };
+  let pcSig = null;
+  let pcCount = 0;
+  let pcSaveTimer = null;
+  function pcSave() {
+    clearTimeout(pcSaveTimer);
+    pcSaveTimer = setTimeout(() => window.yunjing.setConfig({ gen: { ctl: pcCtl } }), 300);
+  }
+  let flipped = false;
+  let libOpen = false;
+  const btnLib = $('btnLib');
+  function setFlipped(on) {
+    on = !!on && pcCount > 0;
+    if (on === flipped && !svOpen && !libOpen) return;
+    flipped = on;
+    btnFlip.classList.toggle('back', on);
+    if (svOpen) { svOpen = false; btnSaveEl.classList.remove('back'); }   // 控件翻面顶掉保存面
+    if (libOpen) { libOpen = false; btnLib.classList.remove('back'); }     // 控件翻面顶掉词站面
+    const showEl = on ? $('faceB') : $('faceF');
+    showFace(showEl);
+    if (on) ta.blur();   // 翻到背面时正面输入框不能还握着焦点（不然打字打进看不见的框）
+  }
+  btnFlip.addEventListener('click', () => { if (!flipped) closeSaveFace(); setFlipped(!flipped); });
+
+  // ---------- 保存面：命名+分组入库（复用压扁-弹开翻面；分组logo与提示词库同一套PLIB_ICONS） ----------
+  const btnSaveEl = $('btnSave');
+  btnSaveEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
+  const PI = window.PLIB_ICONS || {};
+  let svOpen = false, svGid = null, svGroupsCache = [];
+  function faceEl() { return svOpen ? $('faceS') : libOpen ? $('faceL') : (flipped ? $('faceB') : $('faceF')); }
+  function showFace(el) {
+    for (const f of [$('faceF'), $('faceB'), $('faceS'), $('faceL')]) if (f !== el) f.classList.add('hidden');
+    el.classList.remove('hidden');
+    el.classList.remove('flipin');
+    void el.offsetWidth;
+    el.classList.add('flipin');
+  }
+  function groupIconOf(grp) {
+    if (grp.icon && PI[grp.icon]) return PI[grp.icon];
+    if (grp.id === 'factory') return window.YUNJING_ICONS.brand;
+    return PI.tag || '';
+  }
+  function renderSvGroups() {
+    const box = $('svGroups');
+    box.innerHTML = '';
+    svGroupsCache.forEach((grp) => {
+      const el = document.createElement('div');
+      el.className = 'gpick' + (svGid === grp.id ? ' cur' : '');
+      el.setAttribute('data-pass', '');
+      el.setAttribute('data-nodrag', '');
+      el.innerHTML = groupIconOf(grp) + '<span class="gplab"></span>';
+      el.querySelector('.gplab').textContent = grp.name || grp.id;
+      el.title = grp.name || grp.id;
+      el.addEventListener('click', () => { svGid = grp.id; renderSvGroups(); });
+      box.appendChild(el);
+    });
+  }
+  async function openSaveFace() {
+    const text = ta.value.trim();
+    if (!text) { jmsg('提示词是空的，没东西可存', 'err'); setTimeout(() => jmsg(''), 2000); return; }
+    const lib = await window.yunjing.plibGet();
+    svGroupsCache = (lib.groups || []).filter((g) => g.id !== 'forge');   // F组=Forge预设专属，普通词条不进
+    if (!svGroupsCache.length) svGroupsCache = [{ id: 'other', name: '其他', icon: 'other' }];
+    if (!svGid || !svGroupsCache.find((g) => g.id === svGid)) svGid = (svGroupsCache.find((g) => g.id === 'other') || svGroupsCache[0]).id;
+    $('svName').value = '';
+    svOpen = true;
+    btnSaveEl.classList.add('back');
+    renderSvGroups();
+    showFace($('faceS'));
+    ta.blur();
+    $('svName').focus();
+  }
+  function closeLib() {
+    if (!libOpen) return;
+    libOpen = false;
+    btnLib.classList.remove('back');
+    showFace(flipped && pcCount > 0 ? $('faceB') : $('faceF'));
+  }
+  function closeSaveFace() {
+    if (!svOpen) return;
+    svOpen = false;
+    btnSaveEl.classList.remove('back');
+    showFace(flipped && pcCount > 0 ? $('faceB') : $('faceF'));
+  }
+  btnSaveEl.addEventListener('click', () => {
+    if (svOpen) { closeSaveFace(); return; }
+    closeLib();
+    openSaveFace();
+  });
+  $('svCancel').addEventListener('click', closeSaveFace);
+  $('svName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('svOk').click(); });
+  $('svOk').addEventListener('click', async () => {
+    const text = ta.value.trim();
+    if (!text) { closeSaveFace(); return; }
+    // 取最新库再写（plibSet=整库替换，拿旧快照写会吞掉别的卡刚保存的词条）
+    const lib = await window.yunjing.plibGet();
+    const gid = lib.groups.find((g) => g.id === svGid) ? svGid : 'other';
+    lib.prompts.push({
+      id: 'p' + Date.now(),
+      name: $('svName').value.trim() || text.slice(0, 12),
+      text, group: gid, fav: false, ts: Date.now(),
+    });
+    await window.yunjing.plibSet(lib);
+    const gname = (lib.groups.find((g) => g.id === gid) || {}).name || gid;
+    closeSaveFace();
+    jmsg('✓ 已存入「' + gname + '」', 'ok');
+    setTimeout(() => jmsg(''), 3000);
+    try {
+      const lg = document.querySelector('.lg');
+      let ring = lg.querySelector(':scope > .glowring:not(.loop)');
+      if (!ring) { ring = document.createElement('div'); ring.className = 'glowring'; lg.appendChild(ring); }
+      ring.classList.remove('once'); void ring.offsetWidth; ring.classList.add('once');
+    } catch (_) {}
+  });
+  // autoFlip=true：外部填入带控件的提示词时自动翻到控件面（正在打字时不抢）
+  function renderControls(text, autoFlip) {
+    const sig = window.YUNJING_PARAM_CTL.signature(text);
+    if (sig !== pcSig) {
+      pcSig = sig;
+      pcCount = window.YUNJING_PARAM_CTL.render(pcList, text, pcCtl, pcSave).count;
+      btnFlip.classList.toggle('on', pcCount > 0);
+      pcCnt.textContent = pcCount ? pcCount + '个' : '';
+      if (!pcCount) setFlipped(false);
+    }
+    if (autoFlip && pcCount > 0 && !(document.hasFocus() && document.activeElement === ta)) setFlipped(true);
+  }
+
+  // 输入防抖自动保存到 config.gen.prompt（AI生图卡生成时实时读取）
+  let saveTimer = null;
+  ta.addEventListener('input', () => {
+    updateCount();
+    renderControls(ta.value);   // 控件集合变了才重建（签名跳过）
+    if (pair) pair[pmode] = ta.value;   // 编辑同步进当前显示的那个版本
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      window.yunjing.setConfig({ gen: { prompt: ta.value } });
+      if (pair) savePair();
+    }, 300);
+  });
+
+  $('btnClear').addEventListener('click', () => {
+    ta.value = '';
+    updateCount();
+    renderControls('');
+    window.yunjing.setConfig({ gen: { prompt: '' } });
+    clearPair();
+  });
+
+  // 控件面右下的清除键：清提示词+翻回正面（正则/滑块预设用完一键收场，0906用户裁定）
+  $('pcClear').innerHTML = window.YUNJING_ICONS.trash;
+  $('pcClear').addEventListener('click', () => {
+    ta.value = '';
+    updateCount();
+    renderControls('');   // 控件清零→setFlipped(false)在renderControls里自动翻回正面
+    window.yunjing.setConfig({ gen: { prompt: '' } });
+    clearPair();
+  });
+
+  // ---------- 转JSON：框里的自然语言→语料工法JSON提示词→原地替换（走AI对话配置的渠道模型） ----------
+  // 转换后保留"原文↔JSON"双版本，⇄按钮快速切换，两边各自可编辑各自记住
+  const btnJson = $('btnJson'), btnSwap = $('btnSwap'), jstat = $('jstat');
+  // 按钮图标化（0904用户裁定）：转JSON=花括号，转换中=旋转弧；清空=垃圾桶
+  const I_JSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1"/><path d="M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/></svg>';
+  const I_SPIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>';
+  btnJson.innerHTML = I_JSON;
+  $('btnClear').innerHTML = window.YUNJING_ICONS.trash;
+  let pair = null;      // {src:原文, json:成品}
+  let pmode = 'json';   // 当前显示的是哪一边
+  function jmsg(text, cls) {
+    jstat.textContent = text || '';
+    jstat.className = cls || '';
+  }
+  function syncSwapBtn() {
+    btnSwap.classList.toggle('on', !!pair);
+    if (pair) btnSwap.textContent = pmode === 'json' ? '⇄ 原文' : '⇄ JSON';
+  }
+  function savePair() {
+    window.yunjing.setConfig({ gen: { jsonPair: pair ? { src: pair.src, json: pair.json, mode: pmode } : null } });
+  }
+  function clearPair() {
+    pair = null;
+    syncSwapBtn();
+    savePair();
+  }
+  btnSwap.addEventListener('click', () => {
+    try { window.yunjing.glassLog('[jswap] 点击 pair=' + !!pair + ' pmode=' + pmode); } catch (_) {}
+    if (!pair) return;
+    pmode = pmode === 'json' ? 'src' : 'json';
+    ta.value = pair[pmode];
+    updateCount();
+    renderControls(ta.value);
+    window.yunjing.setConfig({ gen: { prompt: ta.value } });   // 显示哪边，生成就用哪边
+    syncSwapBtn();
+    savePair();
+  });
+  btnJson.addEventListener('click', async () => {
+    if (btnJson.classList.contains('busy')) return;
+    const raw = ta.value.trim();
+    if (!raw) { jmsg('先写一句自然语言需求', 'err'); setTimeout(() => jmsg(''), 2500); return; }
+    btnJson.classList.add('busy');
+    btnJson.innerHTML = I_SPIN;
+    jmsg('按语料工法转换中，稍等…');
+    try {
+      const r = await window.yunjing.chatToJson(raw);
+      if (r.ok && r.prompt) {
+        pair = { src: raw, json: r.prompt };
+        pmode = 'json';
+        ta.value = r.prompt;
+        updateCount();
+        renderControls(r.prompt, true);   // 转出的JSON带控件→自动翻到控件面
+        window.yunjing.setConfig({ gen: { prompt: r.prompt } });
+        syncSwapBtn();
+        savePair();
+        jmsg('✓ 转换完成（' + r.prompt.length + '字）', 'ok');
+        setTimeout(() => jmsg(''), 4000);
+      } else {
+        jmsg('✗ ' + (r.error || '转换失败'), 'err');
+      }
+    } catch (e) {
+      jmsg('✗ ' + (e.message || String(e)), 'err');
+    } finally {
+      btnJson.classList.remove('busy');
+      btnJson.innerHTML = I_JSON;
+    }
+  });
+
+  (async () => {
+    const cfg = await window.yunjing.getConfig();
+    ta.value = (cfg.gen && cfg.gen.prompt) || '';
+    updateCount();
+    // 内联控件：已调值从config恢复后首渲
+    pcCtl = (cfg.gen && cfg.gen.ctl) || { params: {}, blanks: {} };
+    if (!pcCtl.params) pcCtl.params = {};
+    if (!pcCtl.blanks) pcCtl.blanks = {};
+    renderControls(ta.value, true);   // 启动时提示词已带控件→直接亮控件面
+    // 恢复上次的原文↔JSON双版本
+    const jp = cfg.gen && cfg.gen.jsonPair;
+    if (jp && jp.src != null && jp.json != null) {
+      pair = { src: jp.src, json: jp.json };
+      pmode = (jp.mode === 'src') ? 'src' : 'json';
+      // 当前内容和记录的哪边都对不上=已被外部改写，双版本作废
+      if (ta.value !== pair.src && ta.value !== pair.json) pair = null;
+      syncSwapBtn();
+    }
+  })();
+
+  // 提示词库来源标记（0904机制）：库里点击的填入，带控件就优先翻到滑块/正则面
+  let libFillAt = 0;
+  if (window.yunjing.onPromptLibFill) window.yunjing.onPromptLibFill(() => { libFillAt = Date.now(); });
+
+  // 进度卡/提示词库/甄选"点击填入"等外部改动实时同步进来
+  // 注意：activeElement在窗口失焦后仍指向输入框，必须配合hasFocus判断，否则同步被永久跳过
+  if (window.yunjing.onGenVars) {
+    window.yunjing.onGenVars((g) => {
+      if (g && typeof g.prompt === 'string' && g.prompt !== ta.value
+          && !(document.hasFocus() && document.activeElement === ta)) {
+        ta.value = g.prompt;
+        updateCount();
+        // 提示词库点击（0904用户裁定）：带滑块/正则控件的预设优先翻控件面直接调参；
+        // 其他外部来源（进度卡/聊天贴回/甄选）维持坑49裁定停正面，看得见"到货"
+        const fromLib = Date.now() - libFillAt < 1500;
+        libFillAt = 0;
+        renderControls(g.prompt, fromLib);
+        if (!fromLib) setFlipped(false);
+        try {
+          const lg = document.querySelector('.lg');
+          let ring = lg.querySelector(':scope > .glowring:not(.loop)');
+          if (!ring) { ring = document.createElement('div'); ring.className = 'glowring'; lg.appendChild(ring); }
+          ring.classList.remove('once'); void ring.offsetWidth; ring.classList.add('once');
+        } catch (_) {}
+        // 外部填入（提示词库/聊天贴回等）：与双版本任一边都不同=换了内容，双版本作废
+        if (pair) {
+          if (g.prompt === pair.src) { pmode = 'src'; syncSwapBtn(); }
+          else if (g.prompt === pair.json) { pmode = 'json'; syncSwapBtn(); }
+          else clearPair();
+        }
+      }
+      // 独立滑块卡也在写ctl：不在本卡输入时跟随最新值（自己写入的回声无害——对象内容一致）
+      if (g && g.ctl && !(document.hasFocus() && pcList.contains(document.activeElement))) {
+        pcCtl = g.ctl;
+        if (!pcCtl.params) pcCtl.params = {};
+        if (!pcCtl.blanks) pcCtl.blanks = {};
+        pcSig = null;   // 强制重渲，控件值刷新为最新
+        renderControls(ta.value);
+      }
+    });
+  }
+
+  // 0919 进度卡/聊天等"点击填入提示词"专用强制信号：无视焦点状态、无视门禁，直接覆盖
+  // （用户主动点击=明确意图，优先级最高；修复"打开别的图时点进度卡提示词填不进去"）
+  if (window.yunjing.onPromptForceFill) {
+    window.yunjing.onPromptForceFill((txt) => {
+      if (typeof txt === 'string' && txt !== ta.value) {
+        ta.value = txt;
+        updateCount();
+        renderControls(txt, false);   // 不翻控件面，停正面看"到货"
+        setFlipped(false);
+        try {
+          const lg = document.querySelector('.lg');
+          let ring = lg.querySelector(':scope > .glowring:not(.loop)');
+          if (!ring) { ring = document.createElement('div'); ring.className = 'glowring'; lg.appendChild(ring); }
+          ring.classList.remove('once'); void ring.offsetWidth; ring.classList.add('once');
+        } catch (_) {}
+        if (pair) {
+          if (txt === pair.src) { pmode = 'src'; syncSwapBtn(); }
+          else if (txt === pair.json) { pmode = 'json'; syncSwapBtn(); }
+          else clearPair();
+        }
+        // 强制填入也要写回 config，保持账实一致（进度卡已写过一次，这里再写无害——对象内容相同）
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          window.yunjing.setConfig({ gen: { prompt: txt } });
+          if (pair) savePair();
+        }, 300);
+      }
+    });
+  }
+
+  // ================= 云景提示词站面：同账号自动同步 + 自动分类 + 缓慢刷新 =================
+  const I_LIB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.2 8.5 3.75 3.75 0 0 1 17 18z"/><path d="M12 12v5"/><path d="m9.8 14.8 2.2 2.2 2.2-2.2"/></svg>';
+  const I_LIB_ACC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+  const I_LIB_RELOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+  btnLib.innerHTML = I_LIB;
+  $('libReload').innerHTML = I_LIB_RELOAD + '<span>立即更新</span>';
+  const LIB = {
+    connected: false, authExpired: false, account: { name: '', uid: '' },
+    cache: null, selectedCat: 'all', search: '', progress: null,
+    loginMode: false, loaded: false, flash: null, flashTimer: null,
+  };
+
+  function libHasCache() { return !!(LIB.cache && Array.isArray(LIB.cache.prompts)); }
+  function libSetFlash(text, cls, ms) {
+    clearTimeout(LIB.flashTimer);
+    LIB.flash = text ? { text, cls: cls || '' } : null;
+    if (text) LIB.flashTimer = setTimeout(() => { LIB.flash = null; renderLibProgress(); }, ms || 3000);
+  }
+  function libFmtTime(ts) {
+    if (!ts) return '';
+    try {
+      const d = new Date(ts), n = new Date();
+      const p = (x) => String(x).padStart(2, '0');
+      if (d.toDateString() === n.toDateString()) return p(d.getHours()) + ':' + p(d.getMinutes());
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch { return ''; }
+  }
+  function libFiltered() {
+    const prompts = (LIB.cache && LIB.cache.prompts) || [];
+    const q = LIB.search.trim().toLowerCase();
+    const cat = LIB.selectedCat;
+    return prompts.filter((p) => {
+      if (cat !== 'all' && p.key !== cat) return false;
+      if (!q) return true;
+      const hay = ((p.name || '') + ' ' + (p.category || '') + ' ' + (p.group || '') + ' ' + (p.summary || '') + ' ' + (p.creator || '') + ' ' + (p.body || '')).toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function renderLibCats() {
+    const box = $('libCats');
+    box.innerHTML = '';
+    if (!libHasCache()) return;
+    const cats = LIB.cache.categories || [];
+    const prompts = LIB.cache.prompts || [];
+    if (LIB.selectedCat !== 'all' && !cats.some((c) => c.key === LIB.selectedCat)) LIB.selectedCat = 'all';
+    const nameCount = {};
+    for (const c of cats) nameCount[c.name] = (nameCount[c.name] || 0) + 1;
+    const mk = (key, label, count) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'libcat' + (LIB.selectedCat === key ? ' cur' : '');
+      b.setAttribute('data-pass', '');
+      b.tabIndex = -1;
+      const s1 = document.createElement('span'); s1.textContent = label;
+      const s2 = document.createElement('span'); s2.className = 'n'; s2.textContent = String(count);
+      b.appendChild(s1); b.appendChild(s2);
+      b.title = label + '（' + count + ' 条）';
+      b.addEventListener('click', () => { LIB.selectedCat = key; renderLibCats(); renderLibList(); renderLibProgress(); });
+      box.appendChild(b);
+    };
+    mk('all', '全部', prompts.length);
+    for (const c of cats) {
+      const label = (nameCount[c.name] > 1) ? ((c.group || '') + '·' + c.name) : c.name;
+      mk(c.key, label, c.count || 0);
+    }
+  }
+
+  function renderLibList() {
+    const box = $('libList');
+    box.innerHTML = '';
+    if (!libHasCache()) {
+      const em = document.createElement('div');
+      em.className = 'libempty';
+      em.textContent = LIB.connected ? '正在从提示词站同步分类与提示词…' : '登录后自动同步云景提示词站的提示词';
+      box.appendChild(em);
+      return;
+    }
+    const arr = libFiltered();
+    if (!arr.length) {
+      const em = document.createElement('div');
+      em.className = 'libempty';
+      if (!(LIB.cache.prompts || []).length) em.textContent = '还没有同步到提示词，点上方「立即更新」试试';
+      else if (LIB.search.trim()) em.textContent = '没有找到「' + LIB.search.trim() + '」相关的提示词';
+      else em.textContent = '这个分类暂时没有提示词';
+      box.appendChild(em);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const p of arr) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'libitem';
+      b.setAttribute('data-pass', '');
+      b.tabIndex = -1;
+      const t = document.createElement('span'); t.className = 't'; t.textContent = p.name || '未命名';
+      const m = document.createElement('span'); m.className = 'm';
+      const chars = p.chars || (p.body || '').length || 0;
+      const prefix = p.private ? '个人' : (p.group && p.group !== p.category ? p.group : '');
+      m.textContent = (prefix ? prefix + ' · ' : '') + (p.category || '未分类') + ' · ' + chars + ' 字' + (p.format === 'json' ? ' · JSON' : '');
+      b.appendChild(t); b.appendChild(m);
+      b.title = (p.name || '未命名') + '\n' + m.textContent;
+      b.addEventListener('click', () => applySitePrompt(p));
+      frag.appendChild(b);
+    }
+    box.appendChild(frag);
+  }
+
+  function renderLibProgress() {
+    const st = $('libStatus'), prog = $('libProg'), bar = prog.querySelector('i'), reload = $('libReload');
+    const p = LIB.progress || {};
+    const active = p.phase === 'checking' || p.phase === 'fetching';
+    btnLib.classList.toggle('syncing', active);
+    reload.classList.toggle('busy', active);
+    reload.disabled = active;
+    const rlab = reload.querySelector('span');
+    if (rlab) rlab.textContent = active ? '更新中' : '立即更新';
+    reload.title = active ? '正在同步，请稍候…' : '立即联网检查网站更新';
+    prog.classList.toggle('on', active && (p.total || 0) > 0);
+    if (active && (p.total || 0) > 0) bar.style.width = Math.max(4, Math.min(100, Math.round(((p.done || 0) / p.total) * 100))) + '%';
+    st.classList.remove('err', 'ok');
+    let msg = '', cls = '', detail = '';
+    if (active) {
+      msg = '自动同步：开 · ' + (p.message || '正在检查网站更新…');
+    } else if (p.phase === 'error') {
+      msg = '同步失败：' + (p.message || '请稍后重试'); cls = 'err';
+    } else if ((p.phase === 'auth' || LIB.authExpired) && !LIB.connected) {
+      msg = '自动同步：停 · 登录已过期，点账号重登'; cls = 'err';
+    } else if (LIB.flash) {
+      msg = (LIB.flash.cls === 'err' ? '' : '自动同步：开 · ') + LIB.flash.text; cls = LIB.flash.cls || '';
+    } else if (libHasCache()) {
+      const total = (LIB.cache.prompts || []).length;
+      const cats = (LIB.cache.categories || []).length;
+      msg = '自动同步：开 · ' + total + ' 条/' + cats + ' 类';
+      if (LIB.cache.checkedAt) msg += ' · 检查 ' + libFmtTime(LIB.cache.checkedAt);
+      if (LIB.cache.siteGeneratedAt) detail = '网站数据：' + String(LIB.cache.siteGeneratedAt).slice(0, 16);
+      cls = 'ok';
+    } else {
+      msg = LIB.connected ? '自动同步：开 · 等待首次同步…' : '自动同步：关 · 登录后自动同步';
+    }
+    st.textContent = msg;
+    st.className = cls;
+    const titleLines = [];
+    if (LIB.connected) {
+      titleLines.push('账号：' + (LIB.account.name || '已连接') + (LIB.account.uid ? '（UID ' + LIB.account.uid + '）' : ''));
+    }
+    titleLines.push(msg);
+    if (detail) titleLines.push(detail);
+    if (LIB.connected) titleLines.push('自动检查：启动约1秒后 / 每15分钟后台 / 打开词库或提示词卡时');
+    st.title = titleLines.join('\n');
+    if (libHasCache()) {
+      const total = (LIB.cache.prompts || []).length;
+      const shown = libFiltered().length;
+      $('libCount').textContent = shown === total ? (total + ' 条') : (shown + ' / ' + total + ' 条');
+    } else {
+      $('libCount').textContent = '';
+    }
+  }
+
+  function renderLib() {
+    if (!window.yunjing.siteLibGet) return;
+    const hasCache = libHasCache();
+    const showLogin = LIB.loginMode || (!LIB.connected && !hasCache);
+    $('libBrowse').classList.toggle('libhide', showLogin);
+    $('libLogin').classList.toggle('libhide', !showLogin);
+    if (showLogin) {
+      $('libLoginBack').classList.toggle('libhide', !hasCache);
+      $('libLogout').classList.toggle('libhide', !LIB.connected);
+      renderLibProgress();
+      return;
+    }
+    const accBtn = $('libAccBtn');
+    accBtn.classList.toggle('warn', !LIB.connected);
+    let accLabel = '未登录';
+    let accTitle = '点击登录云景提示词站';
+    if (LIB.connected) {
+      accLabel = (LIB.account.name || '已连接') + (LIB.account.uid ? ' · ' + LIB.account.uid : '');
+      accTitle = '已连接云景提示词站' + (LIB.account.uid ? '（UID ' + LIB.account.uid + '）' : '') + ' · 自动同步已开启 · 点击切换账号';
+    } else if (LIB.authExpired) {
+      accLabel = '登录已过期';
+      accTitle = '登录已过期，点击重新登录';
+    }
+    accBtn.innerHTML = I_LIB_ACC + '<span></span>';
+    accBtn.querySelector('span').textContent = accLabel;
+    accBtn.title = accTitle;
+    renderLibCats();
+    renderLibList();
+    renderLibProgress();
+  }
+
+  async function refreshLibData() {
+    if (!window.yunjing.siteLibGet) return;
+    try {
+      const r = await window.yunjing.siteLibGet();
+      LIB.connected = !!r.connected;
+      LIB.authExpired = !!r.authExpired;
+      LIB.account = r.account || { name: '', uid: '' };
+      LIB.cache = r.hasCache ? r : null;
+      LIB.progress = r.progress || LIB.progress || null;
+      LIB.loaded = true;
+      if (!LIB.connected && !libHasCache()) LIB.loginMode = true;
+      renderLib();
+    } catch (e) {
+      $('libStatus').textContent = '读取本地词库失败';
+      $('libStatus').className = 'err';
+    }
+  }
+
+  function applySitePrompt(p) {
+    const text = p && p.body ? p.body : '';
+    if (!text) { libSetFlash('这条提示词正文为空', 'err', 2000); return; }
+    ta.value = text;
+    updateCount();
+    if (pair) clearPair();
+    clearTimeout(saveTimer);
+    libFillAt = Date.now();
+    window.yunjing.setConfig({ gen: { prompt: text } });
+    renderControls(text, false);
+    if (pcCount > 0) {
+      setFlipped(true);   // 与提示词库点击一致：带控件就翻到控件面
+    } else {
+      flipped = false;
+      btnFlip.classList.remove('back');
+      closeLib();
+    }
+    try {
+      const lg = document.querySelector('.lg');
+      let ring = lg.querySelector(':scope > .glowring:not(.loop)');
+      if (!ring) { ring = document.createElement('div'); ring.className = 'glowring'; lg.appendChild(ring); }
+      ring.classList.remove('once'); void ring.offsetWidth; ring.classList.add('once');
+    } catch (_) {}
+    const shortName = p.name && p.name.length > 10 ? p.name.slice(0, 10) + '…' : (p.name || '提示词');
+    jmsg('✓ 已填入「' + shortName + '」', 'ok');
+    setTimeout(() => { if ($('jstat').textContent.indexOf('已填入') === 0) jmsg(''); }, 2600);
+  }
+
+  async function doLibLogin() {
+    const btn = $('libLoginBtn'), msgEl = $('libLoginMsg');
+    msgEl.className = '';
+    const account = $('libAcc').value.trim();
+    const password = $('libPwd').value;
+    if (!account) { msgEl.textContent = '请输入网站账号或 8 位 UID'; $('libAcc').focus(); return; }
+    if (!password) { msgEl.textContent = '请输入网站密码'; $('libPwd').focus(); return; }
+    btn.disabled = true; btn.textContent = '登录中…'; msgEl.textContent = '';
+    try {
+      const r = await window.yunjing.siteLibLogin({ account, password });
+      if (r && r.ok) {
+        $('libPwd').value = '';
+        LIB.loginMode = false;
+        LIB.connected = true;
+        LIB.authExpired = false;
+        LIB.account = r.user || LIB.account;
+        libSetFlash('登录成功，正在同步…', 'ok', 3000);
+        await refreshLibData();
+        const s = await window.yunjing.siteLibSync({ reason: 'login' });
+        if (s && s.ok) renderLibProgress();
+      } else {
+        msgEl.textContent = (r && r.error) || '登录失败，请检查账号或密码';
+      }
+    } catch (e) {
+      msgEl.textContent = '登录失败，请稍后重试';
+    } finally {
+      btn.disabled = false; btn.textContent = '登录并同步';
+    }
+  }
+
+  let libLogoutArmed = 0;
+  async function doLibLogout() {
+    const now = Date.now();
+    const btn = $('libLogout');
+    if (now - libLogoutArmed > 3500) {
+      libLogoutArmed = now;
+      btn.classList.add('armed');
+      btn.textContent = '再点一次退出';
+      setTimeout(() => {
+        if (Date.now() - libLogoutArmed >= 3500) { btn.classList.remove('armed'); btn.textContent = '退出当前账号'; }
+      }, 3600);
+      return;
+    }
+    libLogoutArmed = 0;
+    btn.classList.remove('armed'); btn.textContent = '退出当前账号';
+    try { await window.yunjing.siteLibLogout(); } catch (_) {}
+    LIB.connected = false; LIB.authExpired = false; LIB.cache = null; LIB.loginMode = true;
+    LIB.selectedCat = 'all'; LIB.search = ''; LIB.progress = null;
+    $('libSearch').value = '';
+    $('libLoginMsg').className = '';
+    $('libLoginMsg').textContent = '';
+    await refreshLibData();
+  }
+
+  async function onLibOpened() {
+    await refreshLibData();
+    if (LIB.connected && window.yunjing.siteLibSync) {
+      const r = await window.yunjing.siteLibSync({ reason: 'open' });
+      if (r && !r.ok && r.error && !r.running && !r.recent) {
+        if (r.authExpired) { LIB.connected = false; LIB.authExpired = true; await refreshLibData(); }
+        else libSetFlash(r.error, 'err', 2500);
+      } else {
+        renderLibProgress();
+      }
+    }
+  }
+
+  btnLib.addEventListener('click', () => {
+    if (libOpen) { closeLib(); return; }
+    closeSaveFace();
+    if (flipped) { flipped = false; btnFlip.classList.remove('back'); }
+    libOpen = true;
+    btnLib.classList.add('back');
+    showFace($('faceL'));
+    ta.blur();
+    void onLibOpened();
+  });
+
+  $('libAccBtn').addEventListener('click', () => {
+    LIB.loginMode = true;
+    $('libLoginMsg').className = 'info';
+    $('libLoginMsg').textContent = LIB.connected ? '切换账号：登录另一个云景提示词站账号' : '';
+    $('libAcc').value = '';
+    $('libPwd').value = '';
+    renderLib();
+    setTimeout(() => { try { $('libAcc').focus(); } catch (_) {} }, 30);
+  });
+  $('libLoginBack').addEventListener('click', () => { LIB.loginMode = false; $('libLoginMsg').className = ''; $('libLoginMsg').textContent = ''; renderLib(); });
+  $('libOpenSite').addEventListener('click', () => { try { window.yunjing.siteLibOpenSite(); } catch (_) {} });
+  $('libLoginBtn').addEventListener('click', doLibLogin);
+  $('libLogout').addEventListener('click', doLibLogout);
+  $('libAcc').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('libPwd').focus(); });
+  $('libPwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLibLogin(); });
+  $('libReload').addEventListener('click', async () => {
+    if (!window.yunjing.siteLibSync) return;
+    const r = await window.yunjing.siteLibSync({ manual: true, reason: 'manual' });
+    if (r && r.ok) {
+      libSetFlash(r.running ? '正在同步中…' : '正在联网检查…', '', 1600);
+      renderLibProgress();
+    } else if (r && r.authExpired) {
+      LIB.connected = false; LIB.authExpired = true;
+      await refreshLibData();
+    } else if (r && r.error) {
+      libSetFlash(r.error, 'err', 2500);
+      renderLibProgress();
+    }
+  });
+  let libSearchTimer = null;
+  $('libSearch').addEventListener('input', (e) => {
+    const v = e.target.value;
+    clearTimeout(libSearchTimer);
+    libSearchTimer = setTimeout(() => {
+      LIB.search = v;
+      renderLibList();
+      renderLibProgress();
+    }, 120);
+  });
+  $('libCats').addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      $('libCats').scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
+
+  if (window.yunjing.onSiteLibProgress) {
+    window.yunjing.onSiteLibProgress((p) => {
+      if (!p) return;
+      LIB.progress = p;
+      if (p.phase === 'auth') {
+        LIB.connected = false; LIB.authExpired = true;
+        refreshLibData();
+      } else if (p.phase === 'done') {
+        libSetFlash(p.message || '同步完成', 'ok', 3200);
+        refreshLibData();
+      } else if (p.phase === 'error') {
+        renderLibProgress();
+      } else {
+        renderLibProgress();
+      }
+    });
+  }
+
+  // 从「提示词库」卡的「词库」按钮跳过来：直接翻到站内词库面
+  if (window.yunjing.onSiteLibOpenPanel) {
+    window.yunjing.onSiteLibOpenPanel(() => {
+      if (!libOpen) btnLib.click();
+      else void onLibOpened();
+    });
+  }
+
+  // 页面一加载（=提示词卡打开）就立即联网检查；本地缓存先展示，不阻塞
+  if (window.yunjing.siteLibGet) {
+    refreshLibData().then(() => {
+      if (LIB.connected && window.yunjing.siteLibSync) {
+        window.yunjing.siteLibSync({ reason: 'open' }).then((r) => {
+          if (r && r.authExpired) { LIB.connected = false; LIB.authExpired = true; refreshLibData(); }
+          renderLibProgress();
+        }).catch(() => {});
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && LIB.connected && window.yunjing.siteLibSync) {
+        window.yunjing.siteLibSync({ reason: 'visible' });
+      }
+    });
+  }
+</script>
+<script src="glass.js"></script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<link rel="stylesheet" href="theme.css" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+
+  #card {
+    position: absolute; inset: calc(12px * var(--zi, 1));
+    border-radius: 22px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    color: var(--text);
+  }
+  #head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 14px 8px;
+    cursor: grab;
+  }
+  #head:active { cursor: grabbing; }
+  #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; letter-spacing: .4px; color: #fff; white-space: nowrap; }
+  #head .title .yj-logo-chip {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 24px; height: 24px; padding: 0; border-radius: 0;
+    background: transparent; box-shadow: none; overflow: visible;
+  }
+  #head .title .yj-logo-chip img {
+    display: block; width: 24px; height: 24px; object-fit: contain;
+    filter: drop-shadow(0 0 4px rgba(90,232,242,0.38)) drop-shadow(0 1px 1px rgba(0,0,0,0.35));
+  }
+  #head .sp { flex: 1; }
+
+  #body {
+    flex: 1; overflow-y: auto;
+    padding: 2px 14px 16px;
+  }
+  #body::-webkit-scrollbar { width: 4px; }
+  #body::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 3px; }
+
+  /* 顶部品牌区：透明银色云景标 + 渐变字 + 玻璃底，不再用白色胶囊硬贴 */
+  #hero {
+    margin: 2px 0 10px; padding: 11px 12px;
+    border-radius: 16px;
+    display: flex; align-items: center; gap: 11px;
+    background: linear-gradient(135deg, var(--accent-soft), rgba(255,255,255,0.028));
+    border: 1px solid var(--inset-border);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+  }
+  .heroMark { width: 46px; height: 46px; flex: none; display: flex; align-items: center; justify-content: center; }
+  .heroMark img {
+    display: block; width: 46px; height: 46px; object-fit: contain;
+    filter: drop-shadow(0 0 8px var(--accent-soft)) drop-shadow(0 1px 2px rgba(0,0,0,0.45));
+  }
+  .heroTxt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .heroTitle {
+    font-size: 18px; font-weight: 800; letter-spacing: 1px; line-height: 1.15; white-space: nowrap;
+    background: linear-gradient(135deg, #fff 8%, var(--accent-text) 92%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .heroSub { font-size: 8.5px; letter-spacing: 1.1px; color: var(--text-dim); white-space: nowrap; }
+  .tag {
+    align-self: flex-start; margin-top: 3px;
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 10px; font-weight: 700; letter-spacing: .3px;
+    color: var(--accent-text); background: var(--accent-soft);
+    border: 1px solid var(--accent-border); white-space: nowrap;
+  }
+
+  #text {
+    font-size: 11.5px; line-height: 1.82;
+    color: var(--text); text-align: justify; letter-spacing: .25px;
+    user-select: text;
+  }
+  .sec {
+    margin-top: 9px; padding: 10px 12px 11px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.025);
+    border: 1px solid rgba(255,255,255,0.055);
+  }
+  .sec:first-of-type { margin-top: 0; }
+  #text h4 {
+    display: flex; align-items: center; gap: 6px;
+    margin: 0 0 7px; font-size: 12px; font-weight: 700;
+    color: var(--accent-text); letter-spacing: .5px;
+  }
+  #text h4::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none;
+    background: var(--accent); box-shadow: 0 0 6px var(--accent-soft);
+  }
+  #text p + p { margin-top: 7px; }
+  .hl { color: var(--accent-text); font-weight: 600; }
+
+  /* 云景系列网站 + 反馈群：可点击打开 / 一键复制群号 */
+  .links { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .linkItem {
+    width: 100%; display: flex; align-items: center; gap: 8px;
+    padding: 8px 9px; border-radius: 11px;
+    background: var(--btn-bg); border: 1px solid var(--inset-border);
+    color: var(--text); font-family: inherit; text-align: left;
+    cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  button.linkItem:hover { background: var(--btn-bg-hover); border-color: var(--accent-border); }
+  .linkItem.static { cursor: default; }
+  .linkItem .lkName { font-size: 11px; font-weight: 600; color: #fff; flex: none; white-space: nowrap; }
+  .linkItem .lkUrl {
+    margin-left: auto; font-size: 9.5px; color: var(--accent-text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .copyBtn {
+    flex: none; border: 1px solid var(--accent-border); border-radius: 7px;
+    padding: 3px 7px; background: var(--accent-soft); color: var(--accent-text);
+    font-family: inherit; font-size: 9px; cursor: pointer; white-space: nowrap;
+  }
+  .copyBtn:hover { filter: brightness(1.12); }
+  .copyBtn:disabled { opacity: .7; cursor: default; }
+  .smallNote { margin-top: 8px !important; font-size: 10px !important; color: var(--text-dim); line-height: 1.65 !important; }
+
+  #contact {
+    margin-top: 10px; padding: 9px 11px 10px;
+    border-radius: 13px; background: var(--inset-bg); border: 1px solid var(--inset-border);
+  }
+  #contact p { margin: 0; font-size: 10.5px; line-height: 1.65; }
+  #contact .ct { font-size: 11px; color: var(--accent-text); font-weight: 600; margin-bottom: 3px; }
+
+  .foot {
+    margin: 12px 0 2px !important;
+    text-align: center; font-size: 10px; line-height: 1.65;
+    color: var(--text-dim); letter-spacing: .3px;
+  }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<div id="card" class="lg">
+  <div id="head">
+    <span class="title"><span class="yj-logo-chip"><img src="../yunjing-mark.png" alt="云景"></span><span>云景 AI · 说明</span></span>
+    <div class="sp"></div>
+  </div>
+  <div id="body" data-nodrag>
+    <div id="text">
+      <div id="hero">
+        <span class="heroMark"><img src="../yunjing-mark.png" alt="云景AI插件"></span>
+        <div class="heroTxt">
+          <div class="heroTitle">云景 AI 插件</div>
+          <div class="heroSub">YUNJING AI PLUGIN · X1.00</div>
+          <span class="tag">由橙AIper魔改 · 云景系列适配</span>
+        </div>
+      </div>
+
+      <section class="sec">
+        <h4>关于这一版</h4>
+        <p><span class="hl">云景AI插件（Yunjing AI Plugin）</span>由<span class="hl">云景工作室</span>基于原插件<span class="hl">橙AIper</span>魔改而来，<span class="hl">专门用于云景系列适配</span>——云景官网、云景提示词站、云景助理与云景内部工作流。它保留原版核心功能，把外观、交互和回图链路重新梳理：统一云景图标与圆角方形视觉；卡片自由拖动、靠近时边缘自动磁吸贴齐；吸住后自动连成一块，拖任意一张整块一起走（右键拖可把单张拆出来单独调整），不自动融合堆叠；还有一键整理与位置记忆；提示词卡接入云景提示词站，同账号自动同步全部分类与修图提示词；AI 对话也接入同一账号，对话记录自动同步，写出的提示词可一键存到个人词库或提交社区审核，对话接口的 Key、地址和模型还能和网站「模型服务配置」双向自动同步（插件改自动保存到网站，网站改自动拉回插件，保留网站系统提示词）；PS 桥接升级，支持选区保形回贴、自动对齐与校色等回图增强。</p>
+        <p>原版<span class="hl">橙AIper</span>由<span class="hl">橙子是oranG（橙子）</span>开发并<span class="hl">完全开源免费</span>。本魔改版同样<span class="hl">完全开源、完全免费</span>，不用于任何商业售卖；如遇到收费、倒卖、付费入群，请及时举报。原版的功劳与光芒，永远属于橙子。</p>
+      </section>
+
+      <section class="sec">
+        <h4>云景系列网站与反馈</h4>
+        <p>云景系列统一入口都放在这里：官网看最新动态与作品，提示词站用同一个网站账号登录后，提示词库、AI 对话记录和写出的提示词都会跟着账号自动同步。</p>
+        <div class="links">
+          <button class="linkItem" data-url="https://yunjing0810.xyz" title="打开云景官网 https://yunjing0810.xyz">
+            <span class="lkName">云景官网</span><span class="lkUrl">yunjing0810.xyz ↗</span>
+          </button>
+          <button class="linkItem" data-url="https://tool.yunjing0810.xyz" title="打开云景提示词站 https://tool.yunjing0810.xyz">
+            <span class="lkName">云景提示词站</span><span class="lkUrl">tool.yunjing0810.xyz ↗</span>
+          </button>
+          <div class="linkItem static">
+            <span class="lkName">反馈群</span><span class="lkUrl">QQ 群 750901162</span>
+            <button class="copyBtn" data-copy="750901162" title="复制反馈群号">复制</button>
+          </div>
+        </div>
+        <p class="smallNote">遇到问题、想提建议或反馈 Bug，欢迎进云景反馈群；原版作者的交流群见下方，支持原作者也欢迎去那边交流。</p>
+      </section>
+
+      <section class="sec">
+        <h4>感谢 · 认真感谢每一个名字</h4>
+        <p>最先要感谢<span class="hl">橙子（橙子是oranG）</span>：写出橙AIper，并把原版开源托付给所有人。没有原版，就没有云景AI插件。原版联系方式：QQ <span class="hl">1120703462</span>；交流群 1：<span class="hl">967314202</span>、群 2：<span class="hl">1085031993</span>、群 3：<span class="hl">1106115858</span>，欢迎进群交流喵！</p>
+        <p>感谢一路帮过忙的模型伙伴：<span class="hl">DeepSeek（DS）</span>、<span class="hl">Gemini</span>、<span class="hl">GPT</span>、<span class="hl">Claude（Cloud）</span>，以及在深夜服务器里陪我们写代码、查 Bug、改文案、推翻重来的所有大模型。谢谢你们发光发热。</p>
+        <p>感谢开源：感谢开源社区，感谢每一份开源协议、每一个开源项目、每一位开源作者，也感谢字体、依赖库和工具链的维护者。谢谢你们把代码无偿交到后来者手里，开源万岁。</p>
+        <p>感谢算力：感谢<span class="hl">64G 超大内存 ＋ RTX 5080 显卡</span>，感谢机箱里的每一条内存、每一颗风扇、每一度电——是你们让本地渲染、开几十张卡牌、多任务并行都能稳如老狗。</p>
+        <p>感谢所有：感谢云景工作室的每一位伙伴，感谢每一位用户、测试员和提过意见的人；感谢家人、朋友与老师；也感谢键盘、鼠标、显示器、深夜、咖啡，以及所有看过这段文字的人。认真感谢，感谢感谢非常感谢！</p>
+      </section>
+
+      <section class="sec">
+        <h4>致歉 · 先把歉意放在前面</h4>
+        <p>向<span class="hl">橙子</span>郑重致歉：没有逐项请示就魔改了你的作品。如果改丑了、改坏了、改出 Bug 了，锅全在云景，与原作者无关。若原作者对魔改、署名或任何一处内容有异议，请联系我们，我们第一时间修改或下架，尊重原作者的每一个决定。</p>
+        <p>向所有模型、开源作者、平台与工具致歉：如有冒犯、误解、误用或表述不当，绝非本意，先道歉为敬；联系即改。</p>
+        <p>向所有用户致歉：为旧版里曾出现的叠在球心的卡片、莫名弹出的进度卡、一按就变成拖动的边角、一松手就自动融合成一堆的卡片、偶尔抽风的提示音，以及每一次被打扰到的专注说声对不起。X1.00 已经尽力修，仍有不够好的地方，请多担待。</p>
+        <p>也向被我们折腾过的电脑、显卡、内存、屏幕、键盘、鼠标、电费和网费致歉（九十度鞠躬）。</p>
+      </section>
+
+      <section class="sec">
+        <h4>反甲 · 免责与防御声明</h4>
+        <p>1. 本插件仅用于个人学习、交流、自用及云景系列适配，<span class="hl">完全免费、开源</span>。禁止任何形式的倒卖、二次收费、换皮冒充原创、挂羊头卖狗肉；谁拿它去收费，谁自己承担全部责任。</p>
+        <p>2. 本插件与 Adobe、橙子原作、DeepSeek、Google、OpenAI、Anthropic 等任何公司、组织或个人均无雇佣、代理、合作、赞助或背书关系；所有商标、模型、接口、素材及相关版权归各自权利人所有。</p>
+        <p>3. 魔改部分按「现状」提供：不保证没有 Bug，也不保证适配所有 Photoshop 与系统版本。请先保存工程（Ctrl+S 保平安）再使用。因使用或滥用本插件造成的图层丢失、工程损坏、崩溃、加班、秃头、电费暴涨、家庭矛盾等一切直接或间接后果，云景工作室与原作者均不承担任何责任，使用风险自负。</p>
+        <p>4. <span class="hl">反甲拉满</span>：恶意举报、恶意差评、断章取义、造谣引战、无脑开团、倒卖牟利者，反弹一切伤害，因果自负，请先照照镜子；Peace &amp; Love，好好用插件，别为难自己。</p>
+        <p>5. 不喜欢可以直接卸载，不必开喷；有意见欢迎礼貌提出，我们真改。若本说明不慎侵犯了你的权益，请联系我们，第一时间处理并致歉三连。</p>
+      </section>
+
+      <div id="contact">
+        <p class="ct">— 原版作者橙子 · 联系方式（支持原作者）—</p>
+        <p>橙子QQ：<span class="hl">1120703462</span></p>
+        <p>交流群1：<span class="hl">967314202</span>　交流群2：<span class="hl">1085031993</span>　交流群3：<span class="hl">1106115858</span></p>
+      </div>
+      <p class="foot">云景AI插件 X1.00 · 由 橙AIper 魔改而来 · 专门用于云景系列适配<br/>感谢所有 · 致歉所有 · 反甲拉满</p>
+    </div>
+  </div>
+</div>
+<script>
+  document.querySelectorAll('.linkItem[data-url]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const url = btn.getAttribute('data-url');
+      try {
+        const r = window.yunjing && window.yunjing.openExternalUrl ? await window.yunjing.openExternalUrl(url) : null;
+        if (!r || !r.ok) btn.title = (r && r.error) || '打不开链接';
+      } catch (_) {}
+    });
+  });
+  document.querySelectorAll('.copyBtn[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const text = btn.getAttribute('data-copy') || '';
+      let ok = false;
+      try {
+        if (window.yunjing && window.yunjing.copyText) {
+          const r = await window.yunjing.copyText(text);
+          ok = !!(r && r.ok);
+        } else {
+          await navigator.clipboard.writeText(text); ok = true;
+        }
+      } catch (_) {}
+      const old = btn.textContent;
+      btn.textContent = ok ? '已复制' : '复制失败';
+      btn.disabled = true;
+      setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1400);
+    });
+  });
+</script>
+<script src="glass.js"></script>
+</body>
+</html>

@@ -1,0 +1,2246 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<link rel="stylesheet" href="theme.css" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  button, input, select, textarea { font-family: inherit; }
+  button { outline: none; }
+
+  /* 云景统一：聊天卡内部按“实际屏幕像素”排版
+     Electron zoom 已统一等于界面字号比例 G（主进程设置）：--zi = 1/G 只用来保持外框屏幕边距恒定；
+     --read = 卡内独立阅读字号；--u = 设计 px → CSS px 的换算系数（与 G 无关），
+     最终物理像素 = 设计 px × --read × G。缩窗口不会把字缩糊，卡内 Aa 与全局界面字号一起生效且不叠字。 */
+  body { --read: 1; --u: var(--read, 1); --fz: var(--u); }
+
+  #card {
+    position: absolute; inset: calc(10px * var(--zi, 1));
+    border-radius: calc(22px * var(--zi, 1));
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    color: var(--text);
+  }
+
+  /* ---------- 顶栏 ---------- */
+  #head {
+    display: flex; align-items: center; gap: calc(6px * var(--u));
+    padding: calc(10px * var(--u)) calc(12px * var(--u)) calc(6px * var(--u));
+    cursor: grab; flex: none; min-width: 0;
+  }
+  #head:active { cursor: grabbing; }
+  #card #head .title { display: flex; align-items: center; gap: calc(5px * var(--u)); font-size: calc(13.5px * var(--u)); font-weight: 650; color: #fff; flex: none; letter-spacing: 0; }
+  #card #head .title svg { width: calc(15px * var(--u)); height: calc(15px * var(--u)); color: var(--accent-text); }
+  .hbtn {
+    -webkit-app-region: no-drag;
+    width: calc(26px * var(--u)); height: calc(26px * var(--u)); border: none; border-radius: calc(9px * var(--u));
+    display: flex; align-items: center; justify-content: center;
+    font-size: calc(12px * var(--u)); cursor: pointer; flex: none;
+    background: var(--btn-bg); color: var(--text);
+    transition: background .15s, color .15s, transform .12s;
+  }
+  .hbtn:hover { background: var(--btn-bg-hover); color: #fff; }
+  .hbtn:active { transform: scale(.93); }
+  .hbtn svg { width: calc(13px * var(--u)); height: calc(13px * var(--u)); }
+  .hbtn.on { background: var(--accent); color: #fff; }
+  .hbtn.confirm { width: auto; padding: 0 calc(8px * var(--u)); border-radius: calc(12px * var(--u)); background: rgba(255,80,80,.24); color: var(--err); font-size: calc(10.5px * var(--u)); }
+  #head .sp { flex: 0 0 calc(2px * var(--u)); min-width: calc(2px * var(--u)); }
+
+  #sitePill {
+    -webkit-app-region: no-drag;
+    flex: 0 1 auto; height: calc(24px * var(--u)); max-width: calc(98px * var(--u)); min-width: 0;
+    display: inline-flex; align-items: center; gap: calc(4px * var(--u));
+    padding: 0 calc(8px * var(--u)); border-radius: calc(8px * var(--u)); cursor: pointer;
+    background: var(--inset-bg); border: calc(1px * var(--u)) solid var(--inset-border);
+    color: var(--text); font-size: calc(10.5px * var(--u)); white-space: nowrap; overflow: hidden;
+  }
+  #sitePill:hover { border-color: var(--accent-border); }
+  #sitePill .dot { width: calc(6px * var(--u)); height: calc(6px * var(--u)); border-radius: 50%; background: var(--text-dim); flex: none; }
+  #sitePill.ok .dot { background: #67df9a; box-shadow: 0 0 calc(6px * var(--u)) rgba(103,223,154,.65); }
+  #sitePill.warn .dot { background: var(--err); }
+  #sitePill span.nm { overflow: hidden; text-overflow: ellipsis; }
+  #modelChip {
+    -webkit-app-region: no-drag; flex: 1 1 calc(80px * var(--u)); min-width: calc(70px * var(--u)); max-width: none;
+    height: calc(26px * var(--u)); display: inline-flex; align-items: center; gap: calc(5px * var(--u));
+    font-size: calc(11px * var(--u)); color: var(--text);
+    padding: 0 calc(8px * var(--u)); border-radius: calc(9px * var(--u)); cursor: pointer; font-family: inherit;
+    background: var(--inset-bg); border: calc(1px * var(--u)) solid var(--inset-border);
+    white-space: nowrap; overflow: hidden;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  #modelChip:hover, #modelChip.on { color: var(--accent-text); border-color: var(--accent-border); background: var(--btn-bg); }
+  #modelChip .mc-dot { width: calc(6px * var(--u)); height: calc(6px * var(--u)); flex: none; border-radius: 50%; background: var(--accent); box-shadow: 0 0 calc(5px * var(--u)) color-mix(in srgb, var(--accent) 70%, transparent); }
+  #modelChipTxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #modelChip .mc-arr { flex: none; font-size: calc(8.5px * var(--u)); opacity: .65; }
+
+  /* ---------- 顶栏渠道/模型快速切换 ---------- */
+  #chanPop {
+    position: absolute; top: calc(46px * var(--u)); right: calc(12px * var(--u)); z-index: 45;
+    width: min(calc(390px * var(--u)), calc(100% - calc(24px * var(--u)))); max-height: calc(100% - calc(58px * var(--u)));
+    display: none; flex-direction: column; padding: calc(13px * var(--u)) calc(12px * var(--u)) calc(11px * var(--u));
+    background: #151a26; border: calc(1px * var(--u)) solid var(--inset-border); border-radius: calc(17px * var(--u));
+    box-shadow: 0 calc(18px * var(--u)) calc(55px * var(--u)) rgba(0,0,0,.6);
+  }
+  #chanPop.on { display: flex; }
+  .cpPopHead { flex: none; display: flex; align-items: flex-start; gap: calc(10px * var(--u)); padding: calc(1px * var(--u)) calc(3px * var(--u)) calc(2px * var(--u)); }
+  .cpPopHead > div:first-child { flex: 1; min-width: 0; }
+  .cpPopTitle { font-size: calc(14.5px * var(--u)); font-weight: 650; color: #fff; }
+  .cpPopSub { margin-top: calc(3px * var(--u)); font-size: calc(11px * var(--u)); line-height: 1.5; color: var(--text-dim); }
+  .cpPopRole { flex: none; margin-top: calc(9px * var(--u)); padding: calc(9px * var(--u)) calc(10px * var(--u)); border-radius: calc(11px * var(--u)); background: rgba(255,196,84,.08); border: calc(1px * var(--u)) solid rgba(255,196,84,.26); color: #ffd796; font-size: calc(11.5px * var(--u)); line-height: 1.55; display: flex; align-items: center; gap: calc(8px * var(--u)); }
+  .cpPopRole[hidden] { display: none; }
+  .cpPopRole span { flex: 1; min-width: 0; }
+  .cpPopRole button { flex: none; height: calc(30px * var(--u)); padding: 0 calc(10px * var(--u)); border-radius: calc(9px * var(--u)); border: calc(1px * var(--u)) solid rgba(255,196,84,.34); background: rgba(255,196,84,.12); color: #ffe1ab; font-size: calc(11.5px * var(--u)); cursor: pointer; }
+  .cpPopRole button:hover { background: rgba(255,196,84,.2); }
+  .cpPopScroll { flex: 1; min-height: 0; overflow-y: auto; margin: calc(6px * var(--u)) calc(-3px * var(--u)) calc(9px * var(--u)); padding: 0 calc(3px * var(--u)); }
+  .cpPopScroll::-webkit-scrollbar { width: calc(5px * var(--u)); }
+  .cpPopScroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: calc(3px * var(--u)); }
+  .cpPopLbl { margin: calc(8px * var(--u)) calc(2px * var(--u)) calc(7px * var(--u)); font-size: calc(11.5px * var(--u)); color: var(--text-dim); letter-spacing: calc(.4px * var(--u)); }
+  .cpCh {
+    width: 100%; min-height: calc(58px * var(--u)); padding: calc(10px * var(--u)) calc(12px * var(--u)); margin-bottom: calc(8px * var(--u));
+    display: flex; align-items: center; gap: calc(10px * var(--u)); text-align: left;
+    border-radius: calc(13px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border); background: var(--inset-bg);
+    color: var(--text); cursor: pointer; font-family: inherit;
+    transition: border-color .15s, background .15s;
+  }
+  .cpCh:hover { border-color: var(--accent-border); background: var(--btn-bg); }
+  .cpCh.active { border-color: var(--accent-border); background: var(--accent-soft); }
+  .cpCh .ccDot { width: calc(9px * var(--u)); height: calc(9px * var(--u)); flex: none; border-radius: 50%; background: var(--text-dim); }
+  .cpCh .ccDot.ok { background: #67df9a; box-shadow: 0 0 calc(7px * var(--u)) rgba(103,223,154,.55); }
+  .cpCh .ccDot.warn { background: var(--err); }
+  .cpCh .ccMain { flex: 1; min-width: 0; }
+  .cpCh .ccName { font-size: calc(14px * var(--u)); font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cpCh.active .ccName { color: var(--accent-text); }
+  .cpCh .ccMeta { margin-top: calc(3px * var(--u)); font-size: calc(11px * var(--u)); line-height: 1.4; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cpCh .ccMeta.warn { color: var(--err); }
+  .cpCh .ccTag { flex: none; padding: calc(4px * var(--u)) calc(9px * var(--u)); border-radius: calc(99px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border); font-size: calc(10.5px * var(--u)); color: var(--text-dim); white-space: nowrap; }
+  .cpCh .ccTag.ok { color: #8cdfb0; border-color: rgba(103,223,154,.32); }
+  .cpCh .ccTag.warn { color: #ffb1b1; border-color: rgba(255,80,80,.32); }
+  .cpModelGrid { display: flex; flex-direction: column; gap: calc(8px * var(--u)); }
+  .cpM {
+    width: 100%; min-height: calc(46px * var(--u)); padding: 0 calc(14px * var(--u)); display: flex; align-items: center; gap: calc(10px * var(--u));
+    border-radius: calc(12px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border); background: var(--inset-bg);
+    color: var(--text); font-size: calc(13.5px * var(--u)); text-align: left; cursor: pointer; font-family: inherit;
+    transition: border-color .15s, background .15s;
+  }
+  .cpM:hover { border-color: var(--accent-border); background: var(--btn-bg); }
+  .cpM.active { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+  .cpM .cmName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cpM .cmTag { flex: none; font-size: calc(10.5px * var(--u)); color: var(--text-dim); }
+  .cpM.active .cmTag { color: var(--accent-text); }
+  .cpEmpty { margin-bottom: calc(8px * var(--u)); padding: calc(11px * var(--u)) calc(12px * var(--u)); border-radius: calc(12px * var(--u)); border: calc(1px * var(--u)) dashed var(--inset-border); font-size: calc(12px * var(--u)); line-height: 1.65; color: var(--text-dim); }
+  .cpEmptyGo { width: 100%; min-height: calc(44px * var(--u)); margin-bottom: calc(8px * var(--u)); border-radius: calc(12px * var(--u)); border: calc(1px * var(--u)) solid var(--accent-border); background: var(--accent-soft); color: var(--accent-text); font-size: calc(13px * var(--u)); font-weight: 600; cursor: pointer; font-family: inherit; }
+  .cpPopFoot { flex: none; display: flex; gap: calc(8px * var(--u)); }
+  .cpPopBtn { flex: 1; height: calc(44px * var(--u)); border-radius: calc(12px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border); background: var(--btn-bg); color: var(--text); font-size: calc(13px * var(--u)); font-weight: 600; cursor: pointer; font-family: inherit; }
+  .cpPopBtn:hover { background: var(--btn-bg-hover); border-color: var(--accent-border); }
+  .cpPopBtn.accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+
+  /* ---------- 主体两栏 ---------- */
+  #body {
+    flex: 1; min-height: 0; display: flex; gap: calc(10px * var(--u));
+    padding: 0 calc(12px * var(--u)) calc(12px * var(--u));
+  }
+  #side {
+    width: calc(196px * var(--u)); flex: none; min-height: 0;
+    display: flex; flex-direction: column; gap: calc(7px * var(--u));
+    padding: calc(9px * var(--u)); border-radius: calc(14px * var(--u));
+    background: var(--inset-bg); border: calc(1px * var(--u)) solid var(--inset-border);
+  }
+  body.sideoff #side { display: none; }
+  body.tiny #sitePill { display: none; }
+  body.tiny #chatMeta { display: none; }
+  /* 云景 X1.00：窄卡 + 大字号（如 115/125% 界面字号或 Aa 特大）时顶栏收紧：标题只留图标，
+     模型胶囊可收缩，右侧三个按钮始终完整显示不被裁掉 */
+  @media (max-width: 340px) {
+    #head { gap: calc(4px * var(--u)); padding-left: calc(9px * var(--u)); padding-right: calc(9px * var(--u)); }
+    #card #head .title .ttl-txt { display: none; }
+    #modelChip { flex: 1 1 calc(46px * var(--u)); min-width: calc(38px * var(--u)); padding: 0 calc(5px * var(--u)); gap: calc(3px * var(--u)); }
+    .hbtn { width: calc(24px * var(--u)); height: calc(24px * var(--u)); }
+    .hbtn svg { width: calc(12px * var(--u)); height: calc(12px * var(--u)); }
+  }
+  #sideMask { display: none; position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,.42); border-radius: inherit; }
+  /* 窄卡：侧栏改抽屉，不再挤占正文空间；主区域始终整宽显示 */
+  body.narrow #body { position: static; z-index: auto; }
+  body.narrow #side {
+    display: none; position: absolute; z-index: 41;
+    left: calc(10px * var(--u)); top: calc(48px * var(--u)); bottom: calc(10px * var(--u));
+    width: min(calc(248px * var(--u)), 82%);
+    background: linear-gradient(180deg, rgba(25,30,42,.985), rgba(17,21,30,.995));
+    border: calc(1px * var(--u)) solid var(--inset-border);
+    box-shadow: 0 calc(14px * var(--u)) calc(44px * var(--u)) rgba(0,0,0,.62);
+  }
+  body.narrow.sideopen #side { display: flex; }
+  body.narrow.sideopen #sideMask { display: block; }
+  #newChatBtn {
+    flex: none; height: calc(34px * var(--u)); border: none; border-radius: calc(11px * var(--u));
+    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 72%, #141824));
+    color: #fff; font-size: calc(12.5px * var(--u)); font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: calc(5px * var(--u));
+    transition: filter .15s, transform .12s;
+  }
+  #newChatBtn:hover { filter: brightness(1.1); }
+  #newChatBtn:active { transform: scale(.98); }
+
+  #siteCard {
+    flex: none; padding: calc(8px * var(--u)); border-radius: calc(11px * var(--u));
+    background: rgba(255,255,255,.035); border: calc(1px * var(--u)) solid var(--inset-border);
+    display: flex; flex-direction: column; gap: calc(4px * var(--u));
+  }
+  #siteCard.ok { border-color: color-mix(in srgb, #67df9a 34%, var(--inset-border)); }
+  .siteTop { display: flex; align-items: center; gap: calc(5px * var(--u)); min-width: 0; }
+  .siteTop .dot { width: calc(6px * var(--u)); height: calc(6px * var(--u)); border-radius: 50%; background: var(--text-dim); flex: none; }
+  #siteCard.ok .siteTop .dot { background: #67df9a; }
+  #siteCard.warn .siteTop .dot { background: var(--err); }
+  #siteName { font-size: calc(11.5px * var(--u)); font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #siteUid { margin-left: auto; font-size: calc(9.5px * var(--u)); color: var(--text-dim); flex: none; }
+  #siteState { font-size: calc(10px * var(--u)); line-height: 1.45; color: var(--text-dim); min-height: calc(14px * var(--u)); white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #siteState.err { color: var(--err); }
+  #siteState.ok { color: #8cdfb0; }
+  .siteBtns { display: flex; gap: calc(5px * var(--u)); margin-top: calc(1px * var(--u)); }
+  .sbtn {
+    flex: 1; min-width: 0; height: calc(27px * var(--u)); border: none; border-radius: calc(8px * var(--u)); padding: 0 calc(4px * var(--u));
+    background: var(--btn-bg); color: var(--text); font-size: calc(10.5px * var(--u)); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: calc(3px * var(--u)); white-space: nowrap;
+  }
+  .sbtn:hover { background: var(--btn-bg-hover); }
+  .sbtn.accent { background: var(--accent-soft); border: calc(1px * var(--u)) solid var(--accent-border); color: var(--accent-text); }
+  .sbtn:disabled { opacity: .5; cursor: default; }
+  .sbtn svg { width: calc(11px * var(--u)); height: calc(11px * var(--u)); }
+  .sbtn.busy svg { animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .sideLbl { display: flex; align-items: center; gap: calc(5px * var(--u)); padding: calc(1px * var(--u)) calc(2px * var(--u)) 0; font-size: calc(10.5px * var(--u)); color: var(--text-dim); letter-spacing: calc(.4px * var(--u)); }
+  .sideLbl .sp { flex: 1; }
+  #sessCount { font-size: calc(9.5px * var(--u)); opacity: .8; }
+  #sessList { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: calc(3px * var(--u)); padding-right: calc(2px * var(--u)); }
+  #sessList::-webkit-scrollbar { width: calc(4px * var(--u)); }
+  #sessList::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: calc(3px * var(--u)); }
+  .sessItem {
+    position: relative; flex: none; padding: calc(7px * var(--u)) calc(27px * var(--u)) calc(7px * var(--u)) calc(9px * var(--u)); border-radius: calc(10px * var(--u));
+    border: calc(1px * var(--u)) solid transparent; cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  .sessItem:hover { background: var(--btn-bg); }
+  .sessItem.active { background: var(--accent-soft); border-color: var(--accent-border); }
+  .sessItem .st { font-size: calc(12px * var(--u)); color: #ececf6; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sessItem.active .st { color: #fff; font-weight: 600; }
+  .sessItem .spv { margin-top: calc(1px * var(--u)); font-size: calc(10px * var(--u)); color: var(--text-dim); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sessItem .stime { margin-top: calc(2px * var(--u)); font-size: calc(9px * var(--u)); color: var(--text-dim); opacity: .7; }
+  .sessItem .scloud { position: absolute; left: calc(9px * var(--u)); bottom: calc(7px * var(--u)); width: calc(5px * var(--u)); height: calc(5px * var(--u)); border-radius: 50%; background: #67df9a; opacity: .85; }
+  .sessItem .sdel {
+    position: absolute; right: calc(4px * var(--u)); top: 50%; transform: translateY(-50%); width: calc(22px * var(--u)); height: calc(22px * var(--u));
+    border: none; border-radius: calc(7px * var(--u)); background: transparent; color: var(--text-dim);
+    font-size: calc(11.5px * var(--u)); cursor: pointer; display: flex; align-items: center; justify-content: center;
+    opacity: .55; z-index: 2; transition: opacity .12s, background .12s, color .12s;
+  }
+  .sessItem:hover .sdel, .sessItem.active .sdel { opacity: .9; }
+  .sessItem .sdel:hover { background: rgba(255,80,80,.18); color: var(--err); opacity: 1; }
+  .sessItem .sdel.armed { width: auto; padding: 0 calc(6px * var(--u)); background: rgba(255,80,80,.24); color: #ff9a9a; opacity: 1; white-space: nowrap; font-weight: 600; }
+  .sessEmpty { padding: calc(16px * var(--u)) calc(6px * var(--u)); text-align: center; font-size: calc(10.5px * var(--u)); color: var(--text-dim); line-height: 1.7; }
+  .sideFoot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(4px * var(--u)); padding-top: calc(4px * var(--u)); border-top: calc(1px * var(--u)) solid var(--inset-border); }
+  .sideFoot button { border: none; background: none; color: var(--text-dim); font-size: calc(10px * var(--u)); cursor: pointer; padding: calc(2px * var(--u)) calc(3px * var(--u)); white-space: nowrap; }
+  .sideFoot button:hover { color: var(--accent-text); }
+
+  #main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: calc(6px * var(--u)); position: relative; }
+  #chatMainView { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(6px * var(--u)); position: relative; }
+  body.setmode #chatMainView, body.setmode #side, body.setmode #sideMask { display: none !important; }
+
+  #chatTop { flex: none; min-height: calc(28px * var(--u)); display: flex; align-items: center; gap: calc(6px * var(--u)); padding: 0 calc(2px * var(--u)); min-width: 0; }
+  #btnSideToggle {
+    flex: none; height: calc(26px * var(--u)); padding: 0 calc(8px * var(--u)); border-radius: calc(8px * var(--u));
+    border: calc(1px * var(--u)) solid var(--inset-border); background: var(--btn-bg); color: var(--text);
+    font-size: calc(11.5px * var(--u)); cursor: pointer; display: inline-flex; align-items: center; gap: calc(4px * var(--u)); white-space: nowrap;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  #btnSideToggle:hover, #btnSideToggle.on { border-color: var(--accent-border); color: var(--accent-text); background: var(--accent-soft); }
+  #btnSideToggle svg { width: calc(13px * var(--u)); height: calc(13px * var(--u)); flex: none; }
+  #chatTitle { font-size: calc(13px * var(--u)); font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #chatMeta { font-size: calc(10px * var(--u)); color: var(--text-dim); flex: none; }
+  #chatTop .sp { flex: 1; min-width: calc(4px * var(--u)); }
+  #btnFont {
+    flex: none; height: calc(26px * var(--u)); padding: 0 calc(8px * var(--u)); border-radius: calc(8px * var(--u));
+    border: calc(1px * var(--u)) solid var(--inset-border); background: var(--btn-bg); color: var(--text);
+    font-size: calc(11.5px * var(--u)); font-weight: 700; letter-spacing: calc(.2px * var(--u)); cursor: pointer; white-space: nowrap;
+  }
+  #btnFont:hover, #btnFont.on { border-color: var(--accent-border); color: var(--accent-text); background: var(--accent-soft); }
+  #fontPop {
+    position: absolute; top: calc(32px * var(--u)); right: calc(2px * var(--u)); z-index: 35;
+    display: none; align-items: center; gap: calc(5px * var(--u)); padding: calc(7px * var(--u));
+    background: #151a26; border: calc(1px * var(--u)) solid var(--inset-border); border-radius: calc(12px * var(--u));
+    box-shadow: 0 calc(12px * var(--u)) calc(36px * var(--u)) rgba(0,0,0,.55);
+  }
+  #fontPop.on { display: flex; }
+  #fontPop .flbl { font-size: calc(10.5px * var(--u)); color: var(--text-dim); padding: 0 calc(2px * var(--u)); white-space: nowrap; }
+  #fontPop button {
+    height: calc(27px * var(--u)); padding: 0 calc(8px * var(--u)); border-radius: calc(8px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border);
+    background: var(--btn-bg); color: var(--text); font-size: calc(11.5px * var(--u)); cursor: pointer; white-space: nowrap;
+  }
+  #fontPop button.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); font-weight: 600; }
+
+  #messagesWrap { flex: 1; min-height: 0; position: relative; display: flex; }
+  #messages {
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: calc(10px * var(--u)) calc(12px * var(--u)) calc(10px * var(--u)); border-radius: calc(14px * var(--u));
+    background: var(--inset-bg); border: calc(1px * var(--u)) solid var(--inset-border);
+    scroll-behavior: smooth;
+  }
+  #messages::-webkit-scrollbar { width: calc(5px * var(--u)); }
+  #messages::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: calc(3px * var(--u)); }
+  #messages::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.34); }
+
+  .welcome {
+    min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: calc(7px * var(--u)); padding: calc(14px * var(--u)) calc(12px * var(--u));
+  }
+  .welcome .wIco { width: calc(40px * var(--u)); height: calc(40px * var(--u)); border-radius: calc(13px * var(--u)); display: flex; align-items: center; justify-content: center; background: var(--accent-soft); border: calc(1px * var(--u)) solid var(--accent-border); color: var(--accent-text); }
+  .welcome .wIco svg { width: calc(21px * var(--u)); height: calc(21px * var(--u)); }
+  .welcome h2 { font-size: calc(15.5px * var(--u)); font-weight: 650; color: #fff; line-height: 1.35; }
+  .welcome p { font-size: calc(11.5px * var(--u)); color: var(--text-dim); line-height: 1.6; max-width: calc(360px * var(--u)); }
+  .suggGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(140px * var(--u)), 1fr)); gap: calc(6px * var(--u)); width: 100%; max-width: calc(400px * var(--u)); margin-top: calc(4px * var(--u)); }
+  .sugg {
+    text-align: left; padding: calc(8px * var(--u)) calc(10px * var(--u)); border-radius: calc(10px * var(--u)); cursor: pointer;
+    background: rgba(255,255,255,.04); border: calc(1px * var(--u)) solid var(--inset-border);
+    color: var(--text); font-size: calc(11.5px * var(--u)); line-height: 1.45; transition: border-color .15s, background .15s;
+  }
+  .sugg:hover { border-color: var(--accent-border); background: var(--accent-soft); }
+
+  .msg { display: flex; gap: calc(8px * var(--u)); margin-bottom: calc(12px * var(--u)); align-items: flex-start; }
+  .msg:last-of-type { margin-bottom: calc(4px * var(--u)); }
+  .msg.anim { animation: msgIn .18s ease-out; }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(calc(6px * var(--u))); } to { opacity: 1; transform: translateY(0); } }
+  .msg.user { flex-direction: row-reverse; }
+  .msg-avatar {
+    width: calc(26px * var(--u)); height: calc(26px * var(--u)); border-radius: calc(9px * var(--u)); flex: none; margin-top: calc(1px * var(--u));
+    display: flex; align-items: center; justify-content: center;
+    background: var(--btn-bg); color: var(--text);
+  }
+  .msg-avatar svg { width: calc(14px * var(--u)); height: calc(14px * var(--u)); }
+  .msg.user .msg-avatar { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 65%, #000)); color: #fff; }
+  .msg.assistant .msg-avatar { background: var(--accent-soft); color: var(--accent-text); border: calc(1px * var(--u)) solid var(--accent-border); }
+  .msg-wrap { max-width: calc(100% - calc(34px * var(--u))); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+  .msg.user .msg-wrap { align-items: flex-end; max-width: 82%; }
+  .bubble {
+    max-width: 100%; padding: calc(9px * var(--u)) calc(12px * var(--u)); border-radius: calc(14px * var(--u));
+    font-size: calc(14.5px * var(--u)); line-height: 1.72;
+    white-space: pre-wrap; word-break: break-word;
+    user-select: text; cursor: text;
+    background: rgba(255,255,255,.055); border: calc(1px * var(--u)) solid rgba(255,255,255,.075); color: var(--text);
+    border-bottom-left-radius: calc(5px * var(--u));
+  }
+  .msg.user .bubble {
+    background: color-mix(in srgb, var(--accent) 27%, rgba(255,255,255,.07));
+    border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+    color: #fff; border-bottom-left-radius: calc(14px * var(--u)); border-bottom-right-radius: calc(5px * var(--u));
+  }
+  .msg.error .bubble { background: rgba(255,80,80,.11); border-color: rgba(255,80,80,.3); color: var(--err); }
+  .bubble pre.code {
+    margin: calc(6px * var(--u)) 0; padding: calc(8px * var(--u)) calc(10px * var(--u)); border-radius: calc(9px * var(--u));
+    background: rgba(0,0,0,.34); border: calc(1px * var(--u)) solid rgba(255,255,255,.08);
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    font-size: calc(12.5px * var(--u)); line-height: 1.6; white-space: pre-wrap; word-break: break-word;
+    max-height: calc(220px * var(--u)); overflow-y: auto; user-select: text;
+  }
+  .bubble pre.code::-webkit-scrollbar { width: calc(5px * var(--u)); }
+  .bubble pre.code::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: calc(3px * var(--u)); }
+  .bubble.clipped { max-height: calc(260px * var(--u)); overflow: hidden; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+  .expander { margin-top: calc(3px * var(--u)); border: none; background: none; color: var(--accent-text); font-size: calc(11px * var(--u)); cursor: pointer; padding: 0 calc(2px * var(--u)); }
+  .expander:hover { text-decoration: underline; }
+  .mimg { display: block; max-width: calc(200px * var(--u)); max-height: calc(160px * var(--u)); border-radius: calc(9px * var(--u)); margin-bottom: calc(5px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border); object-fit: contain; background: rgba(0,0,0,.25); }
+
+  .msgActions { display: flex; flex-wrap: wrap; gap: calc(5px * var(--u)); margin-top: calc(5px * var(--u)); }
+  .actBtn {
+    height: calc(26px * var(--u)); padding: 0 calc(9px * var(--u)); border-radius: calc(8px * var(--u));
+    border: calc(1px * var(--u)) solid var(--inset-border); background: var(--btn-bg); color: var(--text);
+    font-size: calc(11px * var(--u)); cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: calc(4px * var(--u)); transition: background .15s, border-color .15s, color .15s;
+  }
+  .actBtn:hover { background: var(--btn-bg-hover); color: var(--accent-text); border-color: var(--accent-border); }
+  .actBtn.primary { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  .actBtn.ok { color: #8cdfb0; border-color: rgba(103,223,154,.4); }
+  .msg-time { margin-top: calc(3px * var(--u)); font-size: calc(9.5px * var(--u)); color: var(--text-dim); opacity: .65; padding: 0 calc(2px * var(--u)); }
+
+  #typing { display: none; align-items: flex-start; gap: calc(9px * var(--u)); margin-bottom: calc(6px * var(--u)); }
+  #typing.on { display: flex; }
+  #typing .dots { display: flex; align-items: center; gap: calc(4px * var(--u)); padding: calc(11px * var(--u)) calc(14px * var(--u)); border-radius: calc(15px * var(--u)); border-bottom-left-radius: calc(5px * var(--u)); background: rgba(255,255,255,.055); border: calc(1px * var(--u)) solid rgba(255,255,255,.075); }
+  #typing .dot { width: calc(6px * var(--u)); height: calc(6px * var(--u)); border-radius: 50%; background: var(--accent-text); opacity: .4; animation: dotPulse 1.2s ease-in-out infinite; }
+  #typing .dot:nth-child(2) { animation-delay: .2s; }
+  #typing .dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes dotPulse { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(calc(-3px * var(--u))); } }
+
+  #newMsgTip {
+    position: absolute; right: calc(16px * var(--u)); bottom: calc(14px * var(--u)); z-index: 6;
+    display: none; align-items: center; gap: calc(5px * var(--u)); padding: calc(6px * var(--u)) calc(12px * var(--u)); border-radius: calc(14px * var(--u));
+    border: none; background: var(--accent); color: #fff; font-size: calc(11px * var(--u)); cursor: pointer;
+    box-shadow: 0 calc(4px * var(--u)) calc(14px * var(--u)) rgba(0,0,0,.45);
+  }
+  #newMsgTip.on { display: inline-flex; }
+
+  /* ---------- 输入区 ---------- */
+  #imgPrev {
+    display: none; align-items: center; gap: calc(9px * var(--u)); padding: calc(6px * var(--u)) calc(10px * var(--u)); margin-bottom: calc(6px * var(--u));
+    border-radius: calc(12px * var(--u)); background: var(--inset-bg); border: calc(1px * var(--u)) solid var(--accent-border);
+  }
+  #imgPrev.on { display: flex; }
+  #imgPrev img { height: calc(46px * var(--u)); max-width: calc(110px * var(--u)); border-radius: calc(8px * var(--u)); object-fit: cover; border: calc(1px * var(--u)) solid var(--inset-border); }
+  #imgPrev .lbl { flex: 1; min-width: 0; font-size: calc(11px * var(--u)); color: var(--accent-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #imgPrev .rm { width: calc(24px * var(--u)); height: calc(24px * var(--u)); border: none; border-radius: calc(8px * var(--u)); background: var(--btn-bg); color: var(--text); cursor: pointer; font-size: calc(11px * var(--u)); }
+  #imgPrev .rm:hover { background: rgba(255,80,80,.25); color: var(--err); }
+
+  #composer {
+    flex: none; border-radius: calc(14px * var(--u)); overflow: hidden;
+    background: var(--inset-bg); border: calc(1px * var(--u)) solid var(--inset-border);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  #composer:focus-within { border-color: var(--accent-border); box-shadow: 0 0 0 calc(2px * var(--u)) color-mix(in srgb, var(--accent) 12%, transparent); }
+  #input {
+    display: block; width: 100%; min-height: calc(44px * var(--u)); max-height: calc(150px * var(--u));
+    resize: none; border: none; outline: none; background: transparent;
+    padding: calc(9px * var(--u)) calc(12px * var(--u)) calc(2px * var(--u)); color: var(--text); font-size: calc(14px * var(--u)); line-height: 1.55;
+    user-select: text;
+  }
+  #input::placeholder { color: var(--text-dim); }
+  #input::-webkit-scrollbar { width: calc(5px * var(--u)); }
+  #input::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: calc(3px * var(--u)); }
+  .composerBar { display: flex; align-items: center; flex-wrap: wrap; gap: calc(5px * var(--u)); padding: calc(4px * var(--u)) calc(8px * var(--u)) calc(7px * var(--u)) calc(8px * var(--u)); }
+  .cbtn {
+    height: calc(28px * var(--u)); padding: 0 calc(9px * var(--u)); border-radius: calc(8px * var(--u));
+    border: calc(1px * var(--u)) solid var(--inset-border); background: var(--btn-bg); color: var(--text);
+    font-size: calc(11.5px * var(--u)); cursor: pointer; display: inline-flex; align-items: center; gap: calc(4px * var(--u)); white-space: nowrap;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .cbtn:hover { border-color: var(--accent-border); color: var(--accent-text); }
+  .cbtn svg { width: calc(13px * var(--u)); height: calc(13px * var(--u)); }
+  .cbtn.busy { opacity: .5; cursor: default; }
+  .cbtn.offline { opacity: .4; filter: grayscale(1); }
+  .composerBar .sp { flex: 1; min-width: calc(4px * var(--u)); }
+  .kbdHint { display: none; }
+  #btnSend {
+    height: calc(30px * var(--u)); min-width: calc(72px * var(--u)); padding: 0 calc(12px * var(--u)); border: none; border-radius: calc(9px * var(--u));
+    margin-left: auto;
+    background: var(--accent); color: #fff; font-size: calc(12.5px * var(--u)); font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: calc(4px * var(--u));
+    transition: filter .12s, transform .12s, opacity .15s;
+  }
+  #btnSend:hover { filter: brightness(1.14); }
+  #btnSend:active { transform: scale(.96); }
+  #btnSend svg { width: calc(14px * var(--u)); height: calc(14px * var(--u)); }
+  #btnSend.busy { opacity: .55; cursor: default; }
+  #btnSend.busy:hover { filter: none; }
+
+  /* ---------- 页内设置 ---------- */
+  #viewSet { flex: 1; min-height: 0; overflow-y: auto; display: none; flex-direction: column; gap: calc(20px * var(--u)); padding: calc(8px * var(--u)) calc(10px * var(--u)) calc(22px * var(--u)); }
+  #viewSet::-webkit-scrollbar { width: calc(7px * var(--u)); }
+  #viewSet::-webkit-scrollbar-thumb { background: rgba(255,255,255,.22); border-radius: calc(4px * var(--u)); }
+  body.setmode #viewSet { display: flex; }
+  .slabel { font-size: calc(13.5px * var(--u)); font-weight: 600; color: #fff; opacity: .92; letter-spacing: calc(.4px * var(--u)); margin-bottom: calc(9px * var(--u)); }
+  #viewSet select, #viewSet input[type="text"] {
+    width: 100%; height: calc(42px * var(--u)); padding: 0 calc(13px * var(--u)); border-radius: calc(12px * var(--u));
+    border: calc(1px * var(--u)) solid var(--inset-border); background: var(--inset-bg);
+    color: var(--text); font-size: calc(14px * var(--u)); outline: none;
+  }
+  #viewSet select:focus, #viewSet input:focus, #viewSet textarea:focus { border-color: var(--accent-border); }
+  #viewSet select option { background: #222; }
+  #viewSet textarea {
+    width: 100%; min-height: calc(140px * var(--u)); padding: calc(11px * var(--u)) calc(13px * var(--u)); border-radius: calc(12px * var(--u));
+    border: calc(1px * var(--u)) solid var(--inset-border); background: var(--inset-bg); color: var(--text);
+    font-size: calc(14px * var(--u)); line-height: 1.65; outline: none; resize: vertical; user-select: text;
+  }
+  #viewSet textarea[readonly] { opacity: .75; }
+  .srow { display: flex; align-items: center; gap: calc(10px * var(--u)); }
+  .rpill {
+    height: calc(38px * var(--u)); padding: 0 calc(15px * var(--u)); margin: calc(3px * var(--u)) 0; border-radius: calc(11px * var(--u));
+    border: calc(1px * var(--u)) solid var(--inset-border); background: var(--inset-bg); color: var(--text); font-size: calc(13.5px * var(--u));
+    display: flex; align-items: center; gap: calc(6px * var(--u)); cursor: pointer;
+  }
+  .rpill:hover { background: var(--btn-bg-hover); }
+  .rpill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .rpill .bstar { font-size: calc(11px * var(--u)); opacity: .85; }
+  .shint { font-size: calc(12px * var(--u)); color: var(--text-dim); opacity: .9; line-height: 1.62; }
+  #btnAddRole { height: calc(42px * var(--u)); padding: 0 calc(17px * var(--u)); border: none; border-radius: calc(12px * var(--u)); background: var(--accent); color: #fff; font-size: calc(13.5px * var(--u)); cursor: pointer; }
+  .cprow { border: calc(1px * var(--u)) solid var(--inset-border); border-radius: calc(15px * var(--u)); background: var(--inset-bg); padding: calc(13px * var(--u)) calc(13px * var(--u)) calc(12px * var(--u)); margin-bottom: calc(11px * var(--u)); display: flex; flex-direction: column; gap: calc(9px * var(--u)); }
+  .cprow .cphead { display: flex; align-items: center; gap: calc(9px * var(--u)); }
+  .cprow .cpname { flex: 1; min-width: 0; font-size: calc(14px * var(--u)); font-weight: 600; color: #fff; }
+  #viewSet .cprow input[type="text"], #viewSet .cprow select { height: calc(40px * var(--u)); font-size: calc(13.5px * var(--u)); border-radius: calc(11px * var(--u)); background: rgba(0,0,0,.2); user-select: text; }
+  #viewSet .cprow select { padding: 0 calc(11px * var(--u)); }
+  #viewSet .cprow input.masked { color: #7fe0a3; letter-spacing: calc(1px * var(--u)); }
+  .cprow .cpname input[type="text"] { height: calc(38px * var(--u)); padding: 0 calc(11px * var(--u)); font-weight: 500; }
+  .cprow .cpx { font-size: calc(13px * var(--u)); opacity: .75; cursor: pointer; padding: calc(4px * var(--u)) calc(8px * var(--u)); border-radius: calc(8px * var(--u)); }
+  .cprow .cpx:hover { opacity: 1; background: var(--btn-bg-hover); }
+  .cprow .cpbadge { font-size: calc(11.5px * var(--u)); opacity: .82; padding: calc(3px * var(--u)) calc(9px * var(--u)); border-radius: calc(8px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border); white-space: nowrap; }
+  .cprow .cpok { color: #7fe0a3; }
+  .cpadd { width: 100%; height: calc(48px * var(--u)); border: calc(1px * var(--u)) dashed var(--accent-border); border-radius: calc(13px * var(--u)); background: var(--accent-soft); color: var(--accent-text); font-size: calc(14px * var(--u)); font-weight: 600; cursor: pointer; opacity: .95; }
+  .cpadd:hover { background: var(--btn-bg-hover); opacity: 1; }
+  .vaultsync { display: flex; align-items: center; gap: calc(9px * var(--u)); margin: 0 0 calc(11px * var(--u)); padding: calc(10px * var(--u)) calc(12px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border); border-radius: calc(12px * var(--u)); background: var(--inset-bg); font-size: calc(12px * var(--u)); color: var(--text-dim); line-height: 1.5; }
+  .vaultsync .vsdot { width: calc(8px * var(--u)); height: calc(8px * var(--u)); border-radius: 50%; background: #8b93a1; flex: none; }
+  .vaultsync.ok .vsdot { background: #7fe0a3; }
+  .vaultsync.err .vsdot { background: var(--err); }
+  .vaultsync.sync .vsdot { background: #ffd166; }
+  .vaultsync .vstxt { flex: 1; min-width: 0; }
+  .vaultsync .vsbtn { flex: none; height: calc(28px * var(--u)); padding: 0 calc(11px * var(--u)); border-radius: calc(8px * var(--u)); font-size: calc(11.5px * var(--u)); font-weight: 600; border: calc(1px * var(--u)) solid var(--accent-border); background: var(--accent-soft); color: var(--accent-text); cursor: pointer; }
+  .vaultsync .vsbtn:hover { background: var(--btn-bg-hover); }
+  .vaultsync .vsbtn:disabled { opacity: .4; cursor: default; }
+
+  /* ---------- 弹层 ---------- */
+  .ovl {
+    position: fixed; inset: 0; z-index: 80; display: none;
+    align-items: center; justify-content: center; padding: calc(20px * var(--u));
+    background: rgba(4,7,12,.62); backdrop-filter: blur(calc(8px * var(--u)));
+  }
+  .ovl.on { display: flex; }
+  .dlgCard {
+    width: min(calc(560px * var(--u)), 100%); max-height: 100%; overflow-y: auto;
+    background: #171c28; border: calc(1px * var(--u)) solid var(--inset-border); border-radius: calc(18px * var(--u));
+    box-shadow: 0 calc(18px * var(--u)) calc(60px * var(--u)) rgba(0,0,0,.55); padding: calc(17px * var(--u)) calc(18px * var(--u)) calc(15px * var(--u));
+    display: flex; flex-direction: column; gap: calc(10px * var(--u)); color: var(--text);
+  }
+  .dlgCard::-webkit-scrollbar { width: calc(5px * var(--u)); }
+  .dlgCard::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: calc(3px * var(--u)); }
+  #saveDlg .dlgCard { width: min(calc(680px * var(--u)), 100%); padding: calc(14px * var(--u)) calc(16px * var(--u)) calc(12px * var(--u)); gap: calc(8px * var(--u)); }
+  #saveDlg .dlgHead .dlgTitle { font-size: calc(14.5px * var(--u)); }
+  #saveDlg .dlgSub { margin-top: calc(2px * var(--u)); font-size: calc(10.5px * var(--u)); }
+  #saveDlg .destTab { height: calc(36px * var(--u)); font-size: calc(12px * var(--u)); }
+  #saveDlg .fld { gap: calc(4px * var(--u)); font-size: calc(11px * var(--u)); }
+  #saveDlg .fld input, #saveDlg .fld select { height: calc(34px * var(--u)); font-size: calc(12.5px * var(--u)); }
+  #saveDlg .fld textarea { height: calc(150px * var(--u)); min-height: calc(120px * var(--u)); max-height: calc(220px * var(--u)); font-size: calc(12.2px * var(--u)); padding: calc(8px * var(--u)) calc(10px * var(--u)); }
+  #saveDlg .legalNote { font-size: calc(10.5px * var(--u)); line-height: 1.5; }
+  #saveDlg .chk { padding: calc(7px * var(--u)) calc(9px * var(--u)); font-size: calc(10.5px * var(--u)); }
+  #saveDlg .dlgFoot { position: sticky; bottom: calc(-12px * var(--u)); margin-top: 0; padding: calc(8px * var(--u)) 0 calc(2px * var(--u)); background: #171c28; }
+  .dlgHead { display: flex; align-items: flex-start; gap: calc(10px * var(--u)); }
+  .dlgHead .sp { flex: 1; }
+  .dlgTitle { font-size: calc(15px * var(--u)); font-weight: 650; color: #fff; }
+  .dlgSub { margin-top: calc(3px * var(--u)); font-size: calc(11px * var(--u)); color: var(--text-dim); line-height: 1.5; }
+  .xbtn { width: calc(28px * var(--u)); height: calc(28px * var(--u)); flex: none; border: none; border-radius: calc(9px * var(--u)); background: var(--btn-bg); color: var(--text-dim); cursor: pointer; font-size: calc(12px * var(--u)); }
+  .xbtn:hover { background: var(--btn-bg-hover); color: #fff; }
+  .dlgMsg { min-height: calc(15px * var(--u)); font-size: calc(11.5px * var(--u)); line-height: 1.45; color: var(--err); }
+  .dlgMsg.ok { color: #8cdfb0; }
+  .dlgMsg.info { color: var(--text-dim); }
+
+  .acctBox { padding: calc(12px * var(--u)); border-radius: calc(13px * var(--u)); background: var(--inset-bg); border: calc(1px * var(--u)) solid var(--inset-border); display: flex; flex-direction: column; gap: calc(8px * var(--u)); }
+  .acctTop { display: flex; align-items: center; gap: calc(10px * var(--u)); }
+  .acctAv { width: calc(38px * var(--u)); height: calc(38px * var(--u)); border-radius: calc(12px * var(--u)); background: var(--accent-soft); border: calc(1px * var(--u)) solid var(--accent-border); color: var(--accent-text); font-size: calc(16px * var(--u)); font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+  .acctName { font-size: calc(13.5px * var(--u)); font-weight: 600; color: #fff; }
+  .acctMeta { margin-top: calc(2px * var(--u)); font-size: calc(11px * var(--u)); color: var(--text-dim); line-height: 1.45; word-break: break-all; }
+  .acctStats { font-size: calc(11px * var(--u)); color: var(--text-dim); line-height: 1.55; }
+  .fld { display: flex; flex-direction: column; gap: calc(5px * var(--u)); font-size: calc(11.5px * var(--u)); color: var(--text-dim); }
+  .fld > span { padding-left: calc(2px * var(--u)); }
+  .fld input, .fld select, .fld textarea {
+    width: 100%; border: calc(1px * var(--u)) solid var(--inset-border); border-radius: calc(11px * var(--u));
+    background: var(--inset-bg); color: var(--text); font-size: calc(13px * var(--u)); outline: none;
+    padding: 0 calc(11px * var(--u)); user-select: text;
+  }
+  .fld input, .fld select { height: calc(38px * var(--u)); }
+  .fld textarea { padding: calc(10px * var(--u)) calc(11px * var(--u)); line-height: 1.65; resize: vertical; min-height: calc(170px * var(--u)); max-height: calc(340px * var(--u)); font-size: calc(12.5px * var(--u)); }
+  .fld input:focus, .fld select:focus, .fld textarea:focus { border-color: var(--accent-border); }
+  .fld select option { background: #222; }
+  .fld[hidden] { display: none; }
+  .dlgRow { display: flex; align-items: center; gap: calc(8px * var(--u)); flex-wrap: wrap; }
+  .dlgRow .sp { flex: 1; }
+  #acctActions { flex-wrap: nowrap; gap: calc(6px * var(--u)); }
+  #acctActions .btn { padding: 0 calc(10px * var(--u)); font-size: calc(11.5px * var(--u)); }
+  #acctActions .sp { flex: 1 1 0; min-width: 0; }
+  .btn { height: calc(34px * var(--u)); padding: 0 calc(13px * var(--u)); border-radius: calc(10px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border); background: var(--btn-bg); color: var(--text); font-size: calc(12px * var(--u)); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: calc(5px * var(--u)); flex: none; }
+  .btn svg { width: calc(13px * var(--u)); height: calc(13px * var(--u)); flex: none; }
+  .btn:hover { background: var(--btn-bg-hover); }
+  .btn.accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  .btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.armed { color: var(--err); border-color: rgba(255,80,80,.4); background: rgba(255,80,80,.12); }
+  .dlgFoot { display: flex; justify-content: flex-end; gap: calc(8px * var(--u)); margin-top: calc(2px * var(--u)); }
+  .dlgLink { border: none; background: none; padding: 0; color: var(--accent-text); font-size: calc(11px * var(--u)); cursor: pointer; }
+  .dlgLink:hover { text-decoration: underline; }
+
+  .destTabs { display: flex; gap: calc(7px * var(--u)); }
+  .destTab { flex: 1; height: calc(40px * var(--u)); border-radius: calc(12px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border); background: var(--inset-bg); color: var(--text); font-size: calc(12.5px * var(--u)); cursor: pointer; }
+  .destTab:hover { border-color: var(--accent-border); }
+  .destTab.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); font-weight: 600; }
+  .legalNote { font-size: calc(11px * var(--u)); line-height: 1.6; color: var(--text-dim); }
+  .chk { display: flex; align-items: flex-start; gap: calc(8px * var(--u)); padding: calc(9px * var(--u)) calc(10px * var(--u)); border-radius: calc(11px * var(--u)); background: var(--inset-bg); border: calc(1px * var(--u)) solid var(--inset-border); font-size: calc(11px * var(--u)); line-height: 1.55; color: var(--text); cursor: pointer; }
+  .chk input { width: calc(15px * var(--u)); height: calc(15px * var(--u)); margin-top: calc(1px * var(--u)); flex: none; accent-color: var(--accent); }
+  .chk span { user-select: text; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: calc(86px * var(--u)); transform: translate(-50%, calc(8px * var(--u)));
+    z-index: 120; max-width: 76%; padding: calc(9px * var(--u)) calc(14px * var(--u)); border-radius: calc(12px * var(--u));
+    background: rgba(18,22,32,.96); border: calc(1px * var(--u)) solid var(--inset-border);
+    color: #fff; font-size: calc(12px * var(--u)); line-height: 1.5; box-shadow: 0 calc(8px * var(--u)) calc(28px * var(--u)) rgba(0,0,0,.45);
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s;
+  }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+  #toast.err { border-color: rgba(255,80,80,.45); color: #ffb1b1; }
+  #toast.ok { border-color: rgba(103,223,154,.4); color: #b8f0d0; }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<div id="card" class="lg">
+  <div id="head">
+    <span class="title"><span id="ico"></span><span class="ttl-txt">AI对话</span></span>
+    <button id="sitePill" data-pass title="云景提示词站账号"><span class="dot"></span><span class="nm">未登录</span></button>
+    <button id="modelChip" data-pass title="切换对话渠道和模型">
+      <span class="mc-dot"></span><span id="modelChipTxt">正在读取…</span><span class="mc-arr">▾</span>
+    </button>
+    <div class="sp"></div>
+    <button class="hbtn" id="btnNew" data-pass title="新建对话">＋</button>
+    <button class="hbtn" id="btnSettings" data-pass title="对话设置"></button>
+    <button class="hbtn" id="btnClear" data-pass title="清空当前对话"></button>
+  </div>
+
+  <!-- 顶栏快速切换渠道/模型 -->
+  <div id="chanPop" data-pass>
+    <div class="cpPopHead">
+      <div>
+        <div class="cpPopTitle">切换对话渠道</div>
+        <div class="cpPopSub" id="cpPopSub">在 PS 里直接换渠道和模型，不用退出对话</div>
+      </div>
+      <button class="xbtn" id="cpPopClose" title="关闭">✕</button>
+    </div>
+    <div class="cpPopRole" id="cpPopRole" hidden></div>
+    <div class="cpPopScroll">
+      <div class="cpPopLbl">对话渠道</div>
+      <div id="cpPopChannels"></div>
+      <div class="cpPopLbl" id="cpPopModelsLbl">当前渠道的模型</div>
+      <div id="cpPopModels"></div>
+    </div>
+    <div class="cpPopFoot">
+      <button class="cpPopBtn" id="cpPopAdd" data-pass>＋ 自定义渠道</button>
+      <button class="cpPopBtn accent" id="cpPopFull" data-pass>完整设置</button>
+    </div>
+  </div>
+
+  <div id="sideMask" data-pass></div>
+
+  <div id="body">
+    <aside id="side" data-pass>
+      <button id="newChatBtn" data-pass>＋ 新建对话</button>
+      <div id="siteCard">
+        <div class="siteTop"><span class="dot"></span><span id="siteName">未登录</span><span id="siteUid"></span></div>
+        <div id="siteState">登录后对话可同步到云景提示词站</div>
+        <div class="siteBtns">
+          <button class="sbtn accent" id="btnAcct" data-pass>登录提示词站</button>
+          <button class="sbtn" id="btnSync" data-pass title="立即同步网站对话"><span class="ico"></span>同步</button>
+        </div>
+      </div>
+      <div class="sideLbl"><span>对话记录</span><span class="sp"></span><span id="sessCount"></span></div>
+      <div id="sessList"></div>
+      <div class="sideFoot">
+        <button id="btnOpenSite" data-pass>云景提示词站 ↗</button>
+        <button id="btnSideHide" data-pass title="收起/展开左侧对话列表">收起侧栏</button>
+      </div>
+    </aside>
+
+    <div id="main">
+      <div id="chatMainView">
+        <div id="chatTop">
+          <button id="btnSideToggle" data-pass title="展开/收起对话记录"><span class="ico"></span><span>记录</span></button>
+          <span id="chatTitle">新对话</span>
+          <span id="chatMeta"></span>
+          <div class="sp"></div>
+          <button id="btnFont" data-pass title="调整对话字号（窗口大小不变，只放大文字和控件）">Aa</button>
+        </div>
+        <div id="fontPop" data-pass>
+          <span class="flbl">字号</span>
+          <button type="button" data-read="0.9">小</button>
+          <button type="button" data-read="1">标准</button>
+          <button type="button" data-read="1.15">大</button>
+          <button type="button" data-read="1.3">特大</button>
+        </div>
+        <div id="messagesWrap">
+          <div id="messages">
+            <div id="typing"><div class="msg-avatar"></div><div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></div>
+          </div>
+          <button id="newMsgTip" data-pass>↓ 有新消息</button>
+        </div>
+        <div id="imgPrev">
+          <img id="imgPrevPic" alt="">
+          <span class="lbl">已抓取 PS 选区 · 将随下一条消息发给 AI</span>
+          <button class="rm" id="imgPrevRm" title="移除图片">✕</button>
+        </div>
+        <div id="composer" data-pass>
+          <textarea id="input" placeholder="输入消息，问问 AI…" title="Enter 发送，Shift+Enter 换行" rows="1"></textarea>
+          <div class="composerBar">
+            <button class="cbtn" id="btnCap" data-pass title="抓取 PS 选区作为图片（需在 PS 里先框选）"></button>
+            <button class="cbtn" id="btnLib" data-pass title="打开云景提示词库">词库</button>
+            <div class="sp"></div>
+            <button id="btnSend" data-pass title="发送(Enter)"></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="viewSet">
+        <div>
+          <div class="slabel">默认渠道 / 模型</div>
+          <div class="srow">
+            <select id="provider" style="flex:0 0 42%"></select>
+            <select id="model" style="flex:1"></select>
+            <button id="btnRefreshM" class="hbtn" style="width:calc(40px * var(--u));height:calc(40px * var(--u));border:none;flex:none" title="拉取模型列表（自定义渠道）"></button>
+          </div>
+          <div class="shint" style="margin-top:calc(7px * var(--u))">AI 对话和生图渠道完全分开、不共用 Key。在对话顶栏的渠道胶囊里可以随时切换渠道和模型；提示词站的 AI 对话使用独立的文本接口「云景提示词站 · AI 对话」，不要填生图 Key。</div>
+        </div>
+        <div>
+          <div class="slabel">渠道配置</div>
+          <div class="shint" style="margin:calc(-3px * var(--u)) 0 calc(11px * var(--u))">「云景提示词站 · AI 对话」的 Key、地址、模型会和网站账号的「模型服务配置」双向同步：这边改会自动保存到网站，网站改了这边也会自动拉回（不覆盖网站里的系统提示词）。其它内置渠道和自定义渠道各自保存在本机。</div>
+          <div id="cpList"></div>
+          <div id="vaultSyncBar" class="vaultsync">
+            <span class="vsdot"></span>
+            <span id="vaultSyncTxt" class="vstxt">网站同步：检查中…</span>
+            <button id="btnVaultSync" class="vsbtn" type="button" data-pass>立即同步</button>
+          </div>
+          <button id="btnAddCp" class="cpadd">＋ 新增自定义渠道（填地址和 Key）</button>
+        </div>
+        <div>
+          <div class="slabel">角色</div>
+          <div class="srow" id="roleRow" style="flex-wrap: wrap;"></div>
+          <div class="srow" style="margin-top: calc(8px * var(--u));">
+            <input type="text" id="roleName" placeholder="新角色名称" style="flex:1">
+            <button id="btnAddRole">添加</button>
+          </div>
+          <div class="shint" id="roleHint" style="display:none; color:var(--err); margin-top:calc(5px * var(--u));"></div>
+        </div>
+        <div>
+          <div class="slabel">角色专属模型</div>
+          <div class="srow">
+            <select id="roleProv" style="flex:0 0 38%"></select>
+            <select id="roleModel" style="flex:1"></select>
+          </div>
+          <div class="shint" style="margin-top:calc(5px * var(--u))" id="roleModelHint">选「跟随默认」=用上面的默认渠道/模型</div>
+        </div>
+        <div>
+          <div class="slabel">系统提示词</div>
+          <textarea id="sysPrompt" placeholder="描述角色的行为与风格；内置角色只读，想改可另存为自定义角色"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 云景提示词站账号弹层 -->
+<div id="acctDlg" class="ovl">
+  <div class="dlgCard">
+    <div class="dlgHead">
+      <div style="flex:1;min-width:0">
+        <div class="dlgTitle">云景提示词站账号</div>
+        <div class="dlgSub">登录后，AI 对话记录会同步到网站；写出来的提示词可以直接保存到词库或提交社区审核。</div>
+      </div>
+      <button class="xbtn" id="acctClose">✕</button>
+    </div>
+    <div class="acctBox" id="acctInfo">
+      <div class="acctTop">
+        <div class="acctAv" id="acctAv">云</div>
+        <div style="min-width:0;flex:1">
+          <div class="acctName" id="acctName">未登录</div>
+          <div class="acctMeta" id="acctMeta">使用云景提示词站账号登录</div>
+        </div>
+      </div>
+      <div class="acctStats" id="acctStats"></div>
+      <div class="dlgRow" id="acctActions">
+        <button class="btn accent" id="acctSync">立即同步</button>
+        <button class="btn" id="acctOpenSite">打开提示词站 ↗</button>
+        <div class="sp"></div>
+        <button class="btn" id="acctSwitch">切换账号</button>
+        <button class="btn" id="acctLogout">退出账号</button>
+      </div>
+    </div>
+    <div id="acctLoginBox" style="display:flex;flex-direction:column;gap:calc(8px * var(--u))">
+      <label class="fld"><span>网站账号或 8 位 UID</span><input id="acctInput" type="text" autocomplete="off" placeholder="请输入网站账号或 8 位 UID"></label>
+      <label class="fld"><span>网站密码</span><input id="acctPwd" type="password" autocomplete="off" placeholder="网站密码（只用于本次登录，不会保存）"></label>
+      <div class="dlgRow">
+        <button class="btn pri" id="acctLoginBtn">登录并同步对话</button>
+        <span class="shint">与提示词库共用同一个登录账号</span>
+      </div>
+    </div>
+    <div class="dlgMsg" id="acctMsg"></div>
+  </div>
+</div>
+
+<!-- 保存到词库 / 发布到社区弹层 -->
+<div id="saveDlg" class="ovl">
+  <div class="dlgCard">
+    <div class="dlgHead">
+      <div style="flex:1;min-width:0">
+        <div class="dlgTitle" id="svTitle">保存到我的词库</div>
+        <div class="dlgSub" id="svSub">只保存到自己的云景提示词站词库，仅本人可见。</div>
+      </div>
+      <button class="xbtn" id="svClose">✕</button>
+    </div>
+    <div class="destTabs">
+      <button class="destTab" id="svTabPrivate" data-dest="private">存到我的词库 · 仅本人</button>
+      <button class="destTab" id="svTabCommunity" data-dest="community">发布到社区 · 审核后公开</button>
+    </div>
+    <label class="fld"><span>提示词名称</span><input id="svName" maxlength="160" placeholder="给这条提示词起个名字"></label>
+    <label class="fld"><span>分类</span><input id="svCat" list="catList" maxlength="80" placeholder="如：摄影与修图 / 人像精修"><datalist id="catList"></datalist></label>
+    <label class="fld"><span>提示词正文（可继续修改）</span><textarea id="svBody" maxlength="100000" rows="10"></textarea></label>
+    <div id="svPrivateBox" style="display:flex;flex-direction:column;gap:calc(8px * var(--u))">
+      <label class="fld"><span>存入合集</span><select id="svCol"></select></label>
+      <label class="fld" id="svNewColWrap"><span>新合集名称</span><input id="svColName" maxlength="80" value="我的输入"></label>
+    </div>
+    <div id="svCommunityBox" style="display:none;flex-direction:column;gap:calc(7px * var(--u))">
+      <div class="legalNote">提交后进入社区审核，审核通过后公开显示；请勿提交密钥、隐私或无权授权的内容。</div>
+      <label class="chk"><input type="checkbox" id="svLic1"><span>我确认内容来源与署名真实，有权授权免费使用及收费商业修图，禁止转售词库，已阅读社区规范与投稿授权说明。</span></label>
+      <label class="chk"><input type="checkbox" id="svLic2"><span>我同意注销后，在解除账号关联并去除可识别个人身份信息后，社区投稿按上述许可继续保留展示；可另行申请撤回。</span></label>
+    </div>
+    <div class="dlgMsg" id="svMsg"></div>
+    <div class="dlgFoot">
+      <button class="btn" id="svCancel">取消</button>
+      <button class="btn pri" id="svSubmit">保存到我的词库</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ICO = window.YUNJING_ICONS || {};
+  const api = window.yunjing || {};
+  $('ico').innerHTML = ICO['chat'] || '';
+  $('btnSettings').innerHTML = ICO.settings || '⚙';
+  $('btnClear').innerHTML = ICO.trash || '🗑';
+  $('btnCap').innerHTML = (ICO.camera || '') + '<span>抓 PS 选区</span>';
+  $('btnRefreshM').innerHTML = ICO.refresh || '⟳';
+  $('btnSend').innerHTML = (ICO.send || '') + '<span>发送</span>';
+  document.querySelector('#typing .msg-avatar').innerHTML = ICO.brand || '';
+  $('acctSync').insertAdjacentHTML('afterbegin', (ICO.refresh || '') + ' ');
+  $('btnSync').querySelector('.ico').innerHTML = ICO.refresh || '';
+  $('btnSideToggle').querySelector('.ico').innerHTML = ICO.logs || '';
+  try { $('btnSend').dataset.sendHtml = $('btnSend').innerHTML; } catch (_) {}
+
+  const messagesEl = $('messages');
+  const typingEl = $('typing');
+  const inputEl = $('input');
+  const btnSend = $('btnSend');
+  const newMsgTip = $('newMsgTip');
+
+  const state = {
+    sessions: [], currentId: '', messages: [], sending: false, pendingImg: null,
+    account: { connected: false, name: '', uid: '', authExpired: false },
+    site: { connected: false, syncing: false, lastSync: 0, error: '', account: { name: '', uid: '' }, count: 0 },
+    acctSwitch: false, acctLogoutArm: 0, delArm: null, clearArm: null,
+    deletingIds: new Set(),
+    sv: { destination: 'private', content: '', open: false },
+  };
+  const seenIds = new Set();
+
+  // ---------- 通用 ----------
+  let toastTimer = null;
+  function showToast(msg, kind) {
+    const el = $('toast');
+    el.textContent = String(msg || '');
+    el.className = 'on' + (kind ? ' ' + kind : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = ''; }, 3600);
+  }
+  function fmtTime(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    const now = new Date();
+    const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (d.toDateString() === now.toDateString()) return hm;
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm;
+  }
+  function cleanText(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+
+  // ---------- 阅读字号 + 窄卡自适应（只动卡内排版，不改窗口大小） ----------
+  const READ_KEY = 'yj_chat_read_scale';
+  function updateSideToggle() {
+    const narrow = document.body.classList.contains('narrow');
+    const open = narrow ? document.body.classList.contains('sideopen') : !document.body.classList.contains('sideoff');
+    const b = $('btnSideToggle'); if (!b) return;
+    b.classList.toggle('on', open);
+    b.title = open ? '收起对话记录' : '展开对话记录';
+    const hide = $('btnSideHide');
+    if (hide) hide.textContent = narrow ? '收起侧栏' : (document.body.classList.contains('sideoff') ? '展开侧栏' : '收起侧栏');
+  }
+  // 用卡片的实际物理宽度判断窄卡：窗口缩放(zoom)后 CSS 宽度会变大，不能只看 innerWidth
+  function updateLayoutMode(zoomOverride) {
+    let zoom = Number(zoomOverride);
+    if (!(zoom > 0)) {
+      const zi = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zi')) || 1;
+      zoom = 1 / zi;
+    }
+    const rect = $('card').getBoundingClientRect();
+    const visualW = rect.width * zoom;
+    const narrow = visualW < 600;
+    document.body.classList.toggle('narrow', narrow);
+    document.body.classList.toggle('tiny', visualW < 430);
+    if (narrow) document.body.classList.remove('sideoff');
+    else document.body.classList.remove('sideopen');
+    updateSideToggle();
+  }
+  function toggleSidebar(forceClose) {
+    const b = document.body, narrow = b.classList.contains('narrow');
+    if (forceClose === true) {
+      if (narrow) b.classList.remove('sideopen'); else b.classList.add('sideoff');
+    } else if (narrow) b.classList.toggle('sideopen');
+    else b.classList.toggle('sideoff');
+    updateSideToggle();
+  }
+  function applyReadScale(v, persist) {
+    let n = Number(v); if (!Number.isFinite(n)) n = 1;
+    n = Math.max(0.85, Math.min(1.4, Math.round(n * 100) / 100));
+    document.body.style.setProperty('--read', String(n));
+    document.querySelectorAll('#fontPop [data-read]').forEach((b) => {
+      b.classList.toggle('active', Math.abs(Number(b.dataset.read) - n) < 0.011);
+    });
+    if (persist) { try { localStorage.setItem(READ_KEY, String(n)); } catch (_) {} }
+    requestAnimationFrame(() => { try { updateLayoutMode(); scrollBottom(true); } catch (_) {} });
+  }
+  let initRead = 1;
+  try { initRead = parseFloat(localStorage.getItem(READ_KEY)) || 1; } catch (_) {}
+  applyReadScale(initRead, false);
+  function toggleFontPop(force) {
+    const el = $('fontPop'); if (!el) return;
+    const on = force == null ? !el.classList.contains('on') : !!force;
+    el.classList.toggle('on', on);
+    $('btnFont').classList.toggle('on', on);
+    if (on) { try { closeChanPop && closeChanPop(); } catch (_) {} }
+  }
+
+  function extractPrompt(text) {
+    const src = String(text || '');
+    const m = src.match(/```[a-zA-Z0-9_-]*\s*\r?\n([\s\S]*?)```/);
+    return (m ? m[1] : src).trim();
+  }
+  function guessName(text) {
+    const body = extractPrompt(text);
+    const lines = body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    let first = lines[0] || '';
+    first = first.replace(/^#+\s*/, '').replace(/^\*+|\*+$/g, '').replace(/^[“”"'「」]+|[“”"'「」]+$/g, '').trim();
+    if (/^[\[{]/.test(first)) {
+      // JSON 提示词没有自然标题：从回复里找第一行说明，找不到就用时间
+      const plain = String(text || '').replace(/```[\s\S]*?```/g, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)[0] || '';
+      first = plain.replace(/^#+\s*/, '').slice(0, 30);
+    }
+    if (first && first.length > 2) return first.slice(0, 34);
+    const d = new Date();
+    return 'AI对话提示词 ' + (d.getMonth() + 1) + '-' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function renderRich(container, text) {
+    const src = String(text || '');
+    if (src.indexOf('```') === -1) { container.appendChild(document.createTextNode(src)); return; }
+    const parts = src.split('```');
+    parts.forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 1) {
+        const body = part.replace(/^[a-zA-Z0-9_-]*\r?\n/, '').replace(/\r?\n$/, '');
+        const pre = document.createElement('pre');
+        pre.className = 'code'; pre.textContent = body;
+        container.appendChild(pre);
+      } else {
+        const t = part.replace(/^\r?\n+|\r?\n+$/g, '');
+        if (t) container.appendChild(document.createTextNode(t));
+      }
+    });
+  }
+
+  // ---------- 滚动 ----------
+  let stickBottom = true;
+  function nearBottom() { return messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 90; }
+  function scrollBottom(instant) {
+    if (instant) messagesEl.style.scrollBehavior = 'auto';
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    if (instant) requestAnimationFrame(() => { messagesEl.style.scrollBehavior = 'smooth'; });
+    newMsgTip.classList.remove('on');
+    stickBottom = true;
+  }
+  messagesEl.addEventListener('scroll', () => {
+    stickBottom = nearBottom();
+    if (stickBottom) newMsgTip.classList.remove('on');
+  });
+  newMsgTip.addEventListener('click', () => scrollBottom(false));
+
+  // ---------- 消息渲染 ----------
+  function buildMsgNode(m, anim) {
+    const role = m.role === 'user' ? 'user' : 'assistant';
+    const msg = document.createElement('div');
+    msg.className = 'msg ' + role + (m.error ? ' error' : '') + (anim ? ' anim' : '');
+    if (m.id) msg.dataset.mid = String(m.id);
+
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar';
+    avatar.innerHTML = role === 'user' ? (ICO.user || '🙋') : (ICO.brand || '🤖');
+
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    if (m.img) {
+      const im = document.createElement('img');
+      im.className = 'mimg'; im.alt = 'PS 选区截图';
+      const p = String(m.img).replace(/\\/g, '/');
+      im.src = encodeURI('file:///' + p);
+      im.addEventListener('error', () => { try { im.remove(); } catch (_) {} });
+      bubble.appendChild(im);
+    }
+    const content = String(m.content || '');
+    if (role === 'assistant' && !m.error) renderRich(bubble, content);
+    else bubble.appendChild(document.createTextNode(content));
+    wrap.appendChild(bubble);
+
+    // 长消息折叠
+    if (content.length > 620) {
+      bubble.classList.add('clipped');
+      const ex = document.createElement('button');
+      ex.className = 'expander'; ex.type = 'button';
+      ex.textContent = '▾ 展开全文（' + content.length + ' 字）';
+      ex.addEventListener('click', () => {
+        const on = bubble.classList.toggle('clipped');
+        ex.textContent = on ? ('▾ 展开全文（' + content.length + ' 字）') : '▴ 收起';
+      });
+      wrap.appendChild(ex);
+    }
+
+    // AI 回复动作：复制 / 贴回生成 / 存到词库 / 发布到社区
+    if (role === 'assistant' && !m.error) {
+      const act = document.createElement('div');
+      act.className = 'msgActions';
+      act.setAttribute('data-pass', '');
+      const mkAct = (label, title, cls, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'actBtn' + (cls ? ' ' + cls : ''); b.title = title || ''; b.textContent = label;
+        b.addEventListener('click', () => fn(b));
+        act.appendChild(b); return b;
+      };
+      mkAct('复制', '复制提取出的提示词', '', async (b) => {
+        const txt = extractPrompt(content);
+        let ok = true;
+        try {
+          if (api.copyText) { const r = await api.copyText(txt); ok = !!(r && r.ok); }
+          else await navigator.clipboard.writeText(txt);
+        } catch (_) { ok = false; }
+        b.textContent = ok ? '已复制 ✓' : '复制失败'; b.classList.toggle('ok', ok);
+        setTimeout(() => { b.textContent = '复制'; b.classList.remove('ok'); }, 1300);
+      });
+      mkAct('贴回生成', '填入提示词卡并准备生成', '', (b) => {
+        const txt = extractPrompt(content);
+        try { api.setConfig({ gen: { prompt: txt } }); } catch (_) {}
+        try { if (api.armModule) api.armModule('prompt-box'); } catch (_) {}
+        try { if (api.showCard) api.showCard('prompt-box'); } catch (_) {}
+        b.textContent = '已贴回 ✓'; b.classList.add('ok');
+        setTimeout(() => { b.textContent = '贴回生成'; b.classList.remove('ok'); }, 1400);
+      });
+      mkAct('存到词库', '保存到云景提示词站「我的词库」，仅自己可见', 'primary', () => openSaveDialog('private', content));
+      mkAct('发布到社区', '提交到云景提示词站社区审核，审核通过后公开', '', () => openSaveDialog('community', content));
+      wrap.appendChild(act);
+    }
+
+    const time = document.createElement('div');
+    time.className = 'msg-time'; time.textContent = fmtTime(m.ts || Date.now());
+    wrap.appendChild(time);
+    msg.appendChild(avatar); msg.appendChild(wrap);
+    return msg;
+  }
+
+  function showWelcome() {
+    const old = messagesEl.querySelector('.welcome'); if (old) old.remove();
+    const w = document.createElement('div'); w.className = 'welcome';
+    const ico = document.createElement('div'); ico.className = 'wIco'; ico.innerHTML = ICO.brand || ICO.chat || '';
+    const h = document.createElement('h2'); h.textContent = '今天想让 AI 帮你写点什么？';
+    const p = document.createElement('p'); p.textContent = '写提示词、改修图描述、分析画面风格都可以直接聊。AI 回复下方的按钮可以把结果贴回生成，或保存到云景提示词站、发布到社区。';
+    const grid = document.createElement('div'); grid.className = 'suggGrid';
+    const suggs = [
+      ['优化这段修图提示词', '帮我优化下面的修图提示词，保留原意，改成更清晰的生图/修图提示词：'],
+      ['自然语言转生图提示词', '把下面的需求写成完整的生图提示词，给出可直接用于生图的 JSON：'],
+      ['分析画面风格与光线', '请从构图、光线、色彩、质感四个方面分析这张图的风格，并写出复刻提示词：'],
+      ['提取图片提示词', '请根据这张图反推一段完整的生图提示词，包含主体、服装、场景、光线、镜头和画质：'],
+    ];
+    suggs.forEach(([t, val]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'sugg'; b.textContent = t;
+      b.addEventListener('click', () => { inputEl.value = val; autoGrow(); inputEl.focus(); });
+      grid.appendChild(b);
+    });
+    w.appendChild(ico); w.appendChild(h); w.appendChild(p); w.appendChild(grid);
+    const ref = messagesEl.querySelector('#typing');
+    messagesEl.insertBefore(w, ref);
+    stickBottom = true;
+  }
+
+  function clearMessageNodes() {
+    messagesEl.querySelectorAll('.msg, .welcome').forEach((n) => n.remove());
+    seenIds.clear();
+  }
+
+  function renderMessages(scroll) {
+    clearMessageNodes();
+    if (!state.messages.length) {
+      showWelcome();
+      scrollBottom(true);
+    } else {
+      const frag = document.createDocumentFragment();
+      for (const m of state.messages) {
+        if (m.id) seenIds.add(String(m.id));
+        frag.appendChild(buildMsgNode(m, false));
+      }
+      messagesEl.insertBefore(frag, typingEl);
+      if (scroll !== false) scrollBottom(true);
+    }
+    updateChatHeader();
+  }
+
+  function appendMessage(m, opts) {
+    const o = opts || {};
+    if (m.id) {
+      if (seenIds.has(String(m.id))) return null;
+      seenIds.add(String(m.id));
+    }
+    const welcome = messagesEl.querySelector('.welcome'); if (welcome) welcome.remove();
+    const wasBottom = nearBottom() || o.forceScroll;
+    const node = buildMsgNode(m, !o.noAnim);
+    messagesEl.insertBefore(node, typingEl);
+    if (typingEl.classList.contains('on')) messagesEl.insertBefore(typingEl, null);
+    if (wasBottom || o.forceScroll) scrollBottom(false);
+    else if (m.role === 'assistant') newMsgTip.classList.add('on');
+    return node;
+  }
+
+  function updateChatHeader() {
+    let title = '新对话';
+    if (state.currentId) {
+      const s = state.sessions.find((x) => x.id === state.currentId);
+      if (s) title = s.title || '新对话';
+    }
+    $('chatTitle').textContent = title;
+    const n = state.messages.length;
+    $('chatMeta').textContent = n ? (n + ' 条消息') : (title === '新对话' ? '' : '暂无消息');
+  }
+  function setTyping(on) {
+    typingEl.classList.toggle('on', !!on);
+    if (on) { messagesEl.appendChild(typingEl); if (stickBottom) scrollBottom(false); }
+  }
+
+  // ---------- 会话列表 ----------
+  function disarmDelete() {
+    if (state.delArm) clearTimeout(state.delArm.timer);
+    state.delArm = null;
+    document.querySelectorAll('#sessList .sdel.armed').forEach((b) => {
+      b.classList.remove('armed'); b.textContent = '✕'; b.title = '删除这条对话'; b.disabled = false;
+    });
+  }
+  function renderSessions() {
+    const list = $('sessList');
+    list.innerHTML = '';
+    const shown = state.sessions.filter((s) => !state.deletingIds.has(s.id));
+    $('sessCount').textContent = shown.length ? ('共 ' + shown.length + ' 个') : '';
+    if (!shown.length) {
+      const e = document.createElement('div'); e.className = 'sessEmpty';
+      e.textContent = '还没有对话记录\n发第一条消息后会自动创建并同步到云景提示词站';
+      list.appendChild(e);
+    }
+    for (const s of shown) {
+      const item = document.createElement('div');
+      item.className = 'sessItem' + ((s.id === state.currentId) ? ' active' : '');
+      item.dataset.sid = s.id;
+      item.title = s.title + '\n' + (s.synced ? '已同步到云景提示词站' : '仅保存在本机') + (s.preview ? '\n' + s.preview : '');
+      const t = document.createElement('div'); t.className = 'st'; t.textContent = s.title || '新对话';
+      const p = document.createElement('div'); p.className = 'spv'; p.textContent = s.preview || '（空对话）';
+      const tm = document.createElement('div'); tm.className = 'stime'; tm.textContent = fmtTime(s.updatedAt || s.ts) + (s.synced ? ' · 已同步' : ' · 本机');
+      item.appendChild(t); item.appendChild(p); item.appendChild(tm);
+      if (s.synced) { const dot = document.createElement('span'); dot.className = 'scloud'; item.appendChild(dot); }
+      const armed = !!(state.delArm && state.delArm.id === s.id);
+      const del = document.createElement('button'); del.className = 'sdel' + (armed ? ' armed' : ''); del.type = 'button';
+      del.textContent = armed ? '确认' : '✕';
+      del.title = armed ? '再点一次确认删除' : '删除这条对话';
+      del.addEventListener('click', (ev) => { ev.stopPropagation(); onDeleteSession(s, del); });
+      item.appendChild(del);
+      item.addEventListener('click', () => { if (!state.sending) selectSession(s.id); });
+      list.appendChild(item);
+    }
+  }
+  async function refreshMetas() {
+    try {
+      const d = await api.chatSessionsGet();
+      if (d && d.sessions) state.sessions = d.sessions.filter((s) => !state.deletingIds.has(s.id));
+      if (d && d.site) state.site = Object.assign({}, state.site, d.site);
+      renderSessions(); updateChatHeader(); renderSite();
+    } catch (_) {}
+  }
+  async function reloadFromMain(opts) {
+    try {
+      const d = await api.chatSessionsGet();
+      if (!d || !d.ok) return;
+      state.sessions = (d.sessions || []).filter((s) => !state.deletingIds.has(s.id));
+      if (state.deletingIds.has(d.currentId)) return;
+      state.currentId = d.currentId || '';
+      state.messages = d.current && Array.isArray(d.current.messages) ? d.current.messages : [];
+      if (d.site) state.site = Object.assign({}, state.site, d.site);
+      renderSessions(); renderMessages(true); renderSite();
+      if (opts && opts.focus) inputEl.focus();
+    } catch (_) {}
+  }
+  async function selectSession(id) {
+    disarmDelete();
+    const r = await api.chatSessionSelect(id);
+    if (!r || !r.ok) { showToast((r && r.error) || '读取对话失败', 'err'); return; }
+    state.currentId = id;
+    state.messages = (r.current && r.current.messages) || [];
+    renderSessions(); renderMessages(true);
+    if (document.body.classList.contains('narrow')) {
+      document.body.classList.remove('sideopen'); updateSideToggle();
+    }
+  }
+  async function newChat() {
+    if (state.sending) return;
+    disarmDelete();
+    try { await api.chatSessionNew(); } catch (_) {}
+    state.currentId = ''; state.messages = [];
+    state.sv.content = '';
+    document.body.classList.remove('sideopen');
+    renderSessions(); renderMessages(false); updateChatHeader(); updateSideToggle();
+    setMode(false); inputEl.focus();
+  }
+  async function onDeleteSession(s, btn) {
+    if (state.sending || state.deletingIds.has(s.id)) return;
+    if (!state.delArm || state.delArm.id !== s.id) {
+      disarmDelete();
+      btn.classList.add('armed'); btn.textContent = '确认'; btn.title = '再点一次确认删除';
+      state.delArm = { id: s.id, timer: setTimeout(() => { disarmDelete(); }, 3200) };
+      return;
+    }
+    clearTimeout(state.delArm.timer); state.delArm = null;
+    const prevSessions = state.sessions.slice();
+    const prevCurrentId = state.currentId;
+    const prevMessages = state.messages.slice();
+    const wasCurrent = prevCurrentId === s.id;
+    // 先立刻从界面移除，不让网站接口的往返拖住列表；失败会原样恢复并提示
+    state.deletingIds.add(s.id);
+    state.sessions = state.sessions.filter((x) => x.id !== s.id);
+    if (wasCurrent) { state.currentId = ''; state.messages = []; }
+    renderSessions(); updateChatHeader();
+    if (wasCurrent) renderMessages(false);
+    let r = null;
+    try { r = await api.chatSessionDelete(s.id); }
+    catch (e) { r = { ok: false, error: (e && e.message) || '删除失败' }; }
+    state.deletingIds.delete(s.id);
+    if (!r || !r.ok) {
+      state.sessions = prevSessions; state.currentId = prevCurrentId; state.messages = prevMessages;
+      renderSessions(); renderMessages(true); updateChatHeader();
+      showToast((r && r.error) || '删除失败', 'err');
+      return;
+    }
+    state.sessions = r.sessions || state.sessions;
+    if (wasCurrent) {
+      state.currentId = r.currentId || (state.sessions[0] && state.sessions[0].id) || '';
+      if (state.currentId) await selectSession(state.currentId);
+      else { state.messages = []; renderSessions(); renderMessages(false); updateChatHeader(); }
+    } else {
+      renderSessions(); updateChatHeader();
+    }
+    showToast(s.synced ? '对话已删除，已移入网站回收站' : '对话已删除', 'ok');
+  }
+
+  // ---------- 网站账号 / 同步 ----------
+  function renderSite() {
+    const acc = state.account || {};
+    const st = state.site || {};
+    const connected = !!acc.connected;
+    const card = $('siteCard'), pill = $('sitePill');
+    const name = acc.name || '未登录';
+    $('siteName').textContent = connected ? name : (acc.authExpired ? '登录已过期' : '未登录');
+    $('siteUid').textContent = connected && acc.uid ? ('UID ' + acc.uid) : '';
+    card.classList.toggle('ok', connected && !st.error);
+    card.classList.toggle('warn', !!acc.authExpired || (!!st.error && !st.syncing));
+    pill.classList.toggle('ok', connected && !st.error);
+    pill.classList.toggle('warn', !!acc.authExpired || (!!st.error && !st.syncing));
+    pill.querySelector('.nm').textContent = connected ? name : (acc.authExpired ? '登录过期' : '未登录');
+    pill.title = connected ? ('已登录云景提示词站：' + name + (acc.uid ? '（UID ' + acc.uid + '）' : '') + ' · 点击查看账号') : '点击登录云景提示词站';
+    const stateEl = $('siteState');
+    if (!connected) {
+      stateEl.textContent = acc.authExpired ? '登录已过期，重新登录后继续同步' : '登录后对话可同步到云景提示词站';
+      stateEl.className = acc.authExpired ? 'err' : '';
+    } else if (st.syncing) {
+      stateEl.textContent = '正在同步对话到提示词站…'; stateEl.className = '';
+    } else if (st.error) {
+      stateEl.textContent = '同步失败：' + st.error; stateEl.className = 'err';
+    } else if (st.lastSync) {
+      stateEl.textContent = '已同步 · ' + fmtTime(st.lastSync); stateEl.className = 'ok';
+    } else {
+      stateEl.textContent = '已登录 · 正在准备同步…'; stateEl.className = 'ok';
+    }
+    $('btnAcct').textContent = connected ? '账号 / 切换' : (acc.authExpired ? '重新登录' : '登录提示词站');
+    $('btnSync').style.display = connected ? '' : 'none';
+    const syncBtn = $('btnSync');
+    syncBtn.disabled = !connected || !!st.syncing;
+    syncBtn.classList.toggle('busy', !!st.syncing);
+    if ($('acctDlg').classList.contains('on')) renderAcctDlg();
+  }
+  async function refreshAccount() {
+    try {
+      if (api.siteLibStatus) {
+        const a = await api.siteLibStatus();
+        state.account = {
+          connected: !!(a && a.connected), name: (a && a.account && a.account.name) || '', uid: (a && a.account && a.account.uid) || '',
+          authExpired: !!(a && a.authExpired),
+        };
+      }
+      if (api.chatSiteStatus) {
+        const s = await api.chatSiteStatus();
+        if (s) state.site = Object.assign({}, state.site, s);
+        if (s && s.account && s.account.uid) state.account.uid = state.account.uid || s.account.uid;
+      }
+    } catch (_) {}
+    renderSite(); updateAcctDlg();
+  }
+  async function syncSiteNow(manual, reason) {
+    if (!state.account.connected) return { ok: false, error: '请先登录云景提示词站' };
+    state.site = Object.assign({}, state.site, { syncing: true, error: '' });
+    renderSite();
+    let r = null;
+    try { r = await api.chatSiteSync({ manual: manual !== false, reason: reason || 'manual' }); }
+    catch (e) { r = { ok: false, error: (e && e.message) || '同步失败' }; }
+    if (r && r.state) state.site = Object.assign({}, state.site, r.state);
+    else state.site.syncing = false;
+    if (r && r.authExpired) { state.account.connected = false; state.account.authExpired = true; }
+    if (r && r.error) state.site.error = r.error;
+    if (r && r.ok) {
+      await reloadFromMain();
+      await refreshAccount();
+      if (manual) showToast(r.recent ? '刚刚已经同步过了' : '对话已同步到云景提示词站', 'ok');
+    } else {
+      renderSite();
+      if (manual) showToast((r && r.error) || '同步失败', 'err');
+    }
+    return r || { ok: false };
+  }
+
+  function renderAcctDlg() {
+    const acc = state.account || {};
+    const st = state.site || {};
+    const connected = !!acc.connected;
+    $('acctName').textContent = connected ? (acc.name || '已连接') : (acc.authExpired ? '登录已过期' : '未登录');
+    $('acctMeta').textContent = connected
+      ? ('UID ' + (acc.uid || '未返回') + ' · 与提示词库共用账号 · 对话自动同步到网站')
+      : '使用云景提示词站账号登录，登录后同步对话、保存词库、发布社区';
+    $('acctAv').textContent = connected ? (acc.name || '云').slice(0, 1) : '云';
+    $('acctStats').textContent = connected
+      ? ('本机 ' + state.sessions.length + ' 个对话' + (st.syncing ? ' · 正在同步…' : (st.error ? ' · 同步失败：' + st.error : (st.lastSync ? ' · 最近同步 ' + fmtTime(st.lastSync) : ' · 等待同步'))))
+      : '';
+    $('acctActions').style.display = connected ? '' : 'none';
+    $('acctInfo').style.display = connected ? '' : 'none';
+    const showLogin = !connected || state.acctSwitch;
+    $('acctLoginBox').style.display = showLogin ? 'flex' : 'none';
+    $('acctLoginBox').querySelectorAll('input').forEach((el) => { el.placeholder = el.id === 'acctInput' ? '网站账号或 8 位 UID' : '网站密码（只用于本次登录，不会保存）'; });
+    $('acctLoginBtn').textContent = connected ? '登录并切换账号' : '登录并同步对话';
+    $('acctLogout').textContent = '退出账号'; $('acctLogout').classList.remove('armed');
+  }
+  function updateAcctDlg() { if ($('acctDlg').classList.contains('on')) renderAcctDlg(); }
+  function openAcctDlg(preMsg) {
+    state.acctSwitch = !state.account.connected;
+    state.acctLogoutArm = 0;
+    $('acctInput').value = ''; $('acctPwd').value = '';
+    $('acctMsg').textContent = preMsg || ''; $('acctMsg').className = 'dlgMsg' + (preMsg ? ' info' : '');
+    $('acctDlg').classList.add('on');
+    renderAcctDlg();
+    if (state.acctSwitch) setTimeout(() => { try { $('acctInput').focus(); } catch (_) {} }, 40);
+  }
+  function closeAcctDlg() { $('acctDlg').classList.remove('on'); }
+  async function doAcctLogin() {
+    const account = $('acctInput').value.trim();
+    const password = $('acctPwd').value;
+    const msg = $('acctMsg');
+    if (!account) { msg.textContent = '请输入网站账号或 8 位 UID'; msg.className = 'dlgMsg'; return; }
+    if (!password) { msg.textContent = '请输入网站密码'; msg.className = 'dlgMsg'; return; }
+    const btn = $('acctLoginBtn'); btn.disabled = true;
+    msg.textContent = '正在登录云景提示词站…'; msg.className = 'dlgMsg info';
+    try {
+      const r = await api.siteLibLogin({ account, password });
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || '登录失败，请检查账号或密码'; msg.className = 'dlgMsg'; return; }
+      $('acctPwd').value = '';
+      state.acctSwitch = false;
+      state.account = { connected: true, name: (r.user && r.user.name) || account, uid: (r.user && r.user.uid) || '', authExpired: false };
+      state.site = Object.assign({}, state.site, { connected: true, error: '', lastSync: 0 });
+      msg.textContent = '登录成功，正在同步对话…'; msg.className = 'dlgMsg ok';
+      renderSite(); renderAcctDlg();
+      await syncSiteNow(true, 'login');
+      await refreshAccount();
+      msg.textContent = '登录成功，对话已同步'; msg.className = 'dlgMsg ok';
+      setTimeout(() => { if ($('acctDlg').classList.contains('on')) closeAcctDlg(); }, 650);
+    } catch (e) {
+      msg.textContent = (e && e.message) || '登录失败'; msg.className = 'dlgMsg';
+    } finally { btn.disabled = false; }
+  }
+
+  // 账号弹层事件
+  $('sitePill').addEventListener('click', () => openAcctDlg(''));
+  $('btnAcct').addEventListener('click', () => openAcctDlg(''));
+  $('btnSync').addEventListener('click', () => syncSiteNow(true, 'manual'));
+  $('acctClose').addEventListener('click', closeAcctDlg);
+  $('acctDlg').addEventListener('click', (e) => { if (e.target === $('acctDlg')) closeAcctDlg(); });
+  $('acctLoginBtn').addEventListener('click', doAcctLogin);
+  $('acctPwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') doAcctLogin(); });
+  $('acctInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('acctPwd').focus(); });
+  $('acctSync').addEventListener('click', async () => { $('acctMsg').textContent = '正在同步…'; $('acctMsg').className = 'dlgMsg info'; const r = await syncSiteNow(true, 'manual'); $('acctMsg').textContent = r && r.ok ? '对话已同步' : ((r && r.error) || '同步失败'); $('acctMsg').className = 'dlgMsg ' + (r && r.ok ? 'ok' : ''); });
+  $('acctOpenSite').addEventListener('click', () => { try { api.siteLibOpenSite && api.siteLibOpenSite(); } catch (_) {} });
+  $('acctSwitch').addEventListener('click', () => { state.acctSwitch = true; $('acctInput').value = ''; $('acctPwd').value = ''; $('acctMsg').textContent = ''; $('acctMsg').className = 'dlgMsg'; renderAcctDlg(); setTimeout(() => { try { $('acctInput').focus(); } catch (_) {} }, 40); });
+  $('acctLogout').addEventListener('click', async () => {
+    const btn = $('acctLogout');
+    if (!state.acctLogoutArm) {
+      state.acctLogoutArm = setTimeout(() => { state.acctLogoutArm = 0; btn.textContent = '退出账号'; btn.classList.remove('armed'); }, 3000);
+      btn.textContent = '再点一次退出'; btn.classList.add('armed'); return;
+    }
+    clearTimeout(state.acctLogoutArm); state.acctLogoutArm = 0;
+    try { await api.siteLibLogout(); } catch (_) {}
+    state.account = { connected: false, name: '', uid: '', authExpired: false };
+    state.site = { connected: false, syncing: false, lastSync: 0, error: '', account: { name: '', uid: '' }, count: 0 };
+    renderSite(); renderAcctDlg();
+    $('acctMsg').textContent = '已退出账号，本地对话记录仍保留'; $('acctMsg').className = 'dlgMsg info';
+  });
+
+  // ---------- 保存 / 发布弹层 ----------
+  function setSaveDest(dest) {
+    state.sv.destination = dest === 'community' ? 'community' : 'private';
+    const isPub = state.sv.destination === 'community';
+    $('svTabPrivate').classList.toggle('active', !isPub);
+    $('svTabCommunity').classList.toggle('active', isPub);
+    $('svTitle').textContent = isPub ? '发布到社区' : '保存到我的词库';
+    $('svSub').textContent = isPub ? '提交到云景提示词站社区审核，审核通过后公开显示。' : '只保存到自己的云景提示词站词库，仅本人可见。';
+    $('svPrivateBox').style.display = isPub ? 'none' : 'flex';
+    $('svCommunityBox').style.display = isPub ? 'flex' : 'none';
+    $('svSubmit').textContent = isPub ? '提交社区审核' : '保存到我的词库';
+    updateSaveSubmit();
+  }
+  function updateSaveSubmit() {
+    const isPub = state.sv.destination === 'community';
+    $('svSubmit').disabled = isPub && !($('svLic1').checked && $('svLic2').checked);
+  }
+  async function openSaveDialog(dest, content) {
+    if (!state.account.connected) {
+      openAcctDlg('先登录云景提示词站账号，再保存或发布提示词');
+      return;
+    }
+    state.sv.destination = dest === 'community' ? 'community' : 'private';
+    state.sv.content = content || '';
+    const body = extractPrompt(content || '');
+    $('svName').value = guessName(content || '');
+    $('svCat').value = '摄影与修图';
+    $('svBody').value = body;
+    $('svMsg').textContent = ''; $('svMsg').className = 'dlgMsg';
+    $('svLic1').checked = false; $('svLic2').checked = false;
+    $('svSubmit').disabled = false;
+    // 先把弹层显示出来（不让网络请求卡住点击反馈），分类候选与合集列表在后台补齐
+    const sel = $('svCol'); sel.innerHTML = '';
+    const oNew = document.createElement('option'); oNew.value = ''; oNew.textContent = '＋ 新建合集'; sel.appendChild(oNew);
+    sel.value = '';
+    $('svNewColWrap').hidden = false;
+    $('svColName').value = '我的输入';
+    setSaveDest(state.sv.destination);
+    $('saveDlg').classList.add('on');
+    setTimeout(() => { try { $('svName').focus(); } catch (_) {} }, 40);
+    // 分类候选：来自云景提示词站已同步的分类
+    try {
+      if (api.siteLibStatus) {
+        const d = await api.siteLibStatus();
+        const dl = $('catList'); dl.innerHTML = '';
+        const names = [...new Set(((d && d.categories) || []).map((c) => c && c.name).filter(Boolean))];
+        for (const n of names) { const o = document.createElement('option'); o.value = n; dl.appendChild(o); }
+      }
+    } catch (_) {}
+    // 合集列表（异步补齐，保留用户已选的项）
+    try {
+      const r = await api.chatSiteCollections();
+      if (r && r.ok && Array.isArray(r.collections) && r.collections.length) {
+        const prev = sel.value;
+        for (const c of r.collections) {
+          const o = document.createElement('option'); o.value = c.id; o.dataset.name = c.name; o.textContent = c.name + (c.count ? '（' + c.count + ' 条）' : ''); sel.appendChild(o);
+        }
+        if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+      }
+    } catch (_) {}
+  }
+  function closeSaveDialog() { $('saveDlg').classList.remove('on'); state.sv.open = false; }
+  async function submitSaveDialog() {
+    const dest = state.sv.destination;
+    const name = $('svName').value.trim();
+    const category = $('svCat').value.trim() || '摄影与修图';
+    const body = $('svBody').value.trim();
+    const msg = $('svMsg');
+    if (!name) { msg.textContent = '请填写提示词名称'; msg.className = 'dlgMsg'; return; }
+    if (!body) { msg.textContent = '提示词正文不能为空'; msg.className = 'dlgMsg'; return; }
+    const payload = { destination: dest, name, category, body };
+    if (dest === 'community') {
+      payload.contentLicense = $('svLic1').checked;
+      payload.retentionLicense = $('svLic2').checked;
+      if (!payload.contentLicense || !payload.retentionLicense) { msg.textContent = '请分别确认两项投稿授权'; msg.className = 'dlgMsg'; return; }
+    } else {
+      payload.collectionId = $('svCol').value || '';
+      const selOpt = $('svCol').selectedOptions && $('svCol').selectedOptions[0];
+      payload.collectionName = payload.collectionId ? ((selOpt && selOpt.dataset.name) || '我的输入') : ($('svColName').value.trim() || '我的输入');
+    }
+    const btn = $('svSubmit'); btn.disabled = true;
+    msg.textContent = dest === 'community' ? '正在提交社区审核…' : '正在保存到我的词库…'; msg.className = 'dlgMsg info';
+    try {
+      const r = await api.chatSiteSave(payload);
+      if (!r || !r.ok) {
+        msg.textContent = (r && r.error) || '保存失败'; msg.className = 'dlgMsg';
+        if (r && r.authExpired) { await refreshAccount(); }
+        return;
+      }
+      msg.textContent = r.message || '已完成'; msg.className = 'dlgMsg ok';
+      showToast(r.message || (dest === 'community' ? '已提交社区审核' : '已保存到我的词库'), 'ok');
+      setTimeout(closeSaveDialog, 500);
+    } catch (e) {
+      msg.textContent = (e && e.message) || '保存失败'; msg.className = 'dlgMsg';
+    } finally { updateSaveSubmit(); }
+  }
+  $('svClose').addEventListener('click', closeSaveDialog);
+  $('svCancel').addEventListener('click', closeSaveDialog);
+  $('saveDlg').addEventListener('click', (e) => { if (e.target === $('saveDlg')) closeSaveDialog(); });
+  $('svTabPrivate').addEventListener('click', () => setSaveDest('private'));
+  $('svTabCommunity').addEventListener('click', () => setSaveDest('community'));
+  $('svLic1').addEventListener('change', updateSaveSubmit);
+  $('svLic2').addEventListener('change', updateSaveSubmit);
+  $('svCol').addEventListener('change', () => { $('svNewColWrap').hidden = !!$('svCol').value; });
+  $('svSubmit').addEventListener('click', submitSaveDialog);
+
+  // ---------- 发送 ----------
+  function autoGrow() {
+    inputEl.style.height = 'auto';
+    const maxH = parseFloat(getComputedStyle(inputEl).maxHeight) || 280;
+    inputEl.style.height = Math.min(inputEl.scrollHeight, maxH) + 'px';
+  }
+  function setSending(on) {
+    state.sending = !!on;
+    btnSend.classList.toggle('busy', !!on);
+    btnSend.disabled = !!on;
+    btnSend.innerHTML = on ? '<span>思考中…</span>' : (btnSend.dataset.sendHtml || ((ICO.send || '') + '<span>发送</span>'));
+  }
+  async function send() {
+    const text = inputEl.value.trim();
+    if ((!text && !state.pendingImg) || state.sending) return;
+    const img = state.pendingImg;
+    const tmpId = 'tmp' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const tempMsg = { id: tmpId, role: 'user', content: text || '[图片]', ts: Date.now(), ...(img ? { img } : {}) };
+    state.messages.push(tempMsg);
+    inputEl.value = ''; autoGrow();
+    setPendingImg(null);
+    state.sending = true; setSending(true);
+    appendMessage(tempMsg, { forceScroll: true });
+    setTyping(true);
+    const sendingSid = state.currentId || '';
+    try {
+      const result = await api.chatSend(text, img, sendingSid);
+      setTyping(false);
+      if (result && result.userMsg) {
+        tempMsg.id = result.userMsg.id || tempMsg.id; tempMsg.ts = result.userMsg.ts || tempMsg.ts;
+        const node = messagesEl.querySelector('[data-mid="' + tmpId + '"]');
+        if (node) node.dataset.mid = String(tempMsg.id);
+        if (result.sessionId) state.currentId = result.sessionId;
+      }
+      if (result && result.ok) {
+        const m = { id: result.id, role: 'assistant', content: result.reply, ts: result.ts || Date.now() };
+        if (!m.id || !seenIds.has(String(m.id))) { state.messages.push(m); appendMessage(m, { forceScroll: true }); }
+      } else if (result && result.errorMsg) {
+        if (!result.errorMsg.id || !seenIds.has(String(result.errorMsg.id))) { state.messages.push(result.errorMsg); appendMessage(result.errorMsg, { forceScroll: true }); }
+        if (result.error) showToast(result.error, 'err');
+      } else {
+        const m = { id: 'e' + Date.now(), role: 'assistant', content: (result && result.error) || '发送失败', ts: Date.now(), error: true };
+        if (!seenIds.has(String(m.id))) { state.messages.push(m); appendMessage(m, { forceScroll: true }); }
+        if (result && result.error) showToast(result.error, 'err');
+      }
+      if (result && result.sessionId) {
+        const s = state.sessions.find((x) => x.id === result.sessionId);
+        if (s) { s.title = result.title || s.title; s.updatedAt = result.updatedAt || s.updatedAt; }
+      }
+      await refreshMetas();
+    } catch (e) {
+      setTyping(false);
+      const m = { id: 'e' + Date.now(), role: 'assistant', content: '发送失败：' + ((e && e.message) || String(e)), ts: Date.now(), error: true };
+      state.messages.push(m); appendMessage(m, { forceScroll: true });
+      showToast('发送失败，请检查网络或对话渠道配置', 'err');
+    } finally {
+      setSending(false);
+    }
+  }
+  btnSend.addEventListener('click', send);
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  });
+  inputEl.addEventListener('input', autoGrow);
+  $('btnNew').addEventListener('click', newChat);
+  $('newChatBtn').addEventListener('click', newChat);
+  $('btnSideToggle').addEventListener('click', () => toggleSidebar());
+  $('btnSideHide').addEventListener('click', () => toggleSidebar(true));
+  $('sideMask').addEventListener('click', () => toggleSidebar(true));
+  $('btnFont').addEventListener('click', (e) => { e.stopPropagation(); toggleFontPop(); });
+  $('fontPop').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = e.target.closest('button[data-read]');
+    if (b) applyReadScale(b.dataset.read, true);
+  });
+  document.addEventListener('click', () => {
+    if ($('fontPop').classList.contains('on')) toggleFontPop(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if ($('fontPop').classList.contains('on')) { toggleFontPop(false); return; }
+    if (document.body.classList.contains('narrow') && document.body.classList.contains('sideopen')) toggleSidebar(true);
+  });
+  window.addEventListener('resize', () => updateLayoutMode());
+  if (window.ResizeObserver) { try { new ResizeObserver(() => updateLayoutMode()).observe($('card')); } catch (_) {} }
+  if (api.onZoomVar) api.onZoomVar((z) => updateLayoutMode(z));
+  requestAnimationFrame(() => updateLayoutMode());
+  setTimeout(() => updateLayoutMode(), 350);
+  setTimeout(() => { try { updateLayoutMode(); scrollBottom(true); } catch (_) {} }, 900);
+  $('btnOpenSite').addEventListener('click', () => { try { api.siteLibOpenSite && api.siteLibOpenSite(); } catch (_) {} });
+  $('btnLib').addEventListener('click', () => {
+    try { api.armModule && api.armModule('prompts'); api.showCard && api.showCard('prompts'); } catch (_) {}
+  });
+
+  // 清空当前对话（二段确认）
+  $('btnClear').addEventListener('click', async () => {
+    if (state.sending) return;
+    if (!state.currentId || !state.messages.length) { showToast('当前没有对话可清空'); return; }
+    if (!state.clearArm) {
+      $('btnClear').classList.add('confirm'); $('btnClear').textContent = '确认清空?';
+      state.clearArm = setTimeout(() => { state.clearArm = null; $('btnClear').classList.remove('confirm'); $('btnClear').innerHTML = ICO.trash || '🗑'; }, 3000);
+      return;
+    }
+    clearTimeout(state.clearArm); state.clearArm = null;
+    $('btnClear').classList.remove('confirm'); $('btnClear').innerHTML = ICO.trash || '🗑';
+    const r = await api.chatSessionClear(state.currentId);
+    if (r && r.ok) {
+      state.messages = [];
+      const s = state.sessions.find((x) => x.id === state.currentId);
+      if (s) { s.title = '新对话'; s.preview = ''; s.count = 0; s.updatedAt = Date.now(); }
+      renderMessages(false); renderSessions(); updateChatHeader();
+      showToast('当前对话已清空', 'ok');
+    } else showToast((r && r.error) || '清空失败', 'err');
+  });
+
+  // ---------- 抓取 PS 选区 ----------
+  function setPendingImg(file) {
+    state.pendingImg = file || null;
+    $('imgPrev').classList.toggle('on', !!file);
+    if (file) $('imgPrevPic').src = encodeURI('file:///' + String(file).replace(/\\/g, '/'));
+  }
+  $('imgPrevRm').addEventListener('click', () => setPendingImg(null));
+  function capOnline(on) {
+    const b = $('btnCap');
+    b.classList.toggle('offline', !on);
+    if (!b.classList.contains('busy')) b.title = on ? '抓取 PS 选区作为图片（需在 PS 里先框选）' : 'PS 未连接——请先启动 PS（桥接会随软件自动安装）';
+  }
+  if (api.isPSConnected) api.isPSConnected().then(capOnline).catch(() => {});
+  if (api.onPSStatus) api.onPSStatus((s) => capOnline(!!(s && s.connected)));
+  $('btnCap').addEventListener('click', async () => {
+    const b = $('btnCap');
+    if (b.classList.contains('busy')) return;
+    b.classList.add('busy'); b.innerHTML = '<span>抓取中…</span>';
+    try {
+      const r = await api.captureRef();
+      if (r && r.ok && r.file) { setPendingImg(r.file); showToast('已抓取 PS 选区，将随下一条消息发送', 'ok'); }
+      else showToast('抓取选区失败：' + ((r && r.error) || '未知原因') + '（需要 PS 已连接、且画布上有选区）', 'err');
+    } catch (e) { showToast('抓取选区异常：' + ((e && e.message) || String(e)), 'err'); }
+    b.innerHTML = (ICO.camera || '') + '<span>抓 PS 选区</span>';
+    b.classList.remove('busy');
+  });
+
+  // ---------- 设置视图（原设置逻辑保留） ----------
+  const btnSettings = $('btnSettings');
+  function setMode(on) {
+    document.body.classList.toggle('setmode', on);
+    btnSettings.classList.toggle('on', on);
+    btnSettings.innerHTML = on ? (ICO.chat || '') : (ICO.settings || '⚙');
+    btnSettings.title = on ? '返回对话' : '对话设置';
+  }
+  btnSettings.addEventListener('click', () => {
+    closeChanPop();
+    const on = !document.body.classList.contains('setmode');
+    setMode(on);
+  });
+  $('modelChip').addEventListener('click', (e) => { e.stopPropagation(); toggleChanPop(); });
+  $('cpPopClose').addEventListener('click', () => closeChanPop());
+  document.addEventListener('mousedown', (e) => {
+    if (!chanPopOpen) return;
+    if ($('chanPop').contains(e.target) || $('modelChip').contains(e.target)) return;
+    closeChanPop();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && chanPopOpen) closeChanPop(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { setMode(false); closeChanPop(); } });
+
+  const providerSel = $('provider'), modelSel = $('model'), sysTa = $('sysPrompt');
+  const roleProvSel = $('roleProv'), roleModelSel = $('roleModel');
+  let CP = {}, roleModels = {}, builtins = [], customs = [], currentRole = '';
+  let chanPopOpen = false;
+  function isBuiltinId(x) { return builtins.some((b) => b.id === x); }
+  let hintTimer = null;
+  function roleHint(msg) {
+    const h = $('roleHint'); h.textContent = msg; h.style.display = 'block';
+    clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.style.display = 'none'; }, 2500);
+  }
+  async function reloadCP() {
+    const d = await api.chatProviders();
+    CP = (d && d.conf) || {}; roleModels = (d && d.roleModels) || {};
+    return d;
+  }
+  function fillProvSelect(sel, withFollow) {
+    const prev = sel.value; sel.innerHTML = '';
+    if (withFollow) { const o = document.createElement('option'); o.value = ''; o.textContent = '跟随默认'; sel.appendChild(o); }
+    for (const k of Object.keys(CP)) {
+      const o = document.createElement('option'); o.value = k;
+      o.textContent = CP[k].label + (CP[k].hasKey ? '' : '（未填Key）');
+      sel.appendChild(o);
+    }
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  }
+  function fillModelSelect(sel, prov, want) {
+    sel.innerHTML = '';
+    const list = (CP[prov] && CP[prov].models) || [];
+    if (!list.length) {
+      const o = document.createElement('option'); o.value = ''; o.textContent = prov ? '(暂无模型，点右侧拉取)' : '—';
+      sel.appendChild(o); return '';
+    }
+    for (const m of list) {
+      const o = document.createElement('option'); o.value = m.id;
+      o.textContent = m.dead ? m.name + '（渠道已下架）' : m.name;
+      if (m.dead) o.disabled = true;
+      sel.appendChild(o);
+    }
+    const alive = list.filter((m) => !m.dead).map((m) => m.id);
+    const pick = (want && alive.includes(want)) ? want : (alive[0] || '');
+    sel.value = pick; return pick;
+  }
+  function renderDefault(cfgChat) {
+    fillProvSelect(providerSel, false);
+    const prov = (cfgChat && cfgChat.provider && CP[cfgChat.provider]) ? cfgChat.provider : (Object.keys(CP)[0] || '');
+    providerSel.value = prov;
+    const picked = fillModelSelect(modelSel, prov, cfgChat && cfgChat.model);
+    if (picked && picked !== (cfgChat && cfgChat.model)) api.setConfig({ chat: { model: picked } });
+    $('btnRefreshM').style.visibility = (CP[prov] && !CP[prov].builtin) ? 'visible' : 'hidden';
+  }
+  providerSel.addEventListener('change', () => {
+    const prov = providerSel.value;
+    const picked = fillModelSelect(modelSel, prov, '');
+    api.setConfig({ chat: { provider: prov, model: picked } });
+    $('btnRefreshM').style.visibility = (CP[prov] && !CP[prov].builtin) ? 'visible' : 'hidden';
+  });
+  modelSel.addEventListener('change', () => api.setConfig({ chat: { model: modelSel.value } }));
+  $('btnRefreshM').addEventListener('click', async () => {
+    const r = await api.chatModelsFetch(providerSel.value);
+    if (!r.ok) { roleHint(r.error || '拉取失败'); return; }
+    await reloadCP();
+    const c = await api.getConfig();
+    renderDefault(c.chat); renderRoleModel();
+    roleHint('已拉取 ' + r.models.length + ' 个对话模型' + ((r.total || 0) > r.models.length ? '（另 ' + (r.total - r.models.length) + ' 个非对话模型已排除）' : ''));
+  });
+
+  const cpList = $('cpList'); const cpTimers = {}, cpPending = {};
+  function cpSave(id, patch) {
+    cpPending[id] = Object.assign(cpPending[id] || {}, patch);
+    clearTimeout(cpTimers[id]);
+    cpTimers[id] = setTimeout(async () => {
+      const p = cpPending[id] || {}; delete cpPending[id];
+      await api.setConfig({ chatProviders: { [id]: p } });
+      await reloadCP();
+      const c = await api.getConfig();
+      fillProvSelect(providerSel, false); providerSel.value = c.chat.provider;
+      fillProvSelect(roleProvSel, true); roleProvSel.value = (roleModels[currentRole] && roleModels[currentRole].provider) || '';
+      updateCpRow(id);
+    }, 400);
+  }
+  function badgeText(c) {
+    if (c.siteChat) return c.hasKey ? '提示词站文本接口 · 已填 Key' : '提示词站文本接口 · 未填 Key';
+    return c.builtin ? (c.hasKey ? '内置 · 已填Key' : '内置 · 未填Key') : (c.hasKey ? '自定义 · 已填Key' : '自定义 · 未填Key');
+  }
+  function updateCpRow(id) {
+    const c = CP[id]; if (!c) return;
+    const row = cpList.querySelector('[data-cp="' + id + '"]'); if (!row) return;
+    const badge = row.querySelector('.cpbadge'); if (badge) { badge.textContent = badgeText(c); badge.classList.toggle('cpok', !!c.hasKey); }
+    const psi = row.querySelector('[data-cpf="' + id + ':protocol"]'); if (psi) psi.value = c.protocol || 'auto';
+    const ki = row.querySelector('[data-cpf="' + id + ':key"]');
+    if (ki && document.activeElement !== ki) showKeyMask(ki, c);
+    else if (ki) ki.placeholder = c.hasKey ? '已保存 ' + c.keyMask + ' · 粘贴新 Key 可替换' : '粘贴该渠道的 API Key';
+  }
+  function showKeyMask(ki, c) {
+    ki.value = c.hasKey ? c.keyMask : '';
+    ki.dataset.masked = c.hasKey ? '1' : '';
+    ki.placeholder = c.hasKey ? '' : '粘贴该渠道的 API Key';
+    ki.classList.toggle('masked', !!c.hasKey);
+  }
+  let seenVaultChangedAt = 0, vaultSyncRefreshing = false;
+  function vaultTime(ms) {
+    try { return ms ? new Date(ms).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : ''; } catch (_) { return ''; }
+  }
+  function renderVaultSync(s) {
+    const bar = $('vaultSyncBar'), txt = $('vaultSyncTxt'), btn = $('btnVaultSync');
+    if (!bar || !txt || !btn) return;
+    bar.classList.remove('ok', 'err', 'sync');
+    if (!s || !s.connected) {
+      txt.textContent = '网站同步：登录云景提示词站后，插件和网站的 AI 对话 Key 自动双向同步';
+      btn.disabled = true; btn.title = '请先在云景提示词站账号里登录';
+      return;
+    }
+    btn.title = '立即把插件和网站的 AI 对话配置对齐';
+    if (s.syncing) {
+      bar.classList.add('sync'); txt.textContent = '网站同步：正在同步插件和网站的 AI 对话配置…'; btn.disabled = true; return;
+    }
+    btn.disabled = false;
+    if (s.error) {
+      bar.classList.add('err'); txt.textContent = '网站同步失败：' + s.error; return;
+    }
+    if (s.emptySite) {
+      txt.textContent = '网站同步：网站还没有保存模型配置；在插件里填好 Key 后会自动保存上去'; return;
+    }
+    if (s.dirty) {
+      bar.classList.add('sync'); txt.textContent = '网站同步：插件已修改，正在保存到网站…'; return;
+    }
+    if (s.synced) {
+      bar.classList.add('ok');
+      const t = vaultTime(s.lastSync);
+      const msg = (s.changed && s.lastDirection === 'pull') ? '已从网站拉回最新配置'
+        : ((s.changed && s.lastDirection === 'push') ? '已把插件修改保存到网站' : '已同步');
+      txt.textContent = '网站同步：' + msg + (t ? ' · ' + t : '') + '（插件 ⇄ 网站）';
+      return;
+    }
+    txt.textContent = '网站同步：已连接，等待同步…';
+  }
+  async function refreshCpAfterVaultSync() {
+    if (vaultSyncRefreshing) return;
+    vaultSyncRefreshing = true;
+    try {
+      await reloadCP();
+      const ae = document.activeElement;
+      const editing = !!(ae && cpList.contains(ae));
+      if (!editing && cpList.innerHTML !== '') renderCpList();
+      const c = await api.getConfig();
+      if (!editing) { renderDefault(c.chat); renderRoleModel(); }
+      await refreshChip();
+      if (chanPopOpen) renderChanPop();
+    } catch (_) {} finally { vaultSyncRefreshing = false; }
+  }
+  async function onVaultStatus(s) {
+    renderVaultSync(s);
+    if (s && s.changedAt && s.changedAt !== seenVaultChangedAt) {
+      seenVaultChangedAt = s.changedAt;
+      await refreshCpAfterVaultSync();
+    }
+  }
+  async function refreshVaultSync() {
+    try { await onVaultStatus(await api.siteVaultStatus()); } catch (_) {}
+  }
+  $('btnVaultSync').addEventListener('click', async () => {
+    const btn = $('btnVaultSync'), bar = $('vaultSyncBar'), txt = $('vaultSyncTxt');
+    if (btn.disabled) return;
+    btn.disabled = true; bar.classList.remove('ok', 'err'); bar.classList.add('sync');
+    txt.textContent = '网站同步：正在同步插件和网站的 AI 对话配置…';
+    try {
+      const r = await api.siteVaultSync({ manual: true });
+      if (r && r.status) await onVaultStatus(r.status);
+      if (r && r.ok) {
+        if (r.changed && r.direction === 'push') showToast('已把插件里的 AI 对话配置保存到网站', 'ok');
+        else if (r.changed && r.direction === 'pull') showToast('已从网站拉回最新 AI 对话配置', 'ok');
+        else showToast('插件和网站的 AI 对话配置已经一致', 'ok');
+      } else {
+        showToast((r && r.error) || '同步失败，请稍后再试', 'err');
+      }
+    } catch (_) { showToast('同步失败，请稍后再试', 'err'); }
+    await refreshVaultSync();
+  });
+  let cpDelArm = null;
+  function renderCpList() {
+    cpList.innerHTML = '';
+    for (const id of Object.keys(CP)) {
+      const c = CP[id];
+      const row = document.createElement('div'); row.className = 'cprow'; row.dataset.cp = id;
+      const head = document.createElement('div'); head.className = 'cphead';
+      const nm = document.createElement('div'); nm.className = 'cpname';
+      if (c.builtin) nm.textContent = c.label;
+      else {
+        const ni = document.createElement('input'); ni.type = 'text'; ni.value = c.label; ni.placeholder = '渠道名称'; ni.dataset.cpf = id + ':label';
+        ni.addEventListener('input', () => cpSave(id, { label: ni.value.trim() || id }));
+        nm.appendChild(ni);
+      }
+      head.appendChild(nm);
+      const badge = document.createElement('span'); badge.className = 'cpbadge' + (c.hasKey ? ' cpok' : '');
+      badge.textContent = badgeText(c); head.appendChild(badge);
+      if (!c.builtin && !c.siteChat) {
+        const x = document.createElement('span'); x.className = 'cpx'; x.textContent = '✕'; x.title = '删除该渠道';
+        x.addEventListener('click', async () => {
+          if (!cpDelArm || cpDelArm.id !== id) {
+            if (cpDelArm) clearTimeout(cpDelArm.t);
+            x.textContent = '确认删除'; x.style.color = 'var(--err)';
+            cpDelArm = { id, t: setTimeout(() => { cpDelArm = null; renderCpList(); }, 3000) };
+            return;
+          }
+          clearTimeout(cpDelArm.t); cpDelArm = null;
+          await api.setConfig({ chatProviders: { [id]: null } });
+          await reloadCP();
+          const cc = await api.getConfig();
+          renderDefault(cc.chat); renderCpList(); renderRoleModel();
+        });
+        head.appendChild(x);
+      }
+      row.appendChild(head);
+      if (!c.builtin) {
+        const bi = document.createElement('input'); bi.type = 'text'; bi.value = c.base; bi.placeholder = '接口地址 base，如 https://api.wochar.cn'; bi.dataset.cpf = id + ':base';
+        bi.addEventListener('input', () => cpSave(id, { base: bi.value.trim() }));
+        row.appendChild(bi);
+        const pi = document.createElement('select'); pi.dataset.cpf = id + ':protocol'; pi.title = '接口协议';
+        for (const [val, txt] of [['auto', '协议 · 自动识别'], ['openai', '协议 · OpenAI 兼容'], ['gemini', '协议 · Gemini 原生']]) {
+          const op = document.createElement('option'); op.value = val; op.textContent = txt; pi.appendChild(op);
+        }
+        pi.value = c.protocol || 'auto';
+        pi.addEventListener('change', () => cpSave(id, { protocol: pi.value }));
+        row.appendChild(pi);
+      }
+      const ki = document.createElement('input'); ki.type = 'text'; ki.dataset.cpf = id + ':key'; ki.spellcheck = false;
+      showKeyMask(ki, c);
+      ki.addEventListener('focus', () => { if (ki.dataset.masked) { ki.value = ''; ki.dataset.masked = ''; ki.classList.remove('masked'); ki.placeholder = '粘贴新 Key（留空=保留原 Key）'; } });
+      ki.addEventListener('input', () => { const v = ki.value.trim(); if (v) cpSave(id, { key: v }); });
+      ki.addEventListener('blur', () => { const cc = CP[id] || c; showKeyMask(ki, cc); });
+      row.appendChild(ki);
+      cpList.appendChild(row);
+    }
+  }
+  async function addCustomChannel() {
+    const id = 'cc_' + Math.random().toString(36).slice(2, 8);
+    const n = Object.keys(CP).filter((k) => !CP[k].builtin && !CP[k].siteChat).length + 1;
+    await api.setConfig({ chatProviders: { [id]: { label: '自定义' + n, base: '', key: '', models: [], protocol: 'auto' } } });
+    await reloadCP();
+    const c = await api.getConfig();
+    renderDefault(c.chat); renderCpList(); renderRoleModel();
+    setMode(true);
+    await refreshChip();
+    setTimeout(() => {
+      const row = cpList.querySelector('[data-cp="' + id + '"]');
+      if (!row) return;
+      try { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { row.scrollIntoView(); }
+      const el = row.querySelector('[data-cpf="' + id + ':base"]'); if (el) el.focus();
+    }, 80);
+  }
+  $('btnAddCp').addEventListener('click', addCustomChannel);
+  $('cpPopAdd').addEventListener('click', async () => { closeChanPop(); await addCustomChannel(); });
+  $('cpPopFull').addEventListener('click', () => {
+    closeChanPop(); setMode(true);
+    const vs = $('viewSet'); if (vs) vs.scrollTop = 0;
+  });
+
+  function renderRoles() {
+    const row = $('roleRow'); row.innerHTML = '';
+    builtins.forEach((b) => {
+      const p = document.createElement('div');
+      p.className = 'rpill' + (currentRole === b.id ? ' active' : '');
+      p.innerHTML = '<span class="bstar">★</span>';
+      p.appendChild(document.createTextNode(b.name));
+      p.title = '内置角色' + (b.id === 'b_yunjing' ? '（默认）' : '') + (roleModels[b.id] && roleModels[b.id].provider ? ' · 专属模型' : '');
+      p.addEventListener('click', () => selectRole(b.id));
+      row.appendChild(p);
+    });
+    customs.forEach((c) => {
+      const p = document.createElement('div');
+      p.className = 'rpill' + (currentRole === c.name ? ' active' : '');
+      const nm = document.createElement('span'); nm.textContent = c.name;
+      const del = document.createElement('span'); del.textContent = '✕'; del.style.cssText = 'opacity:.7;cursor:pointer;';
+      del.addEventListener('click', (e) => { e.stopPropagation(); delRole(c.name, del); });
+      p.appendChild(nm); p.appendChild(del);
+      p.title = roleModels[c.name] && roleModels[c.name].provider ? '专属模型' : '';
+      p.addEventListener('click', () => selectRole(c.name));
+      row.appendChild(p);
+    });
+  }
+  let delArm = null;
+  function delRole(name, el) {
+    if (!delArm || delArm.name !== name) {
+      if (delArm) clearTimeout(delArm.t);
+      el.textContent = '确认'; el.style.color = 'var(--err)'; el.style.opacity = '1';
+      delArm = { name, t: setTimeout(() => { delArm = null; renderRoles(); }, 3000) };
+      return;
+    }
+    clearTimeout(delArm.t); delArm = null;
+    customs = customs.filter((c) => c.name !== name);
+    if (roleModels[name]) delete roleModels[name];
+    api.setConfig({ chat: { presets: customs, roleModels } });
+    if (currentRole === name) selectRole('b_yunjing'); else renderRoles();
+  }
+  const HIDDEN_MASK = '';
+  function selectRole(id) {
+    currentRole = id;
+    const b = builtins.find((x) => x.id === id);
+    if (b) {
+      sysTa.value = b.hidden ? HIDDEN_MASK : b.prompt; sysTa.readOnly = true;
+      api.setConfig({ chat: { currentPreset: id } });
+    } else {
+      const c = customs.find((x) => x.name === id);
+      sysTa.value = (c && c.prompt) || ''; sysTa.readOnly = false;
+      api.setConfig({ chat: { systemPrompt: sysTa.value, currentPreset: id } });
+    }
+    renderRoles(); renderRoleModel();
+  }
+  $('btnAddRole').addEventListener('click', () => {
+    const name = $('roleName').value.trim();
+    if (!name) { roleHint('先输入角色名称'); return; }
+    if (builtins.some((b) => b.name === name || b.id === name) || customs.some((c) => c.name === name)) { roleHint('名称已存在'); return; }
+    customs.push({ name, prompt: sysTa.readOnly ? '' : sysTa.value });
+    api.setConfig({ chat: { presets: customs } });
+    $('roleName').value = ''; selectRole(name);
+  });
+  let sysTimer = null;
+  sysTa.addEventListener('input', () => {
+    if (sysTa.readOnly) return;
+    clearTimeout(sysTimer);
+    sysTimer = setTimeout(() => {
+      const c = customs.find((x) => x.name === currentRole);
+      if (c) { c.prompt = sysTa.value; api.setConfig({ chat: { systemPrompt: sysTa.value, presets: customs } }); }
+      else api.setConfig({ chat: { systemPrompt: sysTa.value } });
+    }, 500);
+  });
+  function renderRoleModel() {
+    fillProvSelect(roleProvSel, true);
+    const rm = roleModels[currentRole] || {};
+    const prov = (rm.provider && CP[rm.provider]) ? rm.provider : '';
+    roleProvSel.value = prov;
+    if (!prov) { roleModelSel.innerHTML = '<option value="">—</option>'; roleModelSel.disabled = true; }
+    else { roleModelSel.disabled = false; fillModelSelect(roleModelSel, prov, rm.model); }
+    $('roleModelHint').textContent = prov ? ('「' + roleLabel(currentRole) + '」固定用 ' + CP[prov].label + ' · ' + (roleModelSel.value || '未选模型')) : '选「跟随默认」=用上面的默认渠道/模型';
+  }
+  function roleLabel(id) { const b = builtins.find((x) => x.id === id); return b ? b.name : id; }
+  function saveRoleModel() {
+    const prov = roleProvSel.value;
+    if (!prov) delete roleModels[currentRole];
+    else roleModels[currentRole] = { provider: prov, model: roleModelSel.value };
+    api.setConfig({ chat: { roleModels } });
+    renderRoles();
+    $('roleModelHint').textContent = prov ? ('「' + roleLabel(currentRole) + '」固定用 ' + CP[prov].label + ' · ' + (roleModelSel.value || '未选模型')) : '选「跟随默认」=用上面的默认渠道/模型';
+  }
+  roleProvSel.addEventListener('change', () => {
+    const prov = roleProvSel.value;
+    if (!prov) { roleModelSel.innerHTML = '<option value="">—</option>'; roleModelSel.disabled = true; }
+    else { roleModelSel.disabled = false; fillModelSelect(roleModelSel, prov, ''); }
+    saveRoleModel();
+  });
+  roleModelSel.addEventListener('change', saveRoleModel);
+
+  (async () => {
+    const [cfg, br] = await Promise.all([api.getConfig(), api.chatBuiltinRoles()]);
+    await reloadCP();
+    builtins = br || [];
+    customs = (cfg.chat && cfg.chat.presets) || [];
+    renderDefault(cfg.chat); renderCpList();
+    const cp = (cfg.chat && cfg.chat.currentPreset) || '';
+    if (cp && (isBuiltinId(cp) || customs.some((c) => c.name === cp))) {
+      currentRole = cp;
+      const b = builtins.find((x) => x.id === cp);
+      sysTa.value = b ? (b.hidden ? HIDDEN_MASK : b.prompt) : ((customs.find((c) => c.name === cp) || {}).prompt || (cfg.chat && cfg.chat.systemPrompt) || '');
+      sysTa.readOnly = !!b;
+      renderRoles(); renderRoleModel();
+    } else selectRole('b_yunjing');
+  })();
+
+  const chanPop = $('chanPop');
+  function closeChanPop() {
+    if (!chanPopOpen) return;
+    chanPopOpen = false; chanPop.classList.remove('on'); $('modelChip').classList.remove('on');
+  }
+  async function toggleChanPop() {
+    if (chanPopOpen) { closeChanPop(); return; }
+    chanPopOpen = true; chanPop.classList.add('on'); $('modelChip').classList.add('on');
+    await renderChanPop();
+  }
+  function aliveModelsOf(c) { return ((c && c.models) || []).filter((m) => !m.dead); }
+  function pickModelOf(c, want) {
+    const a = aliveModelsOf(c);
+    if (want && a.some((m) => m.id === want)) return want;
+    return a.length ? a[0].id : '';
+  }
+  function roleKeyOf(cfg) { return (cfg && cfg.chat && cfg.chat.currentPreset) || currentRole || ''; }
+  function effectiveTarget(cfg, conf, rms) {
+    const c = (cfg && cfg.chat) || {};
+    const rk = roleKeyOf(cfg);
+    const rm = (rms || {})[rk] || {};
+    const override = !!(rm.provider && conf[rm.provider]);
+    const prov = override ? rm.provider : (conf[c.provider] ? c.provider : (Object.keys(conf)[0] || ''));
+    const want = override ? (rm.model || '') : (c.model || '');
+    return { rk, rm, override, prov, model: pickModelOf(conf[prov], want) || want };
+  }
+  async function renderChanPop() {
+    if (!chanPopOpen) return;
+    let cfg, d;
+    try { [cfg, d] = await Promise.all([api.getConfig(), api.chatProviders()]); } catch (_) { return; }
+    CP = (d && d.conf) || {}; roleModels = (d && d.roleModels) || {};
+    if (!chanPopOpen) return;
+    const eff = effectiveTarget(cfg, CP, roleModels);
+    const roleEl = $('cpPopRole');
+    if (eff.override) {
+      roleEl.hidden = false; roleEl.innerHTML = '';
+      const sp = document.createElement('span');
+      const b = builtins.find((x) => x.id === eff.rk);
+      sp.textContent = '当前角色「' + (b ? b.name : eff.rk) + '」固定了专属模型；这里切换只改该角色，不动全局默认。';
+      const fb = document.createElement('button'); fb.type = 'button'; fb.textContent = '改回跟随默认'; fb.setAttribute('data-pass', '');
+      fb.addEventListener('click', clearRoleOverride);
+      roleEl.appendChild(sp); roleEl.appendChild(fb);
+    } else {
+      roleEl.hidden = true; roleEl.innerHTML = '';
+    }
+    $('cpPopSub').textContent = eff.override
+      ? '正在改当前角色的专属渠道（全局默认不变）'
+      : '在 PS 里直接换渠道和模型，新对话马上生效，不用退出当前界面';
+    const cw = $('cpPopChannels'); cw.innerHTML = '';
+    const keys = Object.keys(CP).sort((a, b) => (CP[b].siteChat ? 1 : 0) - (CP[a].siteChat ? 1 : 0));
+    for (const k of keys) {
+      const p = CP[k] || {};
+      const alive = aliveModelsOf(p);
+      const usable = p.hasKey && (p.builtin || alive.length);
+      const btn = document.createElement('button'); btn.type = 'button';
+      btn.className = 'cpCh' + (k === eff.prov ? ' active' : ''); btn.setAttribute('data-pass', ''); btn.dataset.prov = k;
+      const dot = document.createElement('span'); dot.className = 'ccDot ' + (p.hasKey ? 'ok' : 'warn'); btn.appendChild(dot);
+      const main = document.createElement('div'); main.className = 'ccMain';
+      const nm = document.createElement('div'); nm.className = 'ccName'; nm.textContent = p.label || k;
+      const meta = document.createElement('div'); meta.className = 'ccMeta' + ((!usable && k !== eff.prov) ? ' warn' : '');
+      if (p.siteChat) meta.textContent = '提示词站文本接口 · ' + (p.hasKey ? '已填 Key' : '未填 Key');
+      else if (p.builtin) meta.textContent = '内置渠道 · ' + (p.hasKey ? '已填 Key' : '未填 Key') + (alive.length ? '' : ' · 暂无可用模型');
+      else meta.textContent = '自定义渠道 · ' + (p.hasKey ? '已填 Key' : '未填 Key') + (alive.length ? (' · ' + alive.length + ' 个模型') : ' · 还没拉取模型');
+      if (!usable && k !== eff.prov) meta.textContent += ' · 点此去配置';
+      main.appendChild(nm); main.appendChild(meta); btn.appendChild(main);
+      const tag = document.createElement('span');
+      tag.className = 'ccTag' + (p.siteChat ? ' ok' : (p.hasKey ? (p.builtin ? '' : ' ok') : ' warn'));
+      tag.textContent = p.siteChat ? '文本专用' : (p.builtin ? '内置' : '自定义');
+      btn.appendChild(tag);
+      btn.addEventListener('click', () => {
+        if (k === eff.prov && usable) return;
+        if (!usable) { openSettingsForChannel(k); return; }
+        chooseChannel(k);
+      });
+      cw.appendChild(btn);
+    }
+    $('cpPopModelsLbl').textContent = eff.override ? '当前角色用的模型' : '当前渠道的模型';
+    const mw = $('cpPopModels'); mw.innerHTML = '';
+    const cur = CP[eff.prov] || {};
+    const alive = aliveModelsOf(cur);
+    if (!alive.length) {
+      const em = document.createElement('div'); em.className = 'cpEmpty';
+      em.textContent = cur.siteChat ? '这个渠道还没配置模型。' : '这个渠道还没有可用模型；先在完整设置里填好地址和 Key，再点右侧按钮拉取模型。';
+      mw.appendChild(em);
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'cpEmptyGo'; go.setAttribute('data-pass', '');
+      go.textContent = cur.siteChat ? '去填写提示词站 Key / 模型' : '去配置并拉取模型';
+      go.addEventListener('click', () => openSettingsForChannel(eff.prov));
+      mw.appendChild(go);
+    } else {
+      const grid = document.createElement('div'); grid.className = 'cpModelGrid';
+      for (const m of alive) {
+        const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'cpM' + (m.id === eff.model ? ' active' : ''); mb.setAttribute('data-pass', '');
+        mb.dataset.model = m.id;
+        const mnm = document.createElement('span'); mnm.className = 'cmName'; mnm.textContent = m.name || m.id;
+        const tg = document.createElement('span'); tg.className = 'cmTag'; tg.textContent = m.id === eff.model ? '当前使用' : '点击切换';
+        mb.appendChild(mnm); mb.appendChild(tg);
+        mb.addEventListener('click', () => { if (m.id === eff.model) return; chooseModel(m.id, eff); });
+        grid.appendChild(mb);
+      }
+      mw.appendChild(grid);
+    }
+  }
+  async function applyChoice(prov, model) {
+    const cfg = await api.getConfig();
+    const d = await api.chatProviders();
+    CP = (d && d.conf) || CP; roleModels = (d && d.roleModels) || roleModels;
+    const rk = roleKeyOf(cfg);
+    const rm = (roleModels || {})[rk] || {};
+    const perRole = !!(rm.provider && CP[rm.provider]);
+    if (perRole) {
+      roleModels[rk] = { provider: prov, model: model || '' };
+      await api.setConfig({ chat: { roleModels } });
+    } else {
+      await api.setConfig({ chat: { provider: prov, model: model || '' } });
+    }
+    const cfg2 = await api.getConfig();
+    renderDefault(cfg2.chat); renderRoleModel(); renderRoles();
+    await refreshChip();
+    await renderChanPop();
+  }
+  async function chooseChannel(k) {
+    const d = await api.chatProviders();
+    CP = (d && d.conf) || CP;
+    await applyChoice(k, pickModelOf(CP[k], ''));
+  }
+  async function chooseModel(mid, eff) { await applyChoice(eff.prov, mid); }
+  async function clearRoleOverride() {
+    const cfg = await api.getConfig();
+    const rk = roleKeyOf(cfg);
+    const d = await api.chatProviders();
+    roleModels = (d && d.roleModels) || {};
+    delete roleModels[rk];
+    await api.setConfig({ chat: { roleModels } });
+    const cfg2 = await api.getConfig();
+    renderDefault(cfg2.chat); renderRoleModel(); renderRoles();
+    await refreshChip();
+    await renderChanPop();
+  }
+  function openSettingsForChannel(id) {
+    closeChanPop();
+    setMode(true);
+    setTimeout(() => {
+      const row = cpList.querySelector('[data-cp="' + id + '"]');
+      if (!row) return;
+      try { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { row.scrollIntoView(); }
+      const inp = row.querySelector('[data-cpf="' + id + ':key"], [data-cpf="' + id + ':base"]');
+      if (inp) setTimeout(() => inp.focus(), 260);
+    }, 70);
+  }
+  async function refreshChip() {
+    try {
+      const [cfg, d] = await Promise.all([api.getConfig(), api.chatProviders()]);
+      const conf = (d && d.conf) || {};
+      const eff = effectiveTarget(cfg, conf, (d && d.roleModels) || {});
+      const meta = conf[eff.prov] || {};
+      const m = (meta.models || []).find((x) => x.id === eff.model);
+      const txt = (meta.label || eff.prov || '未选渠道') + ' · ' + ((m && m.name) || eff.model || '未选模型') + (eff.override ? ' · 角色专属' : '');
+      $('modelChipTxt').textContent = txt;
+      $('modelChip').title = '当前：' + txt + '（点这里切换渠道/模型）';
+    } catch (_) {}
+  }
+  refreshChip();
+  if (api.onChatVars) api.onChatVars(() => { refreshChip(); if (chanPopOpen) renderChanPop(); });
+  if (api.onSiteVaultStatus) api.onSiteVaultStatus((s) => { onVaultStatus(s); });
+
+  // ---------- 事件监听 ----------
+  if (api.onSiteLibProgress) api.onSiteLibProgress(() => { refreshAccount(); refreshVaultSync(); });
+  if (api.onChatSiteStatus) api.onChatSiteStatus((s) => {
+    if (!s) return;
+    state.site = Object.assign({}, state.site, s);
+    if (s.account && s.account.name) state.account.name = s.account.name;
+    if (s.account && s.account.uid) state.account.uid = s.account.uid;
+    if (s.authExpired) state.account.connected = false;
+    renderSite();
+  });
+  if (api.onChatSessionsChanged) api.onChatSessionsChanged((p) => {
+    if (state.sending) return;
+    if (p && p.source === 'site') reloadFromMain();
+    else refreshMetas();
+  });
+  if (api.onChatMessage) api.onChatMessage((m) => {
+    if (!m || m.role !== 'assistant') return;
+    if (m.sessionId && state.currentId && m.sessionId !== state.currentId) return;
+    if (m.id && seenIds.has(String(m.id))) return;
+    state.messages.push({ id: m.id, role: 'assistant', content: m.content, ts: m.ts, ...(m.error ? { error: true } : {}) });
+    appendMessage(m);
+  });
+
+  // ---------- 启动 ----------
+  (async () => {
+    const d = await api.chatSessionsGet();
+    state.sessions = (d && d.sessions) || [];
+    state.currentId = (d && d.currentId) || '';
+    state.messages = (d && d.current && Array.isArray(d.current.messages)) ? d.current.messages : [];
+    if (d && d.site) state.site = Object.assign({}, state.site, d.site);
+    renderSessions(); renderMessages(true); updateChatHeader();
+    await refreshAccount();
+    renderSite();
+    await refreshVaultSync();
+    // 打开卡片：同账号先联网检查/同步一次（主进程 12 秒内去重，不重复请求）
+    if (state.account.connected) {
+      setTimeout(() => { syncSiteNow(false, 'open'); }, 220);
+      setTimeout(() => { try { api.siteVaultSync({ soft: true, reason: 'open' }); } catch (_) {} }, 260);
+    }
+  })();
+
+  // 卡片重新可见时轻量刷新账号并自动同步
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    refreshAccount().then(() => {
+      if (state.account.connected) {
+        syncSiteNow(false, 'visible');
+        try { api.siteVaultSync({ soft: true, reason: 'visible' }); } catch (_) {}
+      }
+      refreshVaultSync();
+    });
+  });
+</script>
+<script src="glass.js"></script>
+</body>
+</html>
