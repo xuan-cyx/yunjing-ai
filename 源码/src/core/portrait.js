@@ -35,8 +35,8 @@ const FACTORY_PRESETS = [
     factory: true,
     params: {
       slimFace: 18, jawline: 15, eyeSize: 10,
-      blemishHeal: 45, skinSmooth: 28, textureKeep: 75, bodySkinSmooth: 18,
-      darkCircles: 25, nasolabial: 20, deShine: 20, eyeBrighten: 15,
+      blemishHeal: 45, blemishSens: 50, skinSmooth: 28, textureKeep: 75, neutralGray: 20, bodySkinSmooth: 18,
+      darkCircles: 25, nasolabial: 20, deShine: 20, eyeBrighten: 15, redEyeClean: 20,
     },
   },
   {
@@ -44,9 +44,10 @@ const FACTORY_PRESETS = [
     name: '精修质感',
     factory: true,
     params: {
-      slimFace: 25, narrowFace: 10, jawline: 22, cheekbone: 15, eyeSize: 14, noseWing: 14,
-      blemishHeal: 70, skinSmooth: 42, textureKeep: 72, bodySkinSmooth: 32,
-      darkCircles: 40, nasolabial: 35, deShine: 32, eyeBrighten: 22, teethWhiten: 18,
+      slimFace: 25, narrowFace: 10, jawline: 22, cheekbone: 15, crownHeight: 10,
+      eyeSize: 14, noseWing: 14, noseBridge: 16,
+      blemishHeal: 70, blemishSens: 55, skinSmooth: 42, textureKeep: 72, neutralGray: 32, face3D: 18, bodySkinSmooth: 32,
+      darkCircles: 40, nasolabial: 35, foreheadLines: 22, neckLines: 25, deShine: 32, eyeBrighten: 22, redEyeClean: 30, teethWhiten: 18,
     },
   },
   {
@@ -54,7 +55,8 @@ const FACTORY_PRESETS = [
     name: '轻盈瘦脸',
     factory: true,
     params: {
-      slimFace: 38, narrowFace: 16, jawline: 32, cheekbone: 22, chinSharp: 16, eyeSize: 16, mouthSmile: 12,
+      slimFace: 38, narrowFace: 16, jawline: 32, cheekbone: 22, templeFull: 12, faceSymmetry: 25, crownHeight: 16, chinSharp: 16,
+      eyeSize: 16, eyeHeight: 10, mouthSmile: 12, philtrum: 12,
       blemishHeal: 35, skinSmooth: 22, textureKeep: 78, smallHead: 10,
     },
   },
@@ -63,8 +65,8 @@ const FACTORY_PRESETS = [
     name: '仅修肤质',
     factory: true,
     params: {
-      blemishHeal: 75, skinSmooth: 45, textureKeep: 76, bodySkinSmooth: 40,
-      darkCircles: 45, nasolabial: 38, deShine: 35, eyeBrighten: 20, teethWhiten: 15,
+      blemishHeal: 75, blemishSens: 55, skinSmooth: 45, textureKeep: 76, neutralGray: 38, bodySkinSmooth: 40,
+      darkCircles: 45, nasolabial: 38, foreheadLines: 30, neckLines: 30, deShine: 35, eyeBrighten: 20, redEyeClean: 35, teethWhiten: 15,
     },
   },
   {
@@ -72,9 +74,9 @@ const FACTORY_PRESETS = [
     name: '全身美型',
     factory: true,
     params: {
-      slimFace: 20, jawline: 18,
-      blemishHeal: 55, skinSmooth: 32, textureKeep: 74, bodySkinSmooth: 28,
-      smallHead: 14, slimWaist: 28, slimShoulders: 12, slimArms: 20, slimLegs: 22, longLegs: 24,
+      slimFace: 20, jawline: 18, crownHeight: 12,
+      blemishHeal: 55, skinSmooth: 32, textureKeep: 74, neutralGray: 24, bodySkinSmooth: 28,
+      smallHead: 14, longNeck: 16, slimWaist: 28, slimShoulders: 12, slimArms: 20, slimLegs: 22, slimCalf: 20, longLegs: 24,
     },
   },
 ];
@@ -224,7 +226,7 @@ function ensureWin(disp) {
     height: area.height,
     frame: false,
     transparent: false,
-    backgroundColor: '#111318',
+    backgroundColor: '#262729',
     resizable: false,
     movable: false,
     minimizable: false,

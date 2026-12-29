@@ -6,36 +6,36 @@
 <title>云景 · 人像精修 v1.0.6</title>
 <style>
   :root {
-    --bg: #090b0f;
-    --bg-panel: #11141b;
-    --bg-panel-2: #0e1117;
-    --bg-elev: #181c26;
-    --bg-hover: #222736;
-    --bg-press: #141822;
-    --line: rgba(255, 255, 255, 0.075);
-    --line-strong: rgba(255, 255, 255, 0.14);
-    --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.055);
-    --text: #eef2f8;
-    --text-dim: #9aa4b6;
-    --text-mute: #697386;
+    /* ===== Neutral Studio Gray (Achromatic — accurate exposure & skin tone judgment) ===== */
+    --bg: #262729;
+    --bg-panel: #313337;
+    --bg-panel-2: #2a2c30;
+    --bg-elev: #3b3e44;
+    --bg-hover: #474b52;
+    --bg-press: #33363b;
+    --line: rgba(255, 255, 255, 0.09);
+    --line-strong: rgba(255, 255, 255, 0.17);
+    --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --text: #f1f2f4;
+    --text-dim: #c3c7cf;
+    --text-mute: #9499a3;
     --accent: #38bdf8;
-    --accent-on: #0b0e14;
-    --accent-text: #7dd3fc;
-    --accent-soft: rgba(56, 189, 248, 0.15);
-    --accent-border: rgba(56, 189, 248, 0.45);
-    --accent-glow: rgba(56, 189, 248, 0.28);
+    --accent-on: #111316;
+    --accent-text: #82d7ff;
+    --accent-soft: rgba(56, 189, 248, 0.18);
+    --accent-border: rgba(56, 189, 248, 0.56);
+    --accent-glow: rgba(56, 189, 248, 0.24);
     --ok: #34d399;
-    --ok-soft: rgba(52, 211, 153, 0.12);
-    --ok-border: rgba(52, 211, 153, 0.34);
+    --ok-soft: rgba(52, 211, 153, 0.14);
+    --ok-border: rgba(52, 211, 153, 0.42);
     --err: #f87171;
-    --err-soft: rgba(248, 113, 113, 0.12);
-    --err-border: rgba(248, 113, 113, 0.34);
+    --err-soft: rgba(248, 113, 113, 0.15);
+    --err-border: rgba(248, 113, 113, 0.44);
     --warn: #fbbf24;
-    --warn-soft: rgba(251, 191, 36, 0.13);
-    --warn-border: rgba(251, 191, 36, 0.36);
+    --warn-soft: rgba(251, 191, 36, 0.15);
+    --warn-border: rgba(251, 191, 36, 0.44);
     --radius-sm: 6px;
     --radius: 8px;
-    --radius-lg: 11px;
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
@@ -51,35 +51,23 @@
   }
 
   svg.ico {
-    width: 14px; height: 14px;
-    flex: 0 0 auto;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    width: 14px; height: 14px; flex: 0 0 auto;
+    fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round;
   }
   svg.ico.sm { width: 12.5px; height: 12.5px; }
   svg.ico.xs { width: 11px; height: 11px; stroke-width: 2.2; }
 
-  #app {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    background: var(--bg);
-  }
+  #app { display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--bg); }
 
-  /* ===== Top Studio Header (52px) ===== */
+  /* ===== Top Neutral Header Bar (52px) ===== */
   #topbar {
     flex: 0 0 52px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    display: flex; align-items: center; gap: 8px;
     padding: 0 14px;
-    background: linear-gradient(180deg, #141821 0%, #10131a 100%);
-    border-bottom: 1px solid var(--line);
-    box-shadow: var(--sheen), 0 4px 18px rgba(0, 0, 0, 0.28);
+    background: linear-gradient(180deg, #36393e 0%, #303236 100%);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.28);
+    box-shadow: var(--sheen), 0 1px 0 rgba(255, 255, 255, 0.04);
     overflow: hidden;
     z-index: 20;
   }
@@ -87,45 +75,31 @@
 
   .brand {
     display: flex; align-items: center; gap: 8px;
-    font-weight: 700; font-size: 13.5px; letter-spacing: 0.25px;
-    color: #fff;
+    font-weight: 700; font-size: 13.5px; letter-spacing: 0.2px; color: #fff;
   }
-  .brand img {
-    width: 22px; height: 22px; object-fit: contain;
-    filter: drop-shadow(0 0 8px var(--accent-glow));
-  }
+  .brand img { width: 22px; height: 22px; object-fit: contain; }
   .ver-badge {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.3px;
-    padding: 2px 6px;
-    border-radius: 5px;
-    background: var(--accent-soft);
-    border: 1px solid var(--accent-border);
-    color: var(--accent-text);
+    font-size: 10px; font-weight: 600;
+    padding: 2px 6px; border-radius: 5px;
+    background: var(--bg-elev);
+    border: 1px solid var(--line-strong);
+    color: var(--text-dim);
   }
 
   .pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 500;
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 24px; padding: 0 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 500;
     background: var(--bg-elev);
     border: 1px solid var(--line);
     color: var(--text-dim);
   }
-  .pill .dot {
-    width: 6px; height: 6px; border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 7px currentColor;
-  }
-  .pill.live { color: #6ee7b7; border-color: var(--ok-border); background: var(--ok-soft); }
-  .pill.off { color: #fca5a5; border-color: var(--err-border); background: var(--err-soft); }
-  .pill.busy { color: #fcd34d; border-color: var(--warn-border); background: var(--warn-soft); }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.live { color: #7ef0bd; border-color: var(--ok-border); background: var(--ok-soft); }
+  .pill.off { color: #ffb4b4; border-color: var(--err-border); background: var(--err-soft); }
+  .pill.busy { color: #fde68a; border-color: var(--warn-border); background: var(--warn-soft); }
 
-  .t-sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
+  .t-sep { width: 1px; height: 18px; background: var(--line-strong); margin: 0 2px; }
   .t-sp { flex: 1 1 6px; min-width: 6px; }
 
   .btn {
@@ -136,21 +110,15 @@
     background: var(--bg-elev);
     box-shadow: var(--sheen);
     color: var(--text);
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 500;
+    font-family: inherit; font-size: 12px; font-weight: 500;
     cursor: pointer;
-    transition: background 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease), box-shadow 150ms var(--ease), color 150ms var(--ease);
+    transition: background 140ms var(--ease), border-color 140ms var(--ease), transform 110ms var(--ease), color 140ms var(--ease);
     white-space: nowrap; flex-shrink: 0;
   }
-  .btn:hover:not(:disabled) {
-    background: var(--bg-hover);
-    border-color: var(--line-strong);
-    color: #fff;
-  }
+  .btn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--line-strong); color: #fff; }
   .btn:active:not(:disabled) { transform: scale(0.98); background: var(--bg-press); }
   .btn:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 1px; }
-  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn.active {
     background: var(--accent-soft);
     border-color: var(--accent-border);
@@ -161,19 +129,10 @@
     border-color: var(--accent);
     color: var(--accent-on);
     font-weight: 700;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 16px var(--accent-glow);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 2px 10px var(--accent-glow);
   }
-  .btn.primary:hover:not(:disabled) {
-    filter: brightness(1.07);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), 0 6px 20px var(--accent-glow);
-    color: var(--accent-on);
-  }
-  .btn.ghost {
-    background: transparent;
-    border-color: var(--line-strong);
-    box-shadow: none;
-    color: var(--text-dim);
-  }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.06); color: var(--accent-on); }
+  .btn.ghost { background: transparent; border-color: var(--line-strong); box-shadow: none; color: var(--text-dim); }
   .btn.ghost:hover:not(:disabled) { color: #fff; background: var(--bg-elev); }
   .btn.sm { height: 26px; padding: 0 9px; font-size: 11.5px; border-radius: var(--radius-sm); gap: 4px; }
   .btn.icon { width: 26px; padding: 0; }
@@ -183,365 +142,218 @@
     background: var(--bg-panel-2);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 2px;
-    gap: 2px;
+    padding: 2px; gap: 2px;
   }
   .seg button {
     display: inline-flex; align-items: center; gap: 4px;
     height: 24px; padding: 0 9px;
     border: none; border-radius: 6px;
     background: transparent; color: var(--text-dim);
-    font-family: inherit;
-    font-size: 11.5px; font-weight: 500; cursor: pointer;
-    white-space: nowrap;
-    transition: background 150ms var(--ease), color 150ms var(--ease);
+    font-family: inherit; font-size: 11.5px; font-weight: 500;
+    cursor: pointer; white-space: nowrap;
+    transition: background 140ms var(--ease), color 140ms var(--ease);
   }
   .seg button:hover { color: #fff; }
-  .seg button.active {
-    background: var(--bg-hover);
-    color: #fff;
-    font-weight: 600;
-    box-shadow: var(--sheen);
-  }
-
-  .zoom-group {
-    position: absolute;
-    right: 14px; bottom: 14px;
-    display: inline-flex; align-items: center; gap: 3px;
-    padding: 3px 5px;
-    border-radius: 999px;
-    background: rgba(15, 18, 26, 0.80);
-    backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), var(--sheen);
-    z-index: 12;
-  }
-  .zoom-group .btn.sm { height: 22px; border-radius: 999px; border-color: transparent; background: transparent; box-shadow: none; padding: 0 7px; }
-  .zoom-group .btn.sm.icon { width: 22px; padding: 0; }
-  .zoom-group .btn.sm:hover:not(:disabled) { background: rgba(255, 255, 255, 0.10); }
-  #zoomLabel {
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
-    min-width: 36px;
-    text-align: center;
-  }
+  .seg button.active { background: var(--bg-hover); color: #fff; font-weight: 600; box-shadow: var(--sheen); }
 
   /* ===== Main Workspace ===== */
-  #main {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    overflow: hidden;
-  }
+  #main { flex: 1 1 auto; min-height: 0; display: flex; overflow: hidden; }
 
-  /* Darkroom Center Viewport */
+  /* Pure Neutral Gray Canvas */
   #viewport {
     position: relative;
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 0;
-    background:
-      radial-gradient(circle at 50% 44%, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0.0) 64%),
-      linear-gradient(180deg, #090b0f 0%, #07090d 100%);
+    flex: 1 1 auto; min-width: 0; min-height: 0;
+    background: var(--bg);
     overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 180ms var(--ease);
   }
   #viewport.dragover::after {
     content: "松开即可添加本地图片至批量精修队列";
     position: absolute; inset: 18px;
-    border: 2px dashed var(--accent);
-    border-radius: 16px;
-    background: rgba(11, 14, 20, 0.86);
+    border: 2px dashed var(--accent); border-radius: 16px;
+    background: rgba(38, 39, 41, 0.88);
     backdrop-filter: blur(8px);
     color: #fff; font-size: 17px; font-weight: 600;
     display: flex; align-items: center; justify-content: center;
-    z-index: 40;
-    pointer-events: none;
+    z-index: 40; pointer-events: none;
   }
 
-  #stage {
-    position: relative;
-    transform-origin: center center;
-    will-change: transform;
-    cursor: grab;
-  }
+  #stage { position: relative; transform-origin: center center; will-change: transform; cursor: grab; }
   #stage.panning { cursor: grabbing; }
-  #origImg, #glCanvas {
-    display: block;
-    user-select: none;
-    -webkit-user-drag: none;
-  }
+  #origImg, #glCanvas, #maskPreviewImg { display: block; user-select: none; -webkit-user-drag: none; }
   #origImg {
-    position: relative;
-    z-index: 1;
-    border-radius: 2px;
-    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.06);
+    position: relative; z-index: 1;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255,255,255,0.08);
   }
-  #glCanvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 2;
-    pointer-events: none;
+  #glCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  #maskPreviewImg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    z-index: 3; pointer-events: none; display: none;
   }
-  #faceOverlay {
-    position: absolute;
-    inset: 0;
-    z-index: 4;
-    pointer-events: none;
-  }
+  #maskPreviewImg.on { display: block; }
+  #faceOverlay { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
   .face-box {
     position: absolute;
-    border: 1.5px solid rgba(255, 255, 255, 0.58);
-    border-radius: 10px;
-    pointer-events: auto;
-    cursor: pointer;
+    border: 1.5px solid rgba(255, 255, 255, 0.72);
+    border-radius: 10px; pointer-events: auto; cursor: pointer;
     transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
   }
   .face-box:hover { border-color: #fff; }
-  .face-box.active {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-  }
+  .face-box.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .face-box span {
     position: absolute; top: -22px; left: 0;
     padding: 2px 7px; border-radius: 5px;
     font-size: 10.5px; font-weight: 600;
-    background: rgba(13, 16, 23, 0.88);
-    border: 1px solid rgba(255,255,255,0.14);
-    color: #fff;
-    white-space: nowrap;
+    background: rgba(43, 45, 49, 0.9);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #fff; white-space: nowrap;
   }
-  .face-box.active span {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-on);
-  }
+  .face-box.active span { background: var(--accent); border-color: var(--accent); color: var(--accent-on); }
 
-  /* Blemish spot-heal interactive markers */
-  #spotOverlay {
-    position: absolute;
-    inset: 0;
-    z-index: 6;
-    pointer-events: none;
-    display: none;
-  }
+  /* Blemish spot-heal overlay */
+  #spotOverlay { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: none; }
   #spotOverlay.on { display: block; }
   #viewport.spot-brush #stage { cursor: crosshair; }
   .spot-dot {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    pointer-events: auto;
-    cursor: pointer;
-    box-sizing: border-box;
+    position: absolute; transform: translate(-50%, -50%);
+    border-radius: 50%; pointer-events: auto; cursor: pointer;
     transition: transform 120ms var(--ease);
   }
   .spot-dot:hover { transform: translate(-50%, -50%) scale(1.2); }
-  .spot-dot.auto {
-    border: 1.5px dashed rgba(52, 211, 153, 0.92);
-    background: rgba(52, 211, 153, 0.11);
-  }
-  .spot-dot.off {
-    border: 1.5px dashed rgba(154, 164, 182, 0.50);
-    background: transparent;
-  }
-  .spot-dot.manual {
-    border: 2px solid var(--accent);
-    background: var(--accent-soft);
-    box-shadow: 0 0 8px var(--accent-glow);
-  }
+  .spot-dot.auto { border: 1.5px dashed rgba(52, 211, 153, 0.95); background: rgba(52, 211, 153, 0.14); }
+  .spot-dot.off { border: 1.5px dashed rgba(190, 195, 204, 0.55); background: transparent; }
+  .spot-dot.manual { border: 2px solid var(--accent); background: var(--accent-soft); }
 
   /* Split-screen wipe handle */
   #splitLine {
-    display: none;
-    position: absolute;
-    top: 0; bottom: 0;
-    width: 2px;
-    background: rgba(255, 255, 255, 0.94);
-    box-shadow: 0 0 14px rgba(0, 0, 0, 0.85), 0 0 6px var(--accent-glow);
-    z-index: 10;
-    cursor: ew-resize;
+    display: none; position: absolute; top: 0; bottom: 0; width: 2px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.65);
+    z-index: 10; cursor: ew-resize;
   }
-  #splitLine::before {
-    content: "";
-    position: absolute;
-    top: 0; bottom: 0; left: -12px; width: 26px;
-  }
+  #splitLine::before { content: ""; position: absolute; top: 0; bottom: 0; left: -12px; width: 26px; }
   #splitLine .handle {
-    position: absolute;
-    top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    width: 32px; height: 32px;
-    border-radius: 50%;
-    background: rgba(16, 20, 29, 0.90);
-    backdrop-filter: blur(10px);
-    border: 1.5px solid rgba(255,255,255,0.92);
-    color: #fff;
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 30px; height: 30px; border-radius: 50%;
+    background: rgba(43, 45, 49, 0.92); backdrop-filter: blur(10px);
+    border: 1.5px solid #fff; color: #fff;
     display: flex; align-items: center; justify-content: center;
     font-size: 12px; font-weight: 700;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 0 3px var(--accent-soft);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   }
   .split-tag {
-    display: none;
-    position: absolute; top: 14px;
-    z-index: 9;
+    display: none; position: absolute; top: 14px; z-index: 9;
     padding: 4px 10px; border-radius: 999px;
     font-size: 11px; font-weight: 600;
-    background: rgba(15, 18, 26, 0.78);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #fff;
-    pointer-events: none;
+    background: rgba(43, 45, 49, 0.86); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff; pointer-events: none;
   }
   #tagBefore { left: 16px; }
   #tagAfter { right: 16px; color: var(--accent-text); border-color: var(--accent-border); }
-  #viewport.split #splitLine,
-  #viewport.split .split-tag { display: block; }
+  #viewport.split #splitLine, #viewport.split .split-tag { display: block; }
 
-  /* Floating frosted face selector bar */
+  /* Floating frosted face bar */
   #faceBar {
-    position: absolute;
-    top: 12px; left: 50%;
-    transform: translateX(-50%);
-    display: none;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 6px;
-    border-radius: 999px;
-    background: rgba(15, 18, 26, 0.80);
-    backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), var(--sheen);
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    display: none; align-items: center; gap: 4px;
+    padding: 4px 6px; border-radius: 999px;
+    background: rgba(43, 45, 49, 0.88); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.30), var(--sheen);
     z-index: 12;
   }
   #faceBar.on { display: flex; }
   #faceBar .btn.sm { border-radius: 999px; height: 24px; border-color: transparent; background: transparent; box-shadow: none; }
-  #faceBar .btn.sm:hover:not(:disabled) { background: rgba(255,255,255,0.08); }
-  #faceBar .btn.sm.active {
-    background: var(--accent-soft);
-    border-color: var(--accent-border);
-    color: var(--accent-text);
+  #faceBar .btn.sm:hover:not(:disabled) { background: rgba(255, 255, 255, 0.10); }
+  #faceBar .btn.sm.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+
+  /* Bottom-right zoom & neutral background shade capsule */
+  .zoom-group {
+    position: absolute; right: 14px; bottom: 14px;
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 3px 6px; border-radius: 999px;
+    background: rgba(43, 45, 49, 0.88); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32), var(--sheen);
+    z-index: 12;
   }
+  .zoom-group .btn.sm { height: 22px; border-radius: 999px; border-color: transparent; background: transparent; box-shadow: none; padding: 0 7px; }
+  .zoom-group .btn.sm.icon { width: 22px; padding: 0; }
+  .zoom-group .btn.sm:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+  #zoomLabel { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text); min-width: 36px; text-align: center; }
+  .shade-sep { width: 1px; height: 12px; background: rgba(255,255,255,0.18); margin: 0 3px; }
+  .shade-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.35);
+    cursor: pointer; padding: 0;
+    transition: transform 120ms var(--ease), border-color 120ms var(--ease);
+  }
+  .shade-dot:hover { transform: scale(1.15); }
+  .shade-dot.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 
   #origBadge {
-    position: absolute;
-    bottom: 16px; left: 50%;
-    transform: translateX(-50%);
-    display: none;
-    padding: 5px 14px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-on);
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    display: none; padding: 5px 14px; border-radius: 999px;
+    background: var(--accent); color: var(--accent-on);
     font-size: 11.5px; font-weight: 700;
-    box-shadow: 0 6px 20px var(--accent-glow);
-    z-index: 15;
-    pointer-events: none;
+    box-shadow: 0 4px 16px var(--accent-glow);
+    z-index: 15; pointer-events: none;
   }
   #origBadge.on { display: block; }
 
   /* Empty state */
   #emptyState {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    padding: 36px 40px;
-    text-align: center;
-    color: var(--text-dim);
-    max-width: 580px;
-    border-radius: 18px;
-    border: 1px solid var(--line);
-    background: radial-gradient(circle at 50% 0%, var(--accent-soft) 0%, rgba(17,20,27,0.68) 60%);
-    box-shadow: var(--sheen), 0 24px 64px rgba(0, 0, 0, 0.35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    padding: 36px 40px; text-align: center; color: var(--text-dim); max-width: 580px;
+    border-radius: 16px;
+    border: 1px solid var(--line-strong);
+    background: rgba(49, 51, 55, 0.88);
+    box-shadow: var(--sheen), 0 18px 48px rgba(0, 0, 0, 0.28);
   }
   .empty-icon {
-    width: 48px; height: 48px;
-    border-radius: 14px;
+    width: 48px; height: 48px; border-radius: 14px;
     display: flex; align-items: center; justify-content: center;
-    background: var(--accent-soft);
-    border: 1px solid var(--accent-border);
-    color: var(--accent-text);
-    box-shadow: 0 0 28px var(--accent-glow);
+    background: var(--bg-elev); border: 1px solid var(--line-strong);
     margin-bottom: 2px;
   }
   .empty-icon img { width: 28px; height: 28px; object-fit: contain; }
-  #emptyState h2 { font-size: 17px; color: #fff; font-weight: 700; letter-spacing: 0.3px; }
+  #emptyState h2 { font-size: 17px; color: #fff; font-weight: 700; letter-spacing: 0.25px; }
   #emptyState p { font-size: 12.5px; line-height: 1.75; color: var(--text-dim); }
   #emptyState .actions { display: flex; gap: 10px; margin-top: 6px; }
-  .empty-hints {
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
-    margin-top: 6px;
-  }
+  .empty-hints { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
   .empty-hints span {
-    font-size: 10.5px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid var(--line);
-    color: var(--text-mute);
+    font-size: 10.5px; padding: 3px 8px; border-radius: 999px;
+    background: var(--bg-elev); border: 1px solid var(--line); color: var(--text-dim);
   }
 
-  /* ===== Right Studio Inspector Panel ===== */
+  /* ===== Right Neutral Studio Inspector (336px) ===== */
   #inspector {
-    flex: 0 0 326px;
-    display: flex;
-    flex-direction: column;
+    flex: 0 0 336px; display: flex; flex-direction: column;
     background: var(--bg-panel);
-    border-left: 1px solid var(--line);
-    box-shadow: inset 1px 0 0 rgba(255,255,255,0.025);
+    border-left: 1px solid rgba(0, 0, 0, 0.28);
+    box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.04);
     min-height: 0;
   }
-  .insp-section {
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--line);
-  }
-  .section-head {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 8px;
-  }
-  .section-title {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.4px;
-    color: var(--text-mute);
-  }
-  .section-actions { display: flex; gap: 4px; }
+  .insp-section { padding: 11px 13px; border-bottom: 1px solid var(--line); }
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .section-title { font-size: 11.5px; font-weight: 600; color: var(--text-dim); }
 
-  /* 1-click preset chips grid */
-  #presetChips {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
-  }
+  #presetChips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
   .p-chip {
-    position: relative;
-    height: 28px;
-    padding: 0 7px;
-    border-radius: 7px;
-    border: 1px solid var(--line);
-    background: var(--bg-elev);
-    color: var(--text-dim);
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 500;
-    cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
+    position: relative; height: 28px; padding: 0 6px;
+    border-radius: 7px; border: 1px solid var(--line);
+    background: var(--bg-elev); color: var(--text);
+    font-family: inherit; font-size: 11.5px; font-weight: 500;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: all 140ms var(--ease);
   }
   .p-chip:hover { background: var(--bg-hover); color: #fff; border-color: var(--line-strong); }
   .p-chip.active {
-    background: var(--accent-soft);
-    border-color: var(--accent-border);
-    color: var(--accent-text);
-    font-weight: 600;
-    box-shadow: 0 0 12px var(--accent-glow);
+    background: var(--accent-soft); border-color: var(--accent-border);
+    color: var(--accent-text); font-weight: 600;
   }
   .p-chip.custom { padding-right: 18px; }
   .p-chip .p-del {
@@ -552,391 +364,244 @@
   }
   .p-chip .p-del:hover { background: var(--err-soft); color: var(--err); }
 
-  .sync-row {
-    display: flex; gap: 6px; margin-top: 9px;
-  }
+  .sync-row { display: flex; gap: 6px; margin-top: 8px; }
   .sync-row .btn { flex: 1 1 0; }
 
-  /* Segmented category tabs */
-  #catWrap { padding: 10px 14px 8px; border-bottom: 1px solid var(--line); }
+  #catWrap { padding: 9px 13px 8px; border-bottom: 1px solid var(--line); }
   #catTabs {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 2px;
-    padding: 3px;
-    border-radius: 9px;
-    background: var(--bg-panel-2);
-    border: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+    padding: 3px; border-radius: 9px;
+    background: var(--bg-panel-2); border: 1px solid var(--line);
   }
   .cat-tab {
-    position: relative;
-    height: 29px;
-    border-radius: 6px;
+    position: relative; height: 29px; border-radius: 6px;
     display: flex; align-items: center; justify-content: center; gap: 3px;
-    font-size: 11.5px; font-weight: 500;
-    color: var(--text-dim);
-    cursor: pointer;
-    white-space: nowrap;
+    font-size: 11.5px; font-weight: 500; color: var(--text-dim);
+    cursor: pointer; white-space: nowrap;
     transition: background 140ms var(--ease), color 140ms var(--ease);
   }
   .cat-tab:hover { color: #fff; }
-  .cat-tab.active {
-    background: var(--bg-hover);
-    color: #fff;
-    font-weight: 600;
-    box-shadow: var(--sheen);
-  }
-  .cat-tab .mod-dot {
-    width: 5px; height: 5px; border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 6px var(--accent-glow);
-    display: none;
-  }
+  .cat-tab.active { background: var(--bg-hover); color: #fff; font-weight: 600; box-shadow: var(--sheen); }
+  .cat-tab .mod-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); display: none; }
   .cat-tab.has-mod .mod-dot { display: inline-block; }
 
   #sliderList {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 12px 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 13px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    padding: 10px 13px 16px;
+    display: flex; flex-direction: column; gap: 10px;
   }
-  #sliderList::-webkit-scrollbar { width: 5px; }
-  #sliderList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 99px; }
+  #sliderList::-webkit-scrollbar { width: 6px; }
+  #sliderList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
 
-  .sl-item { display: flex; flex-direction: column; gap: 6px; }
-  .sl-head {
+  /* Sub-grouped parameter section card */
+  .sl-group {
+    padding: 10px 11px 11px;
+    border-radius: 10px;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sl-group-head {
     display: flex; align-items: center; justify-content: space-between;
-    font-size: 12px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--line);
   }
-  .sl-label {
-    color: var(--text);
-    cursor: pointer;
-    transition: color 120ms var(--ease);
+  .sl-group-title { font-size: 11.5px; font-weight: 600; color: var(--text); letter-spacing: 0.2px; }
+  .sl-group-reset {
+    border: none; background: transparent; color: var(--text-mute);
+    font-family: inherit; font-size: 10.5px; cursor: pointer; padding: 1px 4px; border-radius: 4px;
   }
+  .sl-group-reset:hover { color: #fff; background: rgba(255,255,255,0.08); }
+
+  .sl-item { display: flex; flex-direction: column; gap: 4px; }
+  .sl-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+  .sl-label { color: var(--text-dim); cursor: pointer; transition: color 120ms var(--ease); }
   .sl-label:hover { color: #fff; }
   .sl-val {
     font-variant-numeric: tabular-nums;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--text-mute);
-    min-width: 34px;
-    padding: 1px 6px;
-    border-radius: 5px;
-    text-align: center;
-    background: transparent;
-    transition: all 140ms var(--ease);
+    font-size: 11px; font-weight: 500; color: var(--text-mute);
+    min-width: 34px; padding: 1px 6px; border-radius: 5px; text-align: center;
   }
-  .sl-val.nonzero {
-    color: var(--accent-text);
-    background: var(--accent-soft);
-    font-weight: 600;
-  }
+  .sl-val.nonzero { color: var(--accent-text); background: var(--accent-soft); font-weight: 600; }
 
-  .sl-track-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-    height: 16px;
-  }
+  .sl-track-wrap { position: relative; display: flex; align-items: center; height: 15px; }
   .sl-center-tick {
-    position: absolute;
-    left: 50%; top: 50%;
-    transform: translate(-50%, -50%);
-    width: 2px; height: 8px;
-    border-radius: 1px;
-    background: rgba(255, 255, 255, 0.24);
-    pointer-events: none;
-    z-index: 1;
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 2px; height: 8px; border-radius: 1px;
+    background: rgba(255, 255, 255, 0.28); pointer-events: none; z-index: 1;
   }
   .sl-item input[type="range"] {
-    position: relative;
-    z-index: 2;
-    -webkit-appearance: none;
-    width: 100%;
-    height: 4px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    outline: none;
-    cursor: pointer;
+    position: relative; z-index: 2; -webkit-appearance: none;
+    width: 100%; height: 4px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16); outline: none; cursor: pointer;
   }
   .sl-item input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 14px; height: 14px;
-    border-radius: 50%;
-    background: #fff;
-    border: 2px solid var(--accent);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(0,0,0,0.2);
-    cursor: pointer;
-    transition: transform 110ms var(--ease), box-shadow 110ms var(--ease);
+    -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--accent);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+    cursor: pointer; transition: transform 110ms var(--ease);
   }
-  .sl-item input[type="range"]::-webkit-slider-thumb:hover {
-    transform: scale(1.12);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6), 0 0 0 4px var(--accent-soft);
-  }
+  .sl-item input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.14); }
 
   .insp-note {
-    display: flex; align-items: flex-start; gap: 7px;
-    padding: 8px 10px;
-    border-radius: 9px;
-    font-size: 11.5px;
-    line-height: 1.5;
-    background: var(--bg-elev);
-    border: 1px solid var(--line);
-    color: var(--text-dim);
+    padding: 8px 10px; border-radius: 9px;
+    font-size: 11.5px; line-height: 1.48;
+    background: var(--bg-elev); border: 1px solid var(--line); color: var(--text-dim);
   }
-  .insp-note.ok { color: #6ee7b7; border-color: var(--ok-border); background: var(--ok-soft); }
+  .insp-note.ok { color: #7ef0bd; border-color: var(--ok-border); background: var(--ok-soft); }
 
   .spot-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 10px;
-    border-radius: 10px;
-    background: var(--bg-elev);
-    border: 1px solid var(--line);
-    box-shadow: var(--sheen);
+    display: flex; flex-direction: column; gap: 7px;
+    padding: 9px 10px; border-radius: 9px;
+    background: var(--bg-elev); border: 1px solid var(--line);
   }
-  .spot-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    justify-content: space-between;
-  }
+  .spot-row { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
   .spot-row .meta { font-size: 11px; color: var(--text-dim); }
 
   #inspFoot {
-    padding: 9px 14px;
-    border-top: 1px solid var(--line);
+    padding: 8px 13px; border-top: 1px solid var(--line);
     background: var(--bg-panel-2);
-    font-size: 10.5px;
-    color: var(--text-mute);
-    line-height: 1.55;
+    font-size: 10.5px; color: var(--text-mute); line-height: 1.55;
   }
   #inspFoot kbd {
-    display: inline-block;
-    padding: 0 4px;
-    border-radius: 3px;
-    background: rgba(255,255,255,0.06);
-    border: 1px solid rgba(255,255,255,0.12);
-    color: var(--text-dim);
-    font-family: inherit;
-    font-size: 10px;
+    display: inline-block; padding: 0 4px; border-radius: 3px;
+    background: var(--bg-elev); border: 1px solid var(--line-strong);
+    color: var(--text-dim); font-family: inherit; font-size: 10px;
   }
 
-  /* ===== Bottom Darkroom Batch Filmstrip ===== */
+  /* ===== Bottom Neutral Filmstrip ===== */
   #filmstrip {
-    flex: 0 0 132px;
-    display: flex;
-    flex-direction: column;
+    flex: 0 0 130px; display: flex; flex-direction: column;
     background: var(--bg-panel);
-    border-top: 1px solid var(--line);
+    border-top: 1px solid rgba(0, 0, 0, 0.28);
   }
   #stripBar {
-    flex: 0 0 34px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 14px;
-    background: var(--bg-panel-2);
-    border-bottom: 1px solid var(--line);
-    font-size: 11.5px;
-    color: var(--text-dim);
-    overflow-x: auto;
+    flex: 0 0 34px; display: flex; align-items: center; gap: 6px;
+    padding: 0 14px; background: var(--bg-panel-2); border-bottom: 1px solid var(--line);
+    font-size: 11.5px; color: var(--text-dim); overflow-x: auto;
   }
   #stripBar::-webkit-scrollbar { height: 0; }
   #stripBar > * { white-space: nowrap; flex-shrink: 0; }
-
   #stripList {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 14px;
-    overflow-x: auto;
-    overflow-y: hidden;
+    flex: 1 1 auto; min-height: 0; display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px; overflow-x: auto; overflow-y: hidden;
   }
   #stripList::-webkit-scrollbar { height: 5px; }
-  #stripList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
+  #stripList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
 
   .thumb {
-    position: relative;
-    flex: 0 0 92px;
-    height: 80px;
-    border-radius: 10px;
-    overflow: hidden;
-    border: 2px solid rgba(255, 255, 255, 0.08);
-    background: var(--bg-elev);
-    cursor: pointer;
-    transition: border-color 140ms var(--ease), transform 140ms var(--ease), box-shadow 140ms var(--ease);
+    position: relative; flex: 0 0 92px; height: 78px;
+    border-radius: 9px; overflow: hidden;
+    border: 2px solid rgba(255, 255, 255, 0.12);
+    background: var(--bg-elev); cursor: pointer;
+    transition: border-color 140ms var(--ease), transform 140ms var(--ease);
   }
-  .thumb:hover { border-color: rgba(255, 255, 255, 0.30); transform: translateY(-1px); }
-  .thumb.active {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px var(--accent-soft), 0 6px 18px rgba(0, 0, 0, 0.5);
-  }
-  .thumb img {
-    width: 100%; height: 100%;
-    object-fit: cover;
-    display: block;
-  }
+  .thumb:hover { border-color: rgba(255, 255, 255, 0.40); transform: translateY(-1px); }
+  .thumb.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .thumb-chk {
-    position: absolute; top: 5px; left: 5px;
-    width: 17px; height: 17px;
-    border-radius: 5px;
-    background: rgba(11, 14, 20, 0.78);
-    backdrop-filter: blur(6px);
-    border: 1.5px solid rgba(255, 255, 255, 0.6);
+    position: absolute; top: 5px; left: 5px; width: 17px; height: 17px;
+    border-radius: 5px; background: rgba(38, 39, 41, 0.84);
+    border: 1.5px solid rgba(255, 255, 255, 0.72);
     display: flex; align-items: center; justify-content: center;
     color: var(--accent-on);
-    transition: all 120ms var(--ease);
   }
   .thumb-chk.on { background: var(--accent); border-color: var(--accent); }
   .thumb-badge {
     position: absolute; top: 5px; right: 5px;
     padding: 1px 5px; border-radius: 4px;
     font-size: 9.5px; font-weight: 600;
-    background: rgba(11, 14, 20, 0.80);
-    backdrop-filter: blur(6px);
-    color: #fff;
+    background: rgba(38, 39, 41, 0.84); color: #fff;
   }
-  .thumb-badge.none { color: #fca5a5; }
-  .thumb-badge.ok { color: #6ee7b7; }
+  .thumb-badge.none { color: #ffb4b4; }
+  .thumb-badge.ok { color: #7ef0bd; }
   .thumb-dot {
-    position: absolute; bottom: 22px; right: 5px;
-    width: 7px; height: 7px; border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 1.5px rgba(11,14,20,0.9), 0 0 8px var(--accent-glow);
-    display: none;
+    position: absolute; bottom: 21px; right: 5px; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 0 1.5px rgba(38,39,41,0.9); display: none;
   }
   .thumb.modified .thumb-dot { display: block; }
   .thumb-name {
     position: absolute; left: 0; right: 0; bottom: 0;
-    padding: 3px 5px;
-    font-size: 10px;
-    color: #eef2f8;
-    background: linear-gradient(transparent, rgba(7, 9, 13, 0.90));
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    padding: 3px 5px; font-size: 10px; color: #f1f2f4;
+    background: linear-gradient(transparent, rgba(24, 25, 28, 0.88));
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
   /* ===== Overlays & Modal ===== */
   #busyOverlay {
-    display: none;
-    position: fixed; inset: 0;
-    background: rgba(8, 10, 14, 0.78);
-    backdrop-filter: blur(6px);
-    z-index: 90;
-    align-items: center; justify-content: center;
+    display: none; position: fixed; inset: 0;
+    background: rgba(34, 35, 38, 0.72); backdrop-filter: blur(5px);
+    z-index: 90; align-items: center; justify-content: center;
   }
   #busyOverlay.on { display: flex; }
   .busy-card {
-    width: 360px; max-width: 90vw;
-    padding: 24px;
-    border-radius: 14px;
-    background: var(--bg-panel);
-    border: 1px solid var(--line-strong);
-    box-shadow: 0 28px 72px rgba(0,0,0,0.62), var(--sheen);
-    display: flex; flex-direction: column; gap: 12px;
-    text-align: center;
+    width: 360px; max-width: 90vw; padding: 22px 24px; border-radius: 13px;
+    background: var(--bg-panel); border: 1px solid var(--line-strong);
+    box-shadow: 0 20px 54px rgba(0,0,0,0.42), var(--sheen);
+    display: flex; flex-direction: column; gap: 12px; text-align: center;
   }
   .busy-card h3 { font-size: 15px; color: #fff; font-weight: 600; }
   .busy-card p { font-size: 12px; color: var(--text-dim); }
-  .bar-track {
-    height: 6px; border-radius: 999px;
-    background: rgba(255,255,255,0.09);
-    overflow: hidden;
-  }
-  .bar-fill {
-    height: 100%; width: 0%;
-    background: var(--accent);
-    box-shadow: 0 0 12px var(--accent-glow);
-    transition: width 180ms var(--ease);
-  }
+  .bar-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width 180ms var(--ease); }
 
   #toast {
-    position: fixed;
-    bottom: 146px; left: 50%;
-    transform: translateX(-50%) translateY(8px);
-    padding: 7px 15px;
-    border-radius: 999px;
-    background: rgba(16, 20, 29, 0.90);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--line-strong);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 500;
-    z-index: 100;
-    opacity: 0;
-    pointer-events: none;
+    position: fixed; bottom: 144px; left: 50%; transform: translateX(-50%) translateY(8px);
+    padding: 7px 15px; border-radius: 999px;
+    background: rgba(43, 45, 49, 0.94); backdrop-filter: blur(14px);
+    border: 1px solid var(--line-strong); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+    color: #fff; font-size: 12px; font-weight: 500; z-index: 100;
+    opacity: 0; pointer-events: none; white-space: nowrap;
     transition: opacity 180ms var(--ease), transform 180ms var(--ease);
-    white-space: nowrap;
   }
   #toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
   #toast.err { border-color: var(--err-border); color: #fecaca; }
   #toast.ok { border-color: var(--ok-border); color: #a7f3d0; }
 
   #presetModal {
-    display: none;
-    position: fixed; inset: 0;
-    background: rgba(8, 10, 14, 0.72);
-    backdrop-filter: blur(6px);
-    z-index: 95;
-    align-items: center; justify-content: center;
+    display: none; position: fixed; inset: 0;
+    background: rgba(34, 35, 38, 0.68); backdrop-filter: blur(5px);
+    z-index: 95; align-items: center; justify-content: center;
   }
   #presetModal.on { display: flex; }
   .modal-card {
-    width: 330px; max-width: 90vw;
-    padding: 20px;
-    border-radius: 14px;
-    background: var(--bg-panel);
-    border: 1px solid var(--line-strong);
-    box-shadow: 0 28px 64px rgba(0,0,0,0.6), var(--sheen);
+    width: 330px; max-width: 90vw; padding: 20px; border-radius: 13px;
+    background: var(--bg-panel); border: 1px solid var(--line-strong);
+    box-shadow: 0 20px 52px rgba(0,0,0,0.42), var(--sheen);
     display: flex; flex-direction: column; gap: 12px;
   }
   .modal-card h3 { font-size: 14.5px; color: #fff; font-weight: 600; }
   .modal-card input {
-    height: 34px; padding: 0 11px;
-    border-radius: 8px;
-    border: 1px solid var(--line-strong);
-    background: var(--bg-elev);
-    color: #fff; font-family: inherit; font-size: 13px; outline: none;
-    user-select: text;
-    transition: border-color 140ms var(--ease);
+    height: 34px; padding: 0 11px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: var(--bg-elev);
+    color: #fff; font-family: inherit; font-size: 13px; outline: none; user-select: text;
   }
   .modal-card input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-  /* ===== Progressive Responsive Breakpoints (100%–175% DPI Safe) ===== */
-  @media (max-width: 1560px) {
-    .hide-lg { display: none !important; }
-  }
+  /* ===== Progressive Responsive Breakpoints ===== */
+  @media (max-width: 1560px) { .hide-lg { display: none !important; } }
   @media (max-width: 1320px) {
     .hide-md { display: none !important; }
     #topbar { gap: 6px; padding: 0 10px; }
     .btn { padding: 0 9px; font-size: 11.5px; }
-    #inspector { flex: 0 0 302px; }
+    #inspector { flex: 0 0 308px; }
   }
   @media (max-width: 1160px) {
     .hide-sm { display: none !important; }
     .ver-badge { display: none; }
     .btn { padding: 0 8px; font-size: 11px; gap: 4px; }
-    #inspector { flex: 0 0 278px; }
+    #inspector { flex: 0 0 282px; }
     .t-sep { margin: 0; }
   }
   @media (max-width: 1050px) {
     .hide-xs { display: none !important; }
-    #inspector { flex: 0 0 256px; }
+    #inspector { flex: 0 0 258px; }
     #presetChips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .btn svg.ico { display: none; }
     .btn.primary svg.ico { display: inline-block; }
   }
-
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   }
@@ -944,14 +609,13 @@
 </head>
 <body>
 <div id="app">
-  <!-- ===== Top Bar ===== -->
   <header id="topbar">
     <div class="brand">
       <img src="../yunjing-mark.png" alt="云景" />
       <span>云景 · 人像精修</span>
       <span class="ver-badge">v1.0.6</span>
     </div>
-    <span class="pill hide-lg">纯本地 · 不动色彩</span>
+    <span class="pill hide-lg">中性灰 · 零色偏</span>
     <span id="psStatusPill" class="pill off"><span class="dot"></span>PS 未连接</span>
     <span id="enginePill" class="pill hide-md" title="本地离线模型状态"><span class="dot"></span>模型准备中</span>
 
@@ -965,7 +629,7 @@
       <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
       <span>加本地图</span>
     </button>
-    <button id="btnDetectAll" class="btn" title="使用本地离线模型批量识别队列中所有人脸、骨骼与痘斑">
+    <button id="btnDetectAll" class="btn" title="使用本地离线模型批量识别人脸、骨骼与候选痘斑">
       <svg class="ico" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="11" r="3"/><path d="M7 17c1.4-2 8.6-2 10 0"/></svg>
       <span>一键识别</span>
     </button>
@@ -989,13 +653,12 @@
     </button>
   </header>
 
-  <!-- ===== Main ===== -->
   <div id="main">
     <div id="viewport">
       <div id="emptyState">
         <div class="empty-icon"><img src="../yunjing-mark.png" alt="云景" /></div>
         <h2>云景 · 人像批量微调工作台</h2>
-        <p>在 Photoshop 中打开一批照片后点击「读 PS 全部」，或直接将照片拖入此窗口。<br />100% 本机算力离线识脸、骨骼美体与保毛孔微调，绝不改动原片色彩与背景。</p>
+        <p>在 Photoshop 中打开一批照片后点击「读 PS 全部」，或直接将照片拖入此窗口。<br />中性灰标准底色，100% 本地算力细化人像、五官、肤质与美体，绝不动原片色彩。</p>
         <div class="actions">
           <button id="emptyLoadPs" class="btn primary">
             <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -1007,16 +670,17 @@
           </button>
         </div>
         <div class="empty-hints">
-          <span>Space 按住看原图</span>
-          <span>← / → 快速切图</span>
+          <span>Space 原图对比</span>
+          <span>M 蒙版预览</span>
+          <span>← / → 切图</span>
           <span>双击滑杆归零</span>
-          <span>Esc 取消返回</span>
         </div>
       </div>
 
       <div id="stage" style="display:none;">
         <img id="origImg" alt="" draggable="false" />
         <canvas id="glCanvas"></canvas>
+        <img id="maskPreviewImg" alt="" draggable="false" />
         <div id="faceOverlay"></div>
         <div id="spotOverlay"></div>
       </div>
@@ -1026,11 +690,16 @@
       <div id="tagAfter" class="split-tag">精修</div>
       <div id="faceBar"></div>
       <div id="origBadge">正在查看原图</div>
-      <div class="zoom-group" title="缩放画布（也可直接使用鼠标滚轮）">
+
+      <div class="zoom-group" title="缩放与中性灰底色切换">
         <button id="btnZoomOut" class="btn sm icon" title="缩小">−</button>
         <span id="zoomLabel">100%</span>
         <button id="btnZoomIn" class="btn sm icon" title="放大">+</button>
         <button id="btnZoomFit" class="btn sm" title="适应窗口">自适应</button>
+        <span class="shade-sep"></span>
+        <button class="shade-dot" data-bg="#46484c" style="background:#46484c" title="中性浅灰底"></button>
+        <button class="shade-dot active" data-bg="#262729" style="background:#262729" title="标准中灰底"></button>
+        <button class="shade-dot" data-bg="#1b1c1f" style="background:#1b1c1f" title="中性深灰底"></button>
       </div>
     </div>
 
@@ -1046,7 +715,7 @@
         <select id="presetSel" style="display:none;" title="选择人像微调预设"></select>
         <div id="presetChips"></div>
         <div class="sync-row">
-          <button id="btnSyncChecked" class="btn sm" title="将当前这张照片的参数批量同步到所有已勾选照片">
+          <button id="btnSyncChecked" class="btn sm" title="将当前参数批量同步到所有已勾选照片">
             <svg class="ico sm" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
             <span>同步到已勾选</span>
           </button>
@@ -1061,13 +730,12 @@
       <div id="sliderList"></div>
 
       <div id="inspFoot">
-        双击滑杆归零 · <kbd>Space</kbd> 原图 · <kbd>←</kbd><kbd>→</kbd> 切图 · <kbd>Esc</kbd> 取消<br />
+        双击滑杆归零 · <kbd>Space</kbd> 原图 · <kbd>M</kbd> 蒙版 · <kbd>←</kbd><kbd>→</kbd> 切图<br />
         确认后新建「云景人像微调」智能对象 + 羽化蒙版
       </div>
     </aside>
   </div>
 
-  <!-- ===== Bottom Batch Filmstrip ===== -->
   <footer id="filmstrip">
     <div id="stripBar">
       <button id="btnSelAll" class="btn sm">全选</button>
@@ -1081,7 +749,6 @@
   </footer>
 </div>
 
-<!-- Busy Overlay -->
 <div id="busyOverlay">
   <div class="busy-card">
     <h3 id="busyTitle">处理中…</h3>
@@ -1090,7 +757,6 @@
   </div>
 </div>
 
-<!-- Save Preset Modal -->
 <div id="presetModal">
   <div class="modal-card">
     <h3>保存人像微调预设</h3>
@@ -1109,10 +775,8 @@
 (function () {
   'use strict';
   const PE = window.PortraitEngine;
-
   const CHECK_SVG = '<svg class="ico xs" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
 
-  // ===== State =====
   const state = {
     assetBaseUrl: '',
     psConnected: false,
@@ -1126,6 +790,7 @@
     splitPos: 0.5,
     holdOrig: false,
     showBoxes: false,
+    showMask: false,
     zoom: 1,
     fitZoom: 1,
     panX: 0,
@@ -1139,7 +804,6 @@
   let uploadedUid = null;
   let rafRender = 0;
 
-  // ===== DOM refs =====
   const el = (id) => document.getElementById(id);
   const psStatusPill = el('psStatusPill');
   const enginePill = el('enginePill');
@@ -1148,6 +812,7 @@
   const stage = el('stage');
   const origImg = el('origImg');
   const glCanvas = el('glCanvas');
+  const maskPreviewImg = el('maskPreviewImg');
   const faceOverlay = el('faceOverlay');
   const spotOverlay = el('spotOverlay');
   const splitLine = el('splitLine');
@@ -1181,7 +846,7 @@
     toastEl.textContent = msg;
     toastEl.className = 'on' + (kind ? ' ' + kind : '');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastEl.className = ''; }, 2800);
+    toastTimer = setTimeout(() => { toastEl.className = ''; }, 2600);
   }
 
   function setBusy(on, title, msg, pct) {
@@ -1202,14 +867,22 @@
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     const root = document.documentElement.style;
     root.setProperty('--accent', hex);
-    root.setProperty('--accent-on', lum > 0.58 ? '#0b0e14' : '#ffffff');
+    root.setProperty('--accent-on', lum > 0.56 ? '#111316' : '#ffffff');
     root.setProperty('--accent-text', `color-mix(in srgb, ${hex} 72%, #ffffff)`);
-    root.setProperty('--accent-soft', `rgba(${r},${g},${b},0.16)`);
-    root.setProperty('--accent-border', `rgba(${r},${g},${b},0.48)`);
-    root.setProperty('--accent-glow', `rgba(${r},${g},${b},0.28)`);
+    root.setProperty('--accent-soft', `rgba(${r},${g},${b},0.18)`);
+    root.setProperty('--accent-border', `rgba(${r},${g},${b},0.56)`);
+    root.setProperty('--accent-glow', `rgba(${r},${g},${b},0.24)`);
   }
 
-  // ===== Helpers =====
+  // Neutral gray background shade switcher
+  document.querySelectorAll('.shade-dot').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const bg = btn.getAttribute('data-bg');
+      document.documentElement.style.setProperty('--bg', bg);
+      document.querySelectorAll('.shade-dot').forEach((d) => d.classList.toggle('active', d === btn));
+    });
+  });
+
   function currentItem() {
     return (state.activeIdx >= 0 && state.activeIdx < state.items.length) ? state.items[state.activeIdx] : null;
   }
@@ -1231,6 +904,10 @@
     return item.globalParams;
   }
 
+  function neutralOf(key) {
+    return (PE.NEUTRAL_KEYS && Object.prototype.hasOwnProperty.call(PE.NEUTRAL_KEYS, key)) ? PE.NEUTRAL_KEYS[key] : 0;
+  }
+
   function isItemModified(item) {
     if (!item) return false;
     if (PE.isParamsModified(item.globalParams)) return true;
@@ -1247,7 +924,7 @@
     if (!item) return false;
     const p = getEditableParams(item);
     for (const it of group.items) {
-      if (it.key === 'textureKeep') continue;
+      if (PE.NEUTRAL_KEYS && Object.prototype.hasOwnProperty.call(PE.NEUTRAL_KEYS, it.key)) continue;
       if (Math.abs(Number(p[it.key] || 0)) > 0.001) return true;
     }
     if (group.id === 'skin' && item.blemishes && item.blemishes.some((s) => s.manual && s.enabled)) return true;
@@ -1275,7 +952,26 @@
     }
   }
 
-  // ===== Presets (Hidden select synced + 1-click Chips) =====
+  // ===== Mask Preview Overlay (Quick Mask) =====
+  function updateMaskPreview(legStretch) {
+    const item = currentItem();
+    if (!state.showMask || !item) {
+      maskPreviewImg.classList.remove('on');
+      return;
+    }
+    const editedFaceIndices = new Set();
+    if (item.faces && item.faces.length) {
+      for (let fi = 0; fi < item.faces.length; fi++) {
+        if (PE.isParamsModified(getParamsForFace(item, fi))) editedFaceIndices.add(fi);
+      }
+    }
+    const bodyActive = PE.hasBodyOrFullEdits(item.globalParams) || (item.faces || []).some((_f, fi) => PE.hasBodyOrFullEdits(getParamsForFace(item, fi)));
+    const url = PE.buildMaskPreviewDataUrl(item.naturalW, item.naturalH, item.faces || [], editedFaceIndices, item.seg || null, bodyActive, legStretch, item.poses || []);
+    maskPreviewImg.src = url;
+    maskPreviewImg.classList.add('on');
+  }
+
+  // ===== Presets =====
   function applyPresetById(id) {
     if (!id) return;
     const p = state.presets.find((x) => x.id === id);
@@ -1304,22 +1000,18 @@
   function renderPresets() {
     presetSel.innerHTML = '';
     const optCustom = document.createElement('option');
-    optCustom.value = '';
-    optCustom.textContent = '选择微调预设…';
+    optCustom.value = ''; optCustom.textContent = '选择微调预设…';
     presetSel.appendChild(optCustom);
     for (const p of state.presets) {
       const o = document.createElement('option');
-      o.value = p.id;
-      o.textContent = (p.factory ? '[默认] ' : '[自定] ') + p.name;
+      o.value = p.id; o.textContent = (p.factory ? '[默认] ' : '[自定] ') + p.name;
       presetSel.appendChild(o);
     }
     if (state.activePresetId && state.presets.some((x) => x.id === state.activePresetId)) {
       presetSel.value = state.activePresetId;
     } else {
-      state.activePresetId = '';
-      presetSel.value = '';
+      state.activePresetId = ''; presetSel.value = '';
     }
-
     const activePreset = state.presets.find((x) => x.id === state.activePresetId);
     btnPresetDel.style.display = (activePreset && !activePreset.factory) ? 'inline-flex' : 'none';
 
@@ -1333,9 +1025,7 @@
       chip.addEventListener('click', () => applyPresetById(p.id));
       if (!p.factory) {
         const del = document.createElement('span');
-        del.className = 'p-del';
-        del.textContent = '×';
-        del.title = '删除预设';
+        del.className = 'p-del'; del.textContent = '×'; del.title = '删除预设';
         del.addEventListener('click', async (e) => {
           e.stopPropagation();
           const r = await window.yunjing.portrait('preset-delete', { id: p.id });
@@ -1344,9 +1034,7 @@
             if (state.activePresetId === p.id) state.activePresetId = '';
             renderPresets();
             toast('已删除预设「' + p.name + '」', 'ok');
-          } else {
-            toast((r && r.error) || '删除预设失败', 'err');
-          }
+          } else toast((r && r.error) || '删除预设失败', 'err');
         });
         chip.appendChild(del);
       }
@@ -1355,10 +1043,8 @@
   }
 
   presetSel.addEventListener('change', () => applyPresetById(presetSel.value));
-
   el('btnPresetSave').addEventListener('click', () => {
-    const item = currentItem();
-    if (!item) { toast('请先选择一张照片', 'err'); return; }
+    if (!currentItem()) { toast('请先选择一张照片', 'err'); return; }
     el('presetNameInput').value = '';
     el('presetModal').classList.add('on');
     setTimeout(() => el('presetNameInput').focus(), 30);
@@ -1367,8 +1053,7 @@
   el('presetModalOk').addEventListener('click', async () => {
     const name = el('presetNameInput').value.trim();
     if (!name) { toast('请输入预设名称', 'err'); return; }
-    const item = currentItem();
-    const params = Object.assign({}, getEditableParams(item));
+    const params = Object.assign({}, getEditableParams(currentItem()));
     const r = await window.yunjing.portrait('preset-save', { name, params });
     if (r && r.ok) {
       state.presets = r.presets || state.presets;
@@ -1376,29 +1061,24 @@
       renderPresets();
       el('presetModal').classList.remove('on');
       toast('预设「' + name + '」已保存', 'ok');
-    } else {
-      toast((r && r.error) || '保存预设失败', 'err');
-    }
+    } else toast((r && r.error) || '保存预设失败', 'err');
   });
   el('presetNameInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') el('presetModalOk').click();
     if (e.key === 'Escape') el('presetModal').classList.remove('on');
   });
   btnPresetDel.addEventListener('click', async () => {
-    const id = state.activePresetId;
-    if (!id) return;
-    const r = await window.yunjing.portrait('preset-delete', { id });
+    if (!state.activePresetId) return;
+    const r = await window.yunjing.portrait('preset-delete', { id: state.activePresetId });
     if (r && r.ok) {
       state.presets = r.presets || [];
       state.activePresetId = '';
       renderPresets();
       toast('已删除预设', 'ok');
-    } else {
-      toast((r && r.error) || '无法删除该预设', 'err');
-    }
+    } else toast((r && r.error) || '无法删除该预设', 'err');
   });
 
-  // ===== Category tabs & Precision Filled Sliders =====
+  // ===== Category Tabs & Sub-Grouped Precision Sliders =====
   function renderCatTabs() {
     const item = currentItem();
     catTabs.innerHTML = '';
@@ -1418,7 +1098,7 @@
   function updateSliderTrackFill(input, min, max, val) {
     const span = Math.max(1, max - min);
     const pct = ((val - min) / span) * 100;
-    const baseCol = 'rgba(255,255,255,0.13)';
+    const baseCol = 'rgba(255,255,255,0.16)';
     if (min < 0 && max > 0) {
       const zPct = ((0 - min) / span) * 100;
       const a = Math.min(zPct, pct);
@@ -1429,88 +1109,21 @@
     }
   }
 
+  function renderSpotMetaText(node, item) {
+    const spots = (item && item.blemishes) || [];
+    const params = getEditableParams(item);
+    const autoCnt = spots.filter((s) => !s.manual).length;
+    const autoOn = PE.filterActiveSpots(spots, params.blemishSens).filter((s) => !s.manual).length;
+    const manCnt = spots.filter((s) => s.manual && s.enabled).length;
+    node.textContent = `候选 ${autoCnt} · 启用 ${autoOn} · 手动 ${manCnt}`;
+  }
+
   function renderSliders() {
     const g = PE.PARAM_GROUPS.find((x) => x.id === state.activeCat) || PE.PARAM_GROUPS[0];
     const item = currentItem();
     const params = getEditableParams(item);
     sliderList.innerHTML = '';
-
-    if (g.id === 'skin') {
-      const box = document.createElement('div');
-      box.className = 'spot-panel';
-      const spots = (item && item.blemishes) || [];
-      const autoCnt = spots.filter((s) => !s.manual).length;
-      const autoOn = spots.filter((s) => !s.manual && s.enabled).length;
-      const manCnt = spots.filter((s) => s.manual && s.enabled).length;
-
-      const r1 = document.createElement('div');
-      r1.className = 'spot-row';
-      const btnBrush = document.createElement('button');
-      btnBrush.className = 'btn sm' + (state.spotBrush ? ' active' : '');
-      btnBrush.textContent = state.spotBrush ? '退出点祛画笔' : '点祛画笔';
-      btnBrush.title = '开启后：左键空处手动点祛痘斑；点绿圈跳过/保留痣；右键橙圈删除手动点';
-      btnBrush.addEventListener('click', () => {
-        state.spotBrush = !state.spotBrush;
-        viewport.classList.toggle('spot-brush', state.spotBrush);
-        renderFaceUI();
-        renderSpotOverlay();
-        renderSliders();
-      });
-      const btnClr = document.createElement('button');
-      btnClr.className = 'btn sm';
-      btnClr.textContent = '清手动点';
-      btnClr.disabled = !manCnt;
-      btnClr.addEventListener('click', () => {
-        const cur = currentItem();
-        if (!cur) return;
-        cur.blemishes = (cur.blemishes || []).filter((s) => !s.manual);
-        updateItemDirty(cur);
-        renderSpotOverlay();
-        renderCatTabs();
-        renderSliders();
-        renderFilmstrip();
-        scheduleRender();
-      });
-      r1.appendChild(btnBrush);
-      r1.appendChild(btnClr);
-
-      const meta = document.createElement('div');
-      meta.className = 'spot-row';
-      const mTxt = document.createElement('span');
-      mTxt.className = 'meta';
-      mTxt.textContent = `自动检出 ${autoCnt} 处（启用 ${autoOn}）· 手动 ${manCnt} 处`;
-      meta.appendChild(mTxt);
-
-      const szWrap = document.createElement('div');
-      szWrap.className = 'sl-item';
-      const szHead = document.createElement('div');
-      szHead.className = 'sl-head';
-      const szLab = document.createElement('span');
-      szLab.className = 'sl-label';
-      szLab.textContent = '手动点祛大小';
-      const szVal = document.createElement('span');
-      szVal.className = 'sl-val nonzero';
-      szVal.textContent = state.spotSize;
-      const szTrack = document.createElement('div');
-      szTrack.className = 'sl-track-wrap';
-      const szInput = document.createElement('input');
-      szInput.type = 'range';
-      szInput.min = 5; szInput.max = 35; szInput.step = 1; szInput.value = state.spotSize;
-      updateSliderTrackFill(szInput, 5, 35, state.spotSize);
-      szInput.addEventListener('input', () => {
-        state.spotSize = Number(szInput.value);
-        szVal.textContent = state.spotSize;
-        updateSliderTrackFill(szInput, 5, 35, state.spotSize);
-      });
-      szHead.appendChild(szLab); szHead.appendChild(szVal);
-      szTrack.appendChild(szInput);
-      szWrap.appendChild(szHead); szWrap.appendChild(szTrack);
-
-      box.appendChild(r1);
-      box.appendChild(meta);
-      box.appendChild(szWrap);
-      sliderList.appendChild(box);
-    }
+    let spotMetaNode = null;
 
     if (g.id === 'body') {
       const note = document.createElement('div');
@@ -1518,87 +1131,172 @@
       const hasLegs = !!(item && item.poses && item.poses.some((p) => p.hasLegs));
       if (hasLegs) {
         note.className = 'insp-note ok';
-        note.textContent = '已识别全身骨骼与前景蒙版 · 瘦腰/瘦腿/拉长腿已开启背景保护';
+        note.textContent = '已识别全身骨骼与前景蒙版 · 背景保护已开启';
       } else if (hasTorso) {
         note.className = 'insp-note ok';
-        note.textContent = '已识别半身骨骼 · 瘦腰/窄肩/瘦手臂可用（拉长腿需露出膝踝）';
+        note.textContent = '已识别半身骨骼 · 天鹅颈/窄肩/瘦腰/瘦手臂可用';
       } else {
         note.className = 'insp-note';
-        note.textContent = '当前图未检出人体骨骼 · 小头与身体磨皮仍可正常使用';
+        note.textContent = '当前图未检出人体骨骼 · 小头与身体磨皮仍可用';
       }
       sliderList.appendChild(note);
     }
 
-    for (const it of g.items) {
-      const wrap = document.createElement('div');
-      wrap.className = 'sl-item';
-      const head = document.createElement('div');
-      head.className = 'sl-head';
-      const lab = document.createElement('span');
-      lab.className = 'sl-label';
-      lab.textContent = it.label;
-      lab.title = '双击归零';
-      const valEl = document.createElement('span');
-      const v = Number(params[it.key] != null ? params[it.key] : (it.neutral || 0));
-      const isNeutral = it.key === 'textureKeep' ? v === 70 : v === 0;
-      valEl.className = 'sl-val' + (isNeutral ? '' : ' nonzero');
-      valEl.textContent = (v > 0 && it.min < 0 ? '+' : '') + v;
+    const sections = g.sections || [{ id: g.id, label: g.label, items: g.items }];
+    for (const sec of sections) {
+      const card = document.createElement('div');
+      card.className = 'sl-group';
 
-      const trackWrap = document.createElement('div');
-      trackWrap.className = 'sl-track-wrap';
-      if (it.min < 0 && it.max > 0) {
-        const tick = document.createElement('span');
-        tick.className = 'sl-center-tick';
-        trackWrap.appendChild(tick);
-      }
-
-      const input = document.createElement('input');
-      input.type = 'range';
-      input.min = it.min;
-      input.max = it.max;
-      input.step = it.step || 1;
-      input.value = v;
-      updateSliderTrackFill(input, it.min, it.max, v);
-
-      const applyVal = (nv) => {
+      const sh = document.createElement('div');
+      sh.className = 'sl-group-head';
+      const st = document.createElement('span');
+      st.className = 'sl-group-title';
+      st.textContent = sec.label;
+      const sr = document.createElement('button');
+      sr.type = 'button';
+      sr.className = 'sl-group-reset';
+      sr.textContent = '重置';
+      sr.title = `重置「${sec.label}」全部参数`;
+      sr.addEventListener('click', () => {
         const cur = currentItem();
         if (!cur) return;
         const target = getEditableParams(cur);
-        target[it.key] = nv;
+        for (const it of sec.items) target[it.key] = neutralOf(it.key);
         state.activePresetId = '';
-        const neu = it.key === 'textureKeep' ? nv === 70 : nv === 0;
-        valEl.textContent = (nv > 0 && it.min < 0 ? '+' : '') + nv;
-        valEl.className = 'sl-val' + (neu ? '' : ' nonzero');
-        updateSliderTrackFill(input, it.min, it.max, nv);
         updateItemDirty(cur);
+        renderPresets();
         renderCatTabs();
+        renderSliders();
+        renderFilmstrip();
         scheduleRender();
-        const activeThumb = stripList.querySelector('.thumb.active');
-        if (activeThumb) activeThumb.classList.toggle('modified', !!cur.dirty);
-        updateCounts();
-        presetChips.querySelectorAll('.p-chip.active').forEach((c) => c.classList.remove('active'));
-        btnPresetDel.style.display = 'none';
-      };
+      });
+      sh.appendChild(st); sh.appendChild(sr);
+      card.appendChild(sh);
 
-      input.addEventListener('input', () => applyVal(Number(input.value)));
-      const resetOne = () => {
-        const z = it.neutral != null ? it.neutral : 0;
-        input.value = z;
-        applyVal(z);
-      };
-      input.addEventListener('dblclick', resetOne);
-      lab.addEventListener('dblclick', resetOne);
+      // Inside 瑕疵清理 section: embed interactive 点祛画笔 panel
+      if (sec.id === 'skin_blemish') {
+        const box = document.createElement('div');
+        box.className = 'spot-panel';
+        const spots = (item && item.blemishes) || [];
+        const manCnt = spots.filter((s) => s.manual && s.enabled).length;
 
-      head.appendChild(lab);
-      head.appendChild(valEl);
-      trackWrap.appendChild(input);
-      wrap.appendChild(head);
-      wrap.appendChild(trackWrap);
-      sliderList.appendChild(wrap);
+        const r1 = document.createElement('div');
+        r1.className = 'spot-row';
+        const btnBrush = document.createElement('button');
+        btnBrush.className = 'btn sm' + (state.spotBrush ? ' active' : '');
+        btnBrush.textContent = state.spotBrush ? '退出点祛画笔' : '点祛画笔';
+        btnBrush.title = '左键空处手动点祛；点绿圈跳过/保留痣；右键橙圈删除';
+        btnBrush.addEventListener('click', () => {
+          state.spotBrush = !state.spotBrush;
+          viewport.classList.toggle('spot-brush', state.spotBrush);
+          renderFaceUI(); renderSpotOverlay(); renderSliders();
+        });
+        const btnClr = document.createElement('button');
+        btnClr.className = 'btn sm';
+        btnClr.textContent = '清手动点';
+        btnClr.disabled = !manCnt;
+        btnClr.addEventListener('click', () => {
+          const cur = currentItem();
+          if (!cur) return;
+          cur.blemishes = (cur.blemishes || []).filter((s) => !s.manual);
+          updateItemDirty(cur);
+          renderSpotOverlay(); renderCatTabs(); renderSliders(); renderFilmstrip(); scheduleRender();
+        });
+        r1.appendChild(btnBrush); r1.appendChild(btnClr);
+
+        const meta = document.createElement('div');
+        meta.className = 'spot-row';
+        spotMetaNode = document.createElement('span');
+        spotMetaNode.className = 'meta';
+        renderSpotMetaText(spotMetaNode, item);
+        meta.appendChild(spotMetaNode);
+
+        const szWrap = document.createElement('div');
+        szWrap.className = 'sl-item';
+        const szHead = document.createElement('div'); szHead.className = 'sl-head';
+        const szLab = document.createElement('span'); szLab.className = 'sl-label'; szLab.textContent = '点祛大小';
+        const szVal = document.createElement('span'); szVal.className = 'sl-val nonzero'; szVal.textContent = state.spotSize;
+        const szTrack = document.createElement('div'); szTrack.className = 'sl-track-wrap';
+        const szInput = document.createElement('input');
+        szInput.type = 'range'; szInput.min = 5; szInput.max = 35; szInput.step = 1; szInput.value = state.spotSize;
+        updateSliderTrackFill(szInput, 5, 35, state.spotSize);
+        szInput.addEventListener('input', () => {
+          state.spotSize = Number(szInput.value);
+          szVal.textContent = state.spotSize;
+          updateSliderTrackFill(szInput, 5, 35, state.spotSize);
+        });
+        szHead.appendChild(szLab); szHead.appendChild(szVal);
+        szTrack.appendChild(szInput);
+        szWrap.appendChild(szHead); szWrap.appendChild(szTrack);
+
+        box.appendChild(r1); box.appendChild(meta); box.appendChild(szWrap);
+        card.appendChild(box);
+      }
+
+      for (const it of sec.items) {
+        const wrap = document.createElement('div');
+        wrap.className = 'sl-item';
+        const head = document.createElement('div'); head.className = 'sl-head';
+        const lab = document.createElement('span'); lab.className = 'sl-label';
+        lab.textContent = it.label; lab.title = '双击归零';
+        const valEl = document.createElement('span');
+        const neuDef = neutralOf(it.key);
+        const v = Number(params[it.key] != null ? params[it.key] : neuDef);
+        const isNeu = v === neuDef;
+        valEl.className = 'sl-val' + (isNeu ? '' : ' nonzero');
+        valEl.textContent = (v > 0 && it.min < 0 ? '+' : '') + v;
+
+        const trackWrap = document.createElement('div');
+        trackWrap.className = 'sl-track-wrap';
+        if (it.min < 0 && it.max > 0) {
+          const tick = document.createElement('span');
+          tick.className = 'sl-center-tick';
+          trackWrap.appendChild(tick);
+        }
+        const input = document.createElement('input');
+        input.type = 'range'; input.min = it.min; input.max = it.max; input.step = it.step || 1; input.value = v;
+        updateSliderTrackFill(input, it.min, it.max, v);
+
+        const applyVal = (nv) => {
+          const cur = currentItem();
+          if (!cur) return;
+          const target = getEditableParams(cur);
+          target[it.key] = nv;
+          state.activePresetId = '';
+          const neu = nv === neuDef;
+          valEl.textContent = (nv > 0 && it.min < 0 ? '+' : '') + nv;
+          valEl.className = 'sl-val' + (neu ? '' : ' nonzero');
+          updateSliderTrackFill(input, it.min, it.max, nv);
+          updateItemDirty(cur);
+          renderCatTabs();
+          if (it.key === 'blemishSens' && spotMetaNode) {
+            renderSpotMetaText(spotMetaNode, cur);
+            renderSpotOverlay();
+          }
+          scheduleRender();
+          const activeThumb = stripList.querySelector('.thumb.active');
+          if (activeThumb) activeThumb.classList.toggle('modified', !!cur.dirty);
+          updateCounts();
+          presetChips.querySelectorAll('.p-chip.active').forEach((c) => c.classList.remove('active'));
+          btnPresetDel.style.display = 'none';
+        };
+
+        input.addEventListener('input', () => applyVal(Number(input.value)));
+        const resetOne = () => { input.value = neuDef; applyVal(neuDef); };
+        input.addEventListener('dblclick', resetOne);
+        lab.addEventListener('dblclick', resetOne);
+
+        head.appendChild(lab); head.appendChild(valEl);
+        trackWrap.appendChild(input);
+        wrap.appendChild(head); wrap.appendChild(trackWrap);
+        card.appendChild(wrap);
+      }
+
+      sliderList.appendChild(card);
     }
   }
 
-  // ===== Viewport Transform & Split Screen =====
+  // ===== Viewport Transform & Compare =====
   function updateStageTransform() {
     const item = currentItem();
     if (!item) return;
@@ -1645,12 +1343,11 @@
     const vh = viewport.clientHeight - 48;
     state.fitZoom = Math.min(1, vw / item.naturalW, vh / item.naturalH);
     state.zoom = state.fitZoom;
-    state.panX = 0;
-    state.panY = 0;
+    state.panX = 0; state.panY = 0;
     updateStageTransform();
   }
 
-  // ===== Face & Spot Overlays =====
+  // ===== Face, Spot & Mask Overlays =====
   function renderFaceUI() {
     const item = currentItem();
     faceBar.innerHTML = '';
@@ -1666,9 +1363,7 @@
       b.textContent = label;
       b.addEventListener('click', () => {
         state.activeFace = idx;
-        renderFaceUI();
-        renderCatTabs();
-        renderSliders();
+        renderFaceUI(); renderCatTabs(); renderSliders();
       });
       return b;
     };
@@ -1678,10 +1373,7 @@
     const tgl = document.createElement('button');
     tgl.className = 'btn sm' + (state.showBoxes ? ' active' : '');
     tgl.textContent = state.showBoxes ? '隐藏框' : '人脸框';
-    tgl.addEventListener('click', () => {
-      state.showBoxes = !state.showBoxes;
-      renderFaceUI();
-    });
+    tgl.addEventListener('click', () => { state.showBoxes = !state.showBoxes; renderFaceUI(); });
     faceBar.appendChild(tgl);
 
     const spBtn = document.createElement('button');
@@ -1690,11 +1382,21 @@
     spBtn.addEventListener('click', () => {
       state.spotBrush = !state.spotBrush;
       viewport.classList.toggle('spot-brush', state.spotBrush);
-      renderFaceUI();
-      renderSpotOverlay();
+      renderFaceUI(); renderSpotOverlay();
       if (state.activeCat === 'skin') renderSliders();
     });
     faceBar.appendChild(spBtn);
+
+    const mkBtn = document.createElement('button');
+    mkBtn.className = 'btn sm' + (state.showMask ? ' active' : '');
+    mkBtn.textContent = '蒙版预览';
+    mkBtn.title = '红色区域为受保护原图，透明区域为精修生效范围（快捷键 M）';
+    mkBtn.addEventListener('click', () => {
+      state.showMask = !state.showMask;
+      renderFaceUI();
+      updateMaskPreview();
+    });
+    faceBar.appendChild(mkBtn);
 
     if (state.showBoxes) {
       item.faces.forEach((f, idx) => {
@@ -1704,15 +1406,12 @@
         box.style.top = (f.bbox.y * 100) + '%';
         box.style.width = (f.bbox.w * 100) + '%';
         box.style.height = (f.bbox.h * 100) + '%';
-        const tag = document.createElement('span');
-        tag.textContent = `人脸 ${idx + 1}`;
+        const tag = document.createElement('span'); tag.textContent = `人脸 ${idx + 1}`;
         box.appendChild(tag);
         box.addEventListener('click', (e) => {
           e.stopPropagation();
           state.activeFace = idx;
-          renderFaceUI();
-          renderCatTabs();
-          renderSliders();
+          renderFaceUI(); renderCatTabs(); renderSliders();
         });
         faceOverlay.appendChild(box);
       });
@@ -1728,14 +1427,16 @@
     }
     spotOverlay.classList.add('on');
     const spots = item.blemishes || [];
+    const params = getEditableParams(item);
+    const activeSet = new Set(PE.filterActiveSpots(spots, params.blemishSens).map((x) => x.id));
     spots.forEach((sp, idx) => {
+      if (!sp.manual && sp.enabled && !activeSet.has(sp.id)) return;
       const dot = document.createElement('div');
       dot.className = 'spot-dot ' + (sp.manual ? 'manual' : (sp.enabled ? 'auto' : 'off'));
       dot.style.left = (sp.x * 100) + '%';
       dot.style.top = (sp.y * 100) + '%';
       const diaPct = Math.max(0.8, sp.r * 220);
-      dot.style.width = diaPct + '%';
-      dot.style.aspectRatio = '1';
+      dot.style.width = diaPct + '%'; dot.style.aspectRatio = '1';
       dot.title = sp.manual
         ? '手动点祛（点击开关 / 右键删除）'
         : (sp.enabled ? '自动检出瑕疵（点击跳过/保留痣）' : '已跳过（点击恢复自动祛除）');
@@ -1743,23 +1444,18 @@
         e.stopPropagation();
         sp.enabled = !sp.enabled;
         updateItemDirty(item);
-        renderSpotOverlay();
-        renderCatTabs();
+        renderSpotOverlay(); renderCatTabs();
         if (state.activeCat === 'skin') renderSliders();
-        renderFilmstrip();
-        scheduleRender();
+        renderFilmstrip(); scheduleRender();
       });
       dot.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+        e.preventDefault(); e.stopPropagation();
         if (sp.manual) {
           item.blemishes.splice(idx, 1);
           updateItemDirty(item);
-          renderSpotOverlay();
-          renderCatTabs();
+          renderSpotOverlay(); renderCatTabs();
           if (state.activeCat === 'skin') renderSliders();
-          renderFilmstrip();
-          scheduleRender();
+          renderFilmstrip(); scheduleRender();
         }
       });
       spotOverlay.appendChild(dot);
@@ -1787,16 +1483,23 @@
     try {
       const r = ensureRenderer();
       if (uploadedUid !== item.uid) {
-        r.uploadSource(item.imgEl, item.masks ? item.masks.mask1 : null, item.masks ? item.masks.mask2 : null, 2048);
+        r.uploadSource(
+          item.imgEl,
+          item.masks ? item.masks.mask1 : null,
+          item.masks ? item.masks.mask2 : null,
+          2048,
+          item.masks ? item.masks.mask3 : null
+        );
         uploadedUid = item.uid;
       }
-      r.render(item.faces || [], (fi) => getParamsForFace(item, fi), {
+      const info = r.render(item.faces || [], (fi) => getParamsForFace(item, fi), {
         original: state.holdOrig,
         poses: item.poses || [],
         bodyParams: item.globalParams || {},
         blemishes: item.blemishes || [],
       });
       applyCompareClip();
+      if (state.showMask) updateMaskPreview(info && info.legStretch);
     } catch (e) {
       console.error('[portrait] render error:', e);
     }
@@ -1808,9 +1511,7 @@
     state.items.forEach((item, idx) => {
       const card = document.createElement('div');
       card.className = 'thumb' + (idx === state.activeIdx ? ' active' : '') + (item.dirty ? ' modified' : '');
-      const img = document.createElement('img');
-      img.src = item.dataUrl;
-      img.alt = item.name;
+      const img = document.createElement('img'); img.src = item.dataUrl; img.alt = item.name;
       card.appendChild(img);
 
       const chk = document.createElement('div');
@@ -1834,15 +1535,8 @@
         card.appendChild(badge);
       }
 
-      const dot = document.createElement('div');
-      dot.className = 'thumb-dot';
-      card.appendChild(dot);
-
-      const nm = document.createElement('div');
-      nm.className = 'thumb-name';
-      nm.textContent = item.name;
-      card.appendChild(nm);
-
+      const dot = document.createElement('div'); dot.className = 'thumb-dot'; card.appendChild(dot);
+      const nm = document.createElement('div'); nm.className = 'thumb-name'; nm.textContent = item.name; card.appendChild(nm);
       card.addEventListener('click', () => selectItem(idx));
       stripList.appendChild(card);
     });
@@ -1855,8 +1549,8 @@
     const srcTag = item.source === 'ps' ? 'PS文档' : '本地图';
     const fc = item.detected ? `${item.faces.length}脸` : '待识别';
     const poseTag = item.detected ? (item.poses && item.poses.some((p) => p.hasLegs) ? ' · 全身骨骼' : (item.poses && item.poses.some((p) => p.hasTorso) ? ' · 半身骨骼' : '')) : '';
-    const spCnt = item.blemishes ? item.blemishes.filter((s) => s.enabled).length : 0;
-    const spTag = item.detected && spCnt > 0 ? ` · ${spCnt}处瑕疵` : '';
+    const activeCnt = item.blemishes ? PE.filterActiveSpots(item.blemishes, getEditableParams(item).blemishSens).length : 0;
+    const spTag = item.detected && activeCnt > 0 ? ` · ${activeCnt}处瑕疵` : '';
     curInfo.textContent = `${item.name} · ${item.naturalW}×${item.naturalH} · ${srcTag} · ${fc}${poseTag}${spTag}`;
   }
 
@@ -1870,24 +1564,17 @@
       updateCounts();
       return;
     }
-    state.activeIdx = idx;
-    state.activeFace = -1;
+    state.activeIdx = idx; state.activeFace = -1;
     const item = state.items[idx];
     emptyState.style.display = 'none';
     stage.style.display = 'block';
     origImg.src = item.dataUrl;
     uploadedUid = null;
     fitZoom();
-    renderFaceUI();
-    renderSpotOverlay();
-    renderCatTabs();
-    renderSliders();
-    renderFilmstrip();
-    scheduleRender();
-    updateCurInfo();
+    renderFaceUI(); renderSpotOverlay(); renderCatTabs(); renderSliders(); renderFilmstrip();
+    scheduleRender(); updateCurInfo();
   }
 
-  // ===== Image Loading & Detection =====
   function loadImageEl(dataUrl) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -1917,11 +1604,9 @@
 
   async function detectBatch(items) {
     if (!items.length) return;
-    const ok = await ensureDetector();
-    if (!ok) return;
+    if (!(await ensureDetector())) return;
     setBusy(true, '正在批量识别人像与骨骼…', '使用本地离线模型，不上传图片', 0);
-    let foundTotal = 0;
-    let spotTotal = 0;
+    let foundTotal = 0, spotTotal = 0;
     try {
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
@@ -1933,9 +1618,7 @@
           const seg = PE.segmentPortrait(it.imgEl);
           const autoSpots = faces.length ? PE.detectBlemishes(it.imgEl, faces, seg) : [];
           const manualSpots = (it.blemishes || []).filter((s) => s.manual);
-          it.faces = faces;
-          it.poses = poses;
-          it.seg = seg;
+          it.faces = faces; it.poses = poses; it.seg = seg;
           it.blemishes = autoSpots.concat(manualSpots);
           it.masks = (faces.length || seg) ? PE.buildPhotoMasks(it.naturalW, it.naturalH, faces, seg) : null;
           it.detected = true;
@@ -1943,25 +1626,15 @@
           spotTotal += autoSpots.length;
           if (currentItem() && currentItem().uid === it.uid) uploadedUid = null;
         } catch (e) {
-          it.faces = [];
-          it.poses = [];
-          it.seg = null;
+          it.faces = []; it.poses = []; it.seg = null;
           it.blemishes = (it.blemishes || []).filter((s) => s.manual);
-          it.masks = null;
-          it.detected = true;
+          it.masks = null; it.detected = true;
         }
       }
-      renderFaceUI();
-      renderSpotOverlay();
-      renderCatTabs();
-      renderSliders();
-      renderFilmstrip();
-      updateCurInfo();
-      scheduleRender();
-      toast(`识别完成：${items.length} 张图 · ${foundTotal} 张人脸 · ${spotTotal} 处瑕疵`, 'ok');
-    } finally {
-      setBusy(false);
-    }
+      renderFaceUI(); renderSpotOverlay(); renderCatTabs(); renderSliders(); renderFilmstrip();
+      updateCurInfo(); scheduleRender();
+      toast(`识别完成：${items.length} 张图 · ${foundTotal} 张人脸 · ${spotTotal} 处候选瑕疵`, 'ok');
+    } finally { setBusy(false); }
   }
 
   async function loadAllFromPs() {
@@ -1970,58 +1643,30 @@
     try {
       const lr = await window.yunjing.portrait('list-ps-docs');
       if (!lr || !lr.ok) {
-        state.psConnected = false;
-        setPill(psStatusPill, 'off', 'PS 未连接');
-        toast((lr && lr.error) || 'PS 未连接', 'err');
-        return;
+        state.psConnected = false; setPill(psStatusPill, 'off', 'PS 未连接');
+        toast((lr && lr.error) || 'PS 未连接', 'err'); return;
       }
-      state.psConnected = true;
-      setPill(psStatusPill, 'live', `PS 已连 (${lr.docs.length})`);
-      if (!lr.docs.length) {
-        toast('PS 里当前没有打开任何图片文档');
-        return;
-      }
+      state.psConnected = true; setPill(psStatusPill, 'live', `PS 已连 (${lr.docs.length})`);
+      if (!lr.docs.length) { toast('PS 里当前没有打开任何图片文档'); return; }
       const newItems = [];
       for (let i = 0; i < lr.docs.length; i++) {
         const d = lr.docs[i];
         setBusy(true, `正在读取 PS 文档 (${i + 1}/${lr.docs.length})`, d.name, (i / lr.docs.length) * 100);
         const cap = await window.yunjing.portrait('capture-ps-doc', { docId: d.id, maxEdge: 6000 });
-        if (!cap || !cap.ok || !cap.image) {
-          toast(`读取「${d.name}」失败：${(cap && cap.error) || '未知'}`, 'err');
-          continue;
-        }
+        if (!cap || !cap.ok || !cap.image) { toast(`读取「${d.name}」失败`, 'err'); continue; }
         const dataUrl = `data:${cap.mime || 'image/jpeg'};base64,${cap.image}`;
         const imgEl = await loadImageEl(dataUrl);
         newItems.push({
-          uid: 'ps_' + d.id,
-          source: 'ps',
-          docId: d.id,
-          filePath: null,
-          name: d.name,
-          dataUrl,
-          selection: cap.selection,
-          imgEl,
-          naturalW: imgEl.naturalWidth,
-          naturalH: imgEl.naturalHeight,
-          faces: [],
-          poses: [],
-          seg: null,
-          blemishes: [],
-          masks: null,
-          detected: false,
-          checked: true,
-          globalParams: Object.assign({}, PE.DEFAULT_PARAMS),
-          faceParams: {},
-          dirty: false,
+          uid: 'ps_' + d.id, source: 'ps', docId: d.id, filePath: null, name: d.name,
+          dataUrl, selection: cap.selection, imgEl, naturalW: imgEl.naturalWidth, naturalH: imgEl.naturalHeight,
+          faces: [], poses: [], seg: null, blemishes: [], masks: null, detected: false, checked: true,
+          globalParams: Object.assign({}, PE.DEFAULT_PARAMS), faceParams: {}, dirty: false,
         });
       }
-      const locals = state.items.filter((x) => x.source === 'local');
-      state.items = newItems.concat(locals);
+      state.items = newItems.concat(state.items.filter((x) => x.source === 'local'));
       renderFilmstrip();
       if (state.items.length) selectItem(0);
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
     const toDetect = state.items.filter((x) => !x.detected);
     if (toDetect.length) await detectBatch(toDetect);
   }
@@ -2034,47 +1679,26 @@
         const imgEl = await loadImageEl(f.dataUrl);
         const it = {
           uid: 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-          source: 'local',
-          docId: null,
-          filePath: f.path || null,
-          name: f.name || '本地图片',
-          dataUrl: f.dataUrl,
-          selection: null,
-          imgEl,
-          naturalW: imgEl.naturalWidth,
-          naturalH: imgEl.naturalHeight,
-          faces: [],
-          poses: [],
-          seg: null,
-          blemishes: [],
-          masks: null,
-          detected: false,
-          checked: true,
-          globalParams: Object.assign({}, PE.DEFAULT_PARAMS),
-          faceParams: {},
-          dirty: false,
+          source: 'local', docId: null, filePath: f.path || null, name: f.name || '本地图片',
+          dataUrl: f.dataUrl, selection: null, imgEl, naturalW: imgEl.naturalWidth, naturalH: imgEl.naturalHeight,
+          faces: [], poses: [], seg: null, blemishes: [], masks: null, detected: false, checked: true,
+          globalParams: Object.assign({}, PE.DEFAULT_PARAMS), faceParams: {}, dirty: false,
         };
-        state.items.push(it);
-        added.push(it);
-      } catch (e) {
-        toast(`读取「${f.name}」失败`, 'err');
-      }
+        state.items.push(it); added.push(it);
+      } catch (e) { toast(`读取「${f.name}」失败`, 'err'); }
     }
     if (!added.length) return;
     renderFilmstrip();
-    if (state.activeIdx < 0) selectItem(0);
-    else selectItem(state.items.length - added.length);
+    selectItem(state.activeIdx < 0 ? 0 : state.items.length - added.length);
     await detectBatch(added);
   }
 
-  // ===== Confirm & Place Back to PS =====
   async function confirmAndApplyPS() {
     if (state.busy) return;
     const targets = state.items.filter((x) => x.source === 'ps' && x.checked && x.dirty);
     if (!targets.length) { toast('没有需要回贴的已勾选修改图片', 'err'); return; }
     setBusy(true, '正在渲染并回贴到 Photoshop…', '准备中', 0);
-    let okCount = 0;
-    let failCount = 0;
+    let okCount = 0, failCount = 0;
     try {
       for (let i = 0; i < targets.length; i++) {
         const it = targets[i];
@@ -2089,10 +1713,7 @@
           }
           const bodyActive = PE.hasBodyOrFullEdits(it.globalParams) || (it.faces || []).some((_f, fi) => PE.hasBodyOrFullEdits(getParamsForFace(it, fi)));
           const rendered = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getParamsForFace(it, fi), it.masks, {
-            poses: it.poses || [],
-            bodyParams: it.globalParams || {},
-            blemishes: it.blemishes || [],
-            seg: it.seg || null,
+            poses: it.poses || [], bodyParams: it.globalParams || {}, blemishes: it.blemishes || [], seg: it.seg || null,
           });
           const docW = (it.selection && it.selection.right > it.selection.left) ? Math.round(it.selection.right - it.selection.left) : it.naturalW;
           const docH = (it.selection && it.selection.bottom > it.selection.top) ? Math.round(it.selection.bottom - it.selection.top) : it.naturalH;
@@ -2101,36 +1722,22 @@
             : '';
           setBusy(true, `正在回贴 PS (${i + 1}/${targets.length})`, `写入图层与蒙版：${it.name}`, ((i + 0.6) / targets.length) * 100);
           const res = await window.yunjing.portrait('apply-one', {
-            docId: it.docId,
-            docName: it.name,
-            selection: it.selection,
-            imageDataUrl: rendered.dataUrl,
-            maskDataUrl,
-            layerName: '云景人像微调',
+            docId: it.docId, docName: it.name, selection: it.selection,
+            imageDataUrl: rendered.dataUrl, maskDataUrl, layerName: '云景人像微调',
           });
           if (res && res.ok) okCount++;
-          else {
-            failCount++;
-            toast(`回贴「${it.name}」失败：${(res && res.error) || '未知错误'}`, 'err');
-          }
-        } catch (e) {
-          failCount++;
-          toast(`回贴「${it.name}」出错：${e && e.message || e}`, 'err');
-        }
+          else { failCount++; toast(`回贴「${it.name}」失败：${(res && res.error) || '未知错误'}`, 'err'); }
+        } catch (e) { failCount++; toast(`回贴「${it.name}」出错：${e && e.message || e}`, 'err'); }
       }
       const cur = currentItem();
       if (cur && cur.source === 'ps' && cur.docId) {
         try { await window.yunjing.portrait('switch-ps-doc', { docId: cur.docId }); } catch (e) {}
       }
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
     if (okCount > 0 && failCount === 0) {
-      toast(`已全部回贴 ${okCount} 张到 PS（独立图层 + 人脸蒙版）`, 'ok');
+      toast(`已全部回贴 ${okCount} 张到 PS（独立图层 + 羽化蒙版）`, 'ok');
       setTimeout(() => window.yunjing.portraitClose('confirm-done'), 350);
-    } else if (okCount > 0) {
-      toast(`已回贴 ${okCount} 张，失败 ${failCount} 张`, 'err');
-    }
+    } else if (okCount > 0) toast(`已回贴 ${okCount} 张，失败 ${failCount} 张`, 'err');
   }
 
   async function exportLocalBatch() {
@@ -2147,17 +1754,12 @@
         setBusy(true, `正在导出 (${i + 1}/${targets.length})`, it.name, (i / targets.length) * 100);
         await new Promise((r) => setTimeout(r, 10));
         const rendered = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getParamsForFace(it, fi), it.masks, {
-          poses: it.poses || [],
-          bodyParams: it.globalParams || {},
-          blemishes: it.blemishes || [],
-          seg: it.seg || null,
+          poses: it.poses || [], bodyParams: it.globalParams || {}, blemishes: it.blemishes || [], seg: it.seg || null,
         });
         const er = await window.yunjing.portrait('export-local', { dir: dr.dir, name: it.name, imageDataUrl: rendered.dataUrl });
         if (er && er.ok) okCount++;
       }
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
     if (okCount > 0) {
       toast(`已导出 ${okCount} 张本地精修图`, 'ok');
       window.yunjing.portrait('open-dir', { dir: dr.dir });
@@ -2167,37 +1769,28 @@
   // ===== Events =====
   el('btnLoadPs').addEventListener('click', loadAllFromPs);
   el('emptyLoadPs').addEventListener('click', loadAllFromPs);
-
   const pickLocal = async () => {
     const r = await window.yunjing.portrait('pick-local-files');
     if (r && r.ok && r.files && r.files.length) await addLocalFilesList(r.files);
   };
   el('btnAddLocal').addEventListener('click', pickLocal);
   el('emptyAddLocal').addEventListener('click', pickLocal);
-
   el('btnDetectAll').addEventListener('click', () => detectBatch(state.items));
   el('btnConfirm').addEventListener('click', confirmAndApplyPS);
   el('btnExportLocal').addEventListener('click', exportLocalBatch);
   el('btnCancel').addEventListener('click', () => window.yunjing.portraitClose('cancel'));
 
   el('modeEdit').addEventListener('click', () => {
-    state.viewMode = 'edit';
-    el('modeEdit').classList.add('active');
-    el('modeSplit').classList.remove('active');
-    applyCompareClip();
+    state.viewMode = 'edit'; el('modeEdit').classList.add('active'); el('modeSplit').classList.remove('active'); applyCompareClip();
   });
   el('modeSplit').addEventListener('click', () => {
-    state.viewMode = 'split';
-    el('modeSplit').classList.add('active');
-    el('modeEdit').classList.remove('active');
+    state.viewMode = 'split'; el('modeSplit').classList.add('active'); el('modeEdit').classList.remove('active');
     const cur = currentItem();
     if (cur && cur.faces && cur.faces.length) {
       const f = cur.faces[state.activeFace >= 0 ? state.activeFace : 0];
-      const vpRect = viewport.getBoundingClientRect();
-      const stRect = stage.getBoundingClientRect();
+      const vpRect = viewport.getBoundingClientRect(), stRect = stage.getBoundingClientRect();
       if (f && vpRect.width > 10 && stRect.width > 10) {
-        const faceScreenX = stRect.left + stRect.width * f.center.x;
-        const rel = (faceScreenX - vpRect.left) / vpRect.width;
+        const rel = ((stRect.left + stRect.width * f.center.x) - vpRect.left) / vpRect.width;
         if (rel > 0.08 && rel < 0.92) state.splitPos = rel;
       }
     }
@@ -2206,14 +1799,11 @@
 
   const setHold = (on) => {
     if (state.holdOrig === !!on) return;
-    state.holdOrig = !!on;
-    el('btnHoldOrig').classList.toggle('active', state.holdOrig);
-    applyCompareClip();
+    state.holdOrig = !!on; el('btnHoldOrig').classList.toggle('active', state.holdOrig); applyCompareClip();
   };
   el('btnHoldOrig').addEventListener('mousedown', () => setHold(true));
   el('btnHoldOrig').addEventListener('mouseup', () => setHold(false));
   el('btnHoldOrig').addEventListener('mouseleave', () => setHold(false));
-
   el('btnZoomIn').addEventListener('click', () => { state.zoom = Math.min(4, state.zoom * 1.25); updateStageTransform(); });
   el('btnZoomOut').addEventListener('click', () => { state.zoom = Math.max(0.1, state.zoom / 1.25); updateStageTransform(); });
   el('btnZoomFit').addEventListener('click', fitZoom);
@@ -2225,66 +1815,40 @@
     let n = 0;
     for (const it of state.items) {
       if (!it.checked || it.uid === cur.uid) continue;
-      it.globalParams = Object.assign({}, srcParams);
-      it.faceParams = {};
-      updateItemDirty(it);
-      n++;
+      it.globalParams = Object.assign({}, srcParams); it.faceParams = {}; updateItemDirty(it); n++;
     }
     renderFilmstrip();
-    toast(n > 0 ? `已将当前参数同步到 ${n} 张已勾选照片` : '没有其他已勾选的照片', n > 0 ? 'ok' : '');
+    toast(n > 0 ? `已同步参数到 ${n} 张已勾选照片` : '没有其他已勾选的照片', n > 0 ? 'ok' : '');
   });
-
   el('btnResetCur').addEventListener('click', () => {
     const cur = currentItem();
     if (!cur) return;
     state.activePresetId = '';
-    if (state.activeFace >= 0 && cur.faces && state.activeFace < cur.faces.length) {
-      cur.faceParams[state.activeFace] = Object.assign({}, PE.DEFAULT_PARAMS);
-    } else {
-      cur.globalParams = Object.assign({}, PE.DEFAULT_PARAMS);
-      cur.faceParams = {};
-    }
-    updateItemDirty(cur);
-    renderPresets();
-    renderCatTabs();
-    renderSliders();
-    renderFilmstrip();
-    scheduleRender();
+    if (state.activeFace >= 0 && cur.faces && state.activeFace < cur.faces.length) cur.faceParams[state.activeFace] = Object.assign({}, PE.DEFAULT_PARAMS);
+    else { cur.globalParams = Object.assign({}, PE.DEFAULT_PARAMS); cur.faceParams = {}; }
+    updateItemDirty(cur); renderPresets(); renderCatTabs(); renderSliders(); renderFilmstrip(); scheduleRender();
     toast('已重置当前参数');
   });
-
   el('btnSelAll').addEventListener('click', () => { state.items.forEach((x) => { x.checked = true; }); renderFilmstrip(); });
   el('btnSelInv').addEventListener('click', () => { state.items.forEach((x) => { x.checked = !x.checked; }); renderFilmstrip(); });
-  el('btnSelFaces').addEventListener('click', () => {
-    state.items.forEach((x) => { x.checked = !!(x.faces && x.faces.length); });
-    renderFilmstrip();
-  });
+  el('btnSelFaces').addEventListener('click', () => { state.items.forEach((x) => { x.checked = !!(x.faces && x.faces.length); }); renderFilmstrip(); });
   el('btnResetAll').addEventListener('click', () => {
     state.activePresetId = '';
-    state.items.forEach((x) => {
-      x.globalParams = Object.assign({}, PE.DEFAULT_PARAMS);
-      x.faceParams = {};
-      x.dirty = false;
-    });
-    renderPresets();
-    renderCatTabs();
-    renderSliders();
-    renderFilmstrip();
-    scheduleRender();
+    state.items.forEach((x) => { x.globalParams = Object.assign({}, PE.DEFAULT_PARAMS); x.faceParams = {}; x.dirty = false; });
+    renderPresets(); renderCatTabs(); renderSliders(); renderFilmstrip(); scheduleRender();
     toast('已重置全部照片参数');
   });
 
   viewport.addEventListener('wheel', (e) => {
     if (!currentItem()) return;
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-    state.zoom = Math.max(0.1, Math.min(4, state.zoom * factor));
+    state.zoom = Math.max(0.1, Math.min(4, state.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
     updateStageTransform();
   }, { passive: false });
 
   let pan = null;
   viewport.addEventListener('mousedown', (e) => {
-    if (e.target.closest('#splitLine') || e.target.closest('#faceBar') || e.target.closest('.face-box') || e.target.closest('.spot-dot') || e.target.closest('#emptyState')) return;
+    if (e.target.closest('#splitLine') || e.target.closest('#faceBar') || e.target.closest('.zoom-group') || e.target.closest('.face-box') || e.target.closest('.spot-dot') || e.target.closest('#emptyState')) return;
     const cur = currentItem();
     if (!cur) return;
     if (state.spotBrush && e.button === 0) {
@@ -2295,60 +1859,40 @@
         if (!cur.blemishes) cur.blemishes = [];
         cur.blemishes.push({
           id: 'man_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          x: nx, y: ny,
-          r: Math.max(0.003, state.spotSize / 1200),
+          x: nx, y: ny, r: Math.max(0.003, state.spotSize / 1200),
           score: 100, enabled: true, manual: true,
         });
-        updateItemDirty(cur);
-        renderSpotOverlay();
-        renderCatTabs();
+        updateItemDirty(cur); renderSpotOverlay(); renderCatTabs();
         if (state.activeCat === 'skin') renderSliders();
-        renderFilmstrip();
-        scheduleRender();
-        updateCurInfo();
-        return;
+        renderFilmstrip(); scheduleRender(); updateCurInfo(); return;
       }
     }
     pan = { sx: e.clientX, sy: e.clientY, px: state.panX, py: state.panY };
     stage.classList.add('panning');
   });
   viewport.addEventListener('dblclick', (e) => {
-    if (e.target.closest('#faceBar') || e.target.closest('#emptyState')) return;
+    if (e.target.closest('#faceBar') || e.target.closest('.zoom-group') || e.target.closest('#emptyState')) return;
     if (currentItem()) fitZoom();
   });
 
   let draggingSplit = false;
-  splitLine.addEventListener('mousedown', (e) => {
-    e.stopPropagation();
-    draggingSplit = true;
-  });
-
+  splitLine.addEventListener('mousedown', (e) => { e.stopPropagation(); draggingSplit = true; });
   window.addEventListener('mousemove', (e) => {
     if (draggingSplit) {
       const r = viewport.getBoundingClientRect();
       state.splitPos = Math.max(0.05, Math.min(0.95, (e.clientX - r.left) / Math.max(1, r.width)));
-      applyCompareClip();
-      return;
+      applyCompareClip(); return;
     }
-    if (pan) {
-      state.panX = pan.px + (e.clientX - pan.sx);
-      state.panY = pan.py + (e.clientY - pan.sy);
-      updateStageTransform();
-    }
+    if (pan) { state.panX = pan.px + (e.clientX - pan.sx); state.panY = pan.py + (e.clientY - pan.sy); updateStageTransform(); }
   });
-  window.addEventListener('mouseup', () => {
-    draggingSplit = false;
-    if (pan) { pan = null; stage.classList.remove('panning'); }
-  });
+  window.addEventListener('mouseup', () => { draggingSplit = false; if (pan) { pan = null; stage.classList.remove('panning'); } });
 
   viewport.addEventListener('dragover', (e) => { e.preventDefault(); viewport.classList.add('dragover'); });
   viewport.addEventListener('dragleave', () => viewport.classList.remove('dragover'));
   viewport.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    viewport.classList.remove('dragover');
-    const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    e.preventDefault(); viewport.classList.remove('dragover');
     const loaded = [];
-    for (const f of files) {
+    for (const f of Array.from((e.dataTransfer && e.dataTransfer.files) || [])) {
       if (f.path) {
         const r = await window.yunjing.portrait('read-local-file', { filePath: f.path });
         if (r && r.ok) loaded.push({ path: r.path, name: r.name, dataUrl: r.dataUrl });
@@ -2361,29 +1905,21 @@
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     if (e.key === 'Escape') {
       if (el('presetModal').classList.contains('on')) { el('presetModal').classList.remove('on'); return; }
-      window.yunjing.portraitClose('esc');
-      return;
+      window.yunjing.portraitClose('esc'); return;
     }
-    if (e.code === 'Space' && !e.repeat) {
-      e.preventDefault();
-      setHold(true);
-      return;
+    if (e.code === 'Space' && !e.repeat) { e.preventDefault(); setHold(true); return; }
+    if ((e.key === 'm' || e.key === 'M') && !e.repeat && currentItem()) {
+      state.showMask = !state.showMask; renderFaceUI(); updateMaskPreview(); return;
     }
     if (e.key === 'ArrowLeft' && state.activeIdx > 0) selectItem(state.activeIdx - 1);
     if (e.key === 'ArrowRight' && state.activeIdx < state.items.length - 1) selectItem(state.activeIdx + 1);
   });
-  window.addEventListener('keyup', (e) => {
-    if (e.code === 'Space') setHold(false);
-  });
-  window.addEventListener('resize', () => {
-    if (currentItem()) updateStageTransform();
-  });
+  window.addEventListener('keyup', (e) => { if (e.code === 'Space') setHold(false); });
+  window.addEventListener('resize', () => { if (currentItem()) updateStageTransform(); });
 
-  // ===== Boot =====
   let initialized = false;
   async function boot(autoSyncPs) {
-    renderCatTabs();
-    renderSliders();
+    renderCatTabs(); renderSliders();
     if (!initialized) {
       const info = await window.yunjing.portrait('init');
       if (info && info.ok) {
@@ -2397,9 +1933,7 @@
       initialized = true;
       ensureDetector();
     }
-    if (autoSyncPs && state.psConnected) {
-      await loadAllFromPs();
-    }
+    if (autoSyncPs && state.psConnected) await loadAllFromPs();
   }
 
   window.yunjing.onPortraitOpened(async (d) => {
@@ -2409,9 +1943,7 @@
       const lr = await window.yunjing.portrait('list-ps-docs');
       state.psConnected = !!(lr && lr.ok);
       setPill(psStatusPill, state.psConnected ? 'live' : 'off', state.psConnected ? `PS 已连 (${lr.docs.length})` : 'PS 未连接');
-      if (state.psConnected && lr.docs.length && !state.items.length) {
-        await loadAllFromPs();
-      }
+      if (state.psConnected && lr.docs.length && !state.items.length) await loadAllFromPs();
     }
   });
 
