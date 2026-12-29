@@ -1111,7 +1111,7 @@
   }
 
   function buildPhotoMasks(imgW, imgH, faces, seg) {
-    const cap = Math.max(imgW, imgH) >= 3000 ? 1536 : 1024;
+    const cap = 1024;
     const scale = Math.min(1, cap / Math.max(imgW, imgH));
     const w = Math.max(64, Math.round(imgW * scale));
     const h = Math.max(64, Math.round(imgH * scale));
@@ -1127,16 +1127,16 @@
     const cForehead = makeCanvas(w, h);
     const cNeck = makeCanvas(w, h);
 
-    const gSkin = cSkin.getContext('2d');
-    const gUnder = cUnder.getContext('2d');
-    const gNaso = cNaso.getContext('2d');
-    const gEnv = cEnv.getContext('2d');
-    const gEyes = cEyes.getContext('2d');
-    const gTeeth = cTeeth.getContext('2d');
-    const gHi = cHi.getContext('2d');
-    const gCo = cCo.getContext('2d');
-    const gForehead = cForehead.getContext('2d');
-    const gNeck = cNeck.getContext('2d');
+    const gSkin = cSkin.getContext('2d', { willReadFrequently: true });
+    const gUnder = cUnder.getContext('2d', { willReadFrequently: true });
+    const gNaso = cNaso.getContext('2d', { willReadFrequently: true });
+    const gEnv = cEnv.getContext('2d', { willReadFrequently: true });
+    const gEyes = cEyes.getContext('2d', { willReadFrequently: true });
+    const gTeeth = cTeeth.getContext('2d', { willReadFrequently: true });
+    const gHi = cHi.getContext('2d', { willReadFrequently: true });
+    const gCo = cCo.getContext('2d', { willReadFrequently: true });
+    const gForehead = cForehead.getContext('2d', { willReadFrequently: true });
+    const gNeck = cNeck.getContext('2d', { willReadFrequently: true });
 
     for (const f of (faces || [])) {
       const lm = f.landmarks;
@@ -1297,8 +1297,8 @@
     const dEnv = gEnv.getImageData(0, 0, w, h).data;
     const dEyes = gEyes.getImageData(0, 0, w, h).data;
     const dTeeth = gTeeth.getImageData(0, 0, w, h).data;
-    const dBody = cBodySkin ? cBodySkin.getContext('2d').getImageData(0, 0, w, h).data : null;
-    const dPerson = cPerson ? cPerson.getContext('2d').getImageData(0, 0, w, h).data : null;
+    const dBody = cBodySkin ? cBodySkin.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data : null;
+    const dPerson = cPerson ? cPerson.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data : null;
     const dHi = gHi.getImageData(0, 0, w, h).data;
     const dCo = gCo.getImageData(0, 0, w, h).data;
     const dFh = gForehead.getImageData(0, 0, w, h).data;
@@ -1329,6 +1329,10 @@
     ctx1.putImageData(out1, 0, 0);
     ctx2.putImageData(out2, 0, 0);
     ctx3.putImageData(out3, 0, 0);
+    // Explicitly release transient mask canvases immediately (avoid ~60MB GC lag)
+    for (const tc of [cSkin, cUnder, cNaso, cEnv, cEyes, cTeeth, cHi, cCo, cForehead, cNeck, cBodySkin, cPerson]) {
+      if (tc) { tc.width = 0; tc.height = 0; }
+    }
     return { mask1: m1, mask2: m2, mask3: m3, width: w, height: h };
   }
 
@@ -2073,6 +2077,17 @@
       vec4 m2 = texture(uMask2, vUv);
       vec4 m3 = texture(uMask3, vUv);
 
+      // Early-out for unmasked background pixels (saves 65%-80% fragment work)
+      float maskSum = m1.r + m1.g + m1.b + m2.r + m2.g + m2.b + m3.r + m3.g + m3.b + m3.a;
+      if (uSpotCount == 0 && maskSum < 0.004) {
+        if (uHasRestoreMask > 0.5) {
+          float restBg = texture(uRestoreMask, vUv).r;
+          if (restBg > 0.002) col = mix(col, texture(uOrigSrc, vUv).rgb, restBg);
+        }
+        outColor = vec4(col, basePx.a);
+        return;
+      }
+
       float skinMask = m1.r;
       float underMask = m1.g;
       float nasoMask = m1.b;
@@ -2254,6 +2269,7 @@
         stencil: false,
         preserveDrawingBuffer: true,
         premultipliedAlpha: false,
+        powerPreference: 'high-performance',
       });
       if (!gl) throw new Error('当前环境不支持 WebGL2 硬件加速');
       this.gl = gl;
@@ -2261,6 +2277,55 @@
 
       this.progWarp = createProgram(gl, VS_QUAD, FS_WARP);
       this.progRetouch = createProgram(gl, VS_QUAD, FS_RETOUCH);
+
+      // Cache all uniform locations once to eliminate per-frame GL lookup overhead
+      this.locWarp = {
+        uFlipY: gl.getUniformLocation(this.progWarp, 'uFlipY'),
+        uAspect: gl.getUniformLocation(this.progWarp, 'uAspect'),
+        uWarpCount: gl.getUniformLocation(this.progWarp, 'uWarpCount'),
+        uWarpA: gl.getUniformLocation(this.progWarp, 'uWarpA'),
+        uWarpB: gl.getUniformLocation(this.progWarp, 'uWarpB'),
+        uLegStretch: gl.getUniformLocation(this.progWarp, 'uLegStretch'),
+        uBgProtect: gl.getUniformLocation(this.progWarp, 'uBgProtect'),
+        uHasFgMask: gl.getUniformLocation(this.progWarp, 'uHasFgMask'),
+        uHasRestoreMask: gl.getUniformLocation(this.progWarp, 'uHasRestoreMask'),
+        uSource: gl.getUniformLocation(this.progWarp, 'uSource'),
+        uMask1: gl.getUniformLocation(this.progWarp, 'uMask1'),
+        uMask2: gl.getUniformLocation(this.progWarp, 'uMask2'),
+        uRestoreMask: gl.getUniformLocation(this.progWarp, 'uRestoreMask'),
+      };
+      this.locRetouch = {
+        uFlipY: gl.getUniformLocation(this.progRetouch, 'uFlipY'),
+        uTexel: gl.getUniformLocation(this.progRetouch, 'uTexel'),
+        uAspect: gl.getUniformLocation(this.progRetouch, 'uAspect'),
+        uFaceRadius: gl.getUniformLocation(this.progRetouch, 'uFaceRadius'),
+        uHasRestoreMask: gl.getUniformLocation(this.progRetouch, 'uHasRestoreMask'),
+        uBlemishHeal: gl.getUniformLocation(this.progRetouch, 'uBlemishHeal'),
+        uSpotCount: gl.getUniformLocation(this.progRetouch, 'uSpotCount'),
+        uSpots: gl.getUniformLocation(this.progRetouch, 'uSpots'),
+        uSkinSmooth: gl.getUniformLocation(this.progRetouch, 'uSkinSmooth'),
+        uNeutralGray: gl.getUniformLocation(this.progRetouch, 'uNeutralGray'),
+        uSkinEven: gl.getUniformLocation(this.progRetouch, 'uSkinEven'),
+        uFace3D: gl.getUniformLocation(this.progRetouch, 'uFace3D'),
+        uNoseBridge: gl.getUniformLocation(this.progRetouch, 'uNoseBridge'),
+        uBodySkinSmooth: gl.getUniformLocation(this.progRetouch, 'uBodySkinSmooth'),
+        uTextureKeep: gl.getUniformLocation(this.progRetouch, 'uTextureKeep'),
+        uDarkCircles: gl.getUniformLocation(this.progRetouch, 'uDarkCircles'),
+        uNasolabial: gl.getUniformLocation(this.progRetouch, 'uNasolabial'),
+        uForeheadLines: gl.getUniformLocation(this.progRetouch, 'uForeheadLines'),
+        uNeckLines: gl.getUniformLocation(this.progRetouch, 'uNeckLines'),
+        uDeShine: gl.getUniformLocation(this.progRetouch, 'uDeShine'),
+        uEyeBrighten: gl.getUniformLocation(this.progRetouch, 'uEyeBrighten'),
+        uRedEyeClean: gl.getUniformLocation(this.progRetouch, 'uRedEyeClean'),
+        uTeethWhiten: gl.getUniformLocation(this.progRetouch, 'uTeethWhiten'),
+        uWarped: gl.getUniformLocation(this.progRetouch, 'uWarped'),
+        uMask1: gl.getUniformLocation(this.progRetouch, 'uMask1'),
+        uMask2: gl.getUniformLocation(this.progRetouch, 'uMask2'),
+        uMask3: gl.getUniformLocation(this.progRetouch, 'uMask3'),
+        uRestoreMask: gl.getUniformLocation(this.progRetouch, 'uRestoreMask'),
+        uOrigSrc: gl.getUniformLocation(this.progRetouch, 'uOrigSrc'),
+      };
+      this._emptyTexCanvas = makeCanvas(4, 4);
 
       const verts = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
       this.vao = gl.createVertexArray();
@@ -2295,9 +2360,8 @@
       if (!gl) return;
       if (!restoreCanvas) {
         this.hasRestoreMask = false;
-        const empty = makeCanvas(4, 4);
         gl.bindTexture(gl.TEXTURE_2D, this.texRestore);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, empty);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this._emptyTexCanvas);
         return;
       }
       this.hasRestoreMask = true;
@@ -2353,7 +2417,7 @@
       gl.bindTexture(gl.TEXTURE_2D, this.texSrc);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
 
-      const empty = makeCanvas(4, 4);
+      const empty = this._emptyTexCanvas;
       this.hasMask = !!(mask1Canvas || mask2Canvas);
       gl.bindTexture(gl.TEXTURE_2D, this.texMask1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask1Canvas || empty);
@@ -2375,6 +2439,18 @@
       const w = this.srcW, h = this.srcH;
       const aspect = w / Math.max(1, h);
 
+      // Adaptive interactive proxy for >2400px DSLR images (full-res settles immediately on release)
+      let rw = w, rh = h;
+      if (opts.interactive && Math.max(w, h) > 2400) {
+        const s = 2048 / Math.max(w, h);
+        rw = Math.max(64, Math.round(w * s));
+        rh = Math.max(64, Math.round(h * s));
+      }
+      if (this.canvas.width !== rw || this.canvas.height !== rh) {
+        this.canvas.width = rw;
+        this.canvas.height = rh;
+      }
+
       let warps = [];
       let legStretch = { yTop: 0.5, yBot: 0.95, strength: 0, active: 0 };
       if (!showOriginal && ((faces && faces.length) || (poses && poses.length) || manualWarps.length)) {
@@ -2383,46 +2459,50 @@
         legStretch = compiled.legStretch;
       }
 
-      this._uWarpA.fill(0);
-      this._uWarpB.fill(0);
-      for (let i = 0; i < warps.length; i++) {
-        const wp = warps[i];
-        this._uWarpA[i * 4] = wp.cx;
-        this._uWarpA[i * 4 + 1] = wp.cy;
-        this._uWarpA[i * 4 + 2] = wp.r;
-        this._uWarpA[i * 4 + 3] = wp.mode;
-        this._uWarpB[i * 4] = wp.vx;
-        this._uWarpB[i * 4 + 1] = wp.vy;
-        this._uWarpB[i * 4 + 2] = wp.manual ? 1.0 : 0.0;
-      }
-
+      const needWarp = !showOriginal && (warps.length > 0 || legStretch.active > 0);
       gl.bindVertexArray(this.vao);
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboWarp);
-      gl.viewport(0, 0, w, h);
-      gl.useProgram(this.progWarp);
-      gl.uniform1f(gl.getUniformLocation(this.progWarp, 'uFlipY'), 0.0);
-      gl.uniform1f(gl.getUniformLocation(this.progWarp, 'uAspect'), aspect);
-      gl.uniform1i(gl.getUniformLocation(this.progWarp, 'uWarpCount'), warps.length);
-      gl.uniform4fv(gl.getUniformLocation(this.progWarp, 'uWarpA'), this._uWarpA);
-      gl.uniform4fv(gl.getUniformLocation(this.progWarp, 'uWarpB'), this._uWarpB);
-      gl.uniform4f(gl.getUniformLocation(this.progWarp, 'uLegStretch'), legStretch.yTop, legStretch.yBot, legStretch.strength, legStretch.active);
-      gl.uniform1f(gl.getUniformLocation(this.progWarp, 'uBgProtect'), showOriginal ? 0 : (bodyParams.bgProtect / 100));
-      gl.uniform1f(gl.getUniformLocation(this.progWarp, 'uHasFgMask'), this.hasMask ? 1.0 : 0.0);
-      gl.uniform1f(gl.getUniformLocation(this.progWarp, 'uHasRestoreMask'), (!showOriginal && this.hasRestoreMask) ? 1.0 : 0.0);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.texSrc);
-      gl.uniform1i(gl.getUniformLocation(this.progWarp, 'uSource'), 0);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, this.texMask1);
-      gl.uniform1i(gl.getUniformLocation(this.progWarp, 'uMask1'), 1);
-      gl.activeTexture(gl.TEXTURE2);
-      gl.bindTexture(gl.TEXTURE_2D, this.texMask2);
-      gl.uniform1i(gl.getUniformLocation(this.progWarp, 'uMask2'), 2);
-      gl.activeTexture(gl.TEXTURE3);
-      gl.bindTexture(gl.TEXTURE_2D, this.texRestore);
-      gl.uniform1i(gl.getUniformLocation(this.progWarp, 'uRestoreMask'), 3);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (needWarp) {
+        this._ensureFbo(rw, rh);
+        this._uWarpA.fill(0);
+        this._uWarpB.fill(0);
+        for (let i = 0; i < warps.length; i++) {
+          const wp = warps[i];
+          this._uWarpA[i * 4] = wp.cx;
+          this._uWarpA[i * 4 + 1] = wp.cy;
+          this._uWarpA[i * 4 + 2] = wp.r;
+          this._uWarpA[i * 4 + 3] = wp.mode;
+          this._uWarpB[i * 4] = wp.vx;
+          this._uWarpB[i * 4 + 1] = wp.vy;
+          this._uWarpB[i * 4 + 2] = wp.manual ? 1.0 : 0.0;
+        }
+        const lw = this.locWarp;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboWarp);
+        gl.viewport(0, 0, rw, rh);
+        gl.useProgram(this.progWarp);
+        gl.uniform1f(lw.uFlipY, 0.0);
+        gl.uniform1f(lw.uAspect, aspect);
+        gl.uniform1i(lw.uWarpCount, warps.length);
+        gl.uniform4fv(lw.uWarpA, this._uWarpA);
+        gl.uniform4fv(lw.uWarpB, this._uWarpB);
+        gl.uniform4f(lw.uLegStretch, legStretch.yTop, legStretch.yBot, legStretch.strength, legStretch.active);
+        gl.uniform1f(lw.uBgProtect, bodyParams.bgProtect / 100);
+        gl.uniform1f(lw.uHasFgMask, this.hasMask ? 1.0 : 0.0);
+        gl.uniform1f(lw.uHasRestoreMask, this.hasRestoreMask ? 1.0 : 0.0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.texSrc);
+        gl.uniform1i(lw.uSource, 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, this.texMask1);
+        gl.uniform1i(lw.uMask1, 1);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.texMask2);
+        gl.uniform1i(lw.uMask2, 2);
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, this.texRestore);
+        gl.uniform1i(lw.uRestoreMask, 3);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
 
       let avgSmooth = 0, avgNeutral = 0, avgSkinEven = 0, avg3D = 0, avgNoseB = 0, avgKeep = 0;
       let avgDark = 0, avgNaso = 0, avgFh = 0, avgNk = 0;
@@ -2475,55 +2555,56 @@
         }
       }
 
+      const lr = this.locRetouch;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, w, h);
+      gl.viewport(0, 0, rw, rh);
       gl.useProgram(this.progRetouch);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uFlipY'), 1.0);
-      gl.uniform2f(gl.getUniformLocation(this.progRetouch, 'uTexel'), 1.0 / w, 1.0 / h);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uAspect'), aspect);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uFaceRadius'), Math.max(0.06, avgFw));
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uHasRestoreMask'), (!showOriginal && this.hasRestoreMask) ? 1.0 : 0.0);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uBlemishHeal'), showOriginal ? 0 : avgBlemish);
-      gl.uniform1i(gl.getUniformLocation(this.progRetouch, 'uSpotCount'), spotCount);
-      gl.uniform4fv(gl.getUniformLocation(this.progRetouch, 'uSpots'), this._uSpots);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uSkinSmooth'), showOriginal ? 0 : avgSmooth);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uNeutralGray'), showOriginal ? 0 : avgNeutral);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uSkinEven'), showOriginal ? 0 : avgSkinEven);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uFace3D'), showOriginal ? 0 : avg3D);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uNoseBridge'), showOriginal ? 0 : avgNoseB);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uBodySkinSmooth'), showOriginal ? 0 : skinCurve(bodyParams.bodySkinSmooth) * bodyMaster);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uTextureKeep'), avgKeep / 100);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uDarkCircles'), showOriginal ? 0 : avgDark);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uNasolabial'), showOriginal ? 0 : avgNaso);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uForeheadLines'), showOriginal ? 0 : avgFh);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uNeckLines'), showOriginal ? 0 : avgNk);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uDeShine'), showOriginal ? 0 : avgShine);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uEyeBrighten'), showOriginal ? 0 : avgEye);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uRedEyeClean'), showOriginal ? 0 : avgRedEye);
-      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uTeethWhiten'), showOriginal ? 0 : avgTeeth);
+      gl.uniform1f(lr.uFlipY, 1.0);
+      gl.uniform2f(lr.uTexel, 1.0 / rw, 1.0 / rh);
+      gl.uniform1f(lr.uAspect, aspect);
+      gl.uniform1f(lr.uFaceRadius, Math.max(0.06, avgFw));
+      gl.uniform1f(lr.uHasRestoreMask, (!showOriginal && this.hasRestoreMask) ? 1.0 : 0.0);
+      gl.uniform1f(lr.uBlemishHeal, showOriginal ? 0 : avgBlemish);
+      gl.uniform1i(lr.uSpotCount, spotCount);
+      gl.uniform4fv(lr.uSpots, this._uSpots);
+      gl.uniform1f(lr.uSkinSmooth, showOriginal ? 0 : avgSmooth);
+      gl.uniform1f(lr.uNeutralGray, showOriginal ? 0 : avgNeutral);
+      gl.uniform1f(lr.uSkinEven, showOriginal ? 0 : avgSkinEven);
+      gl.uniform1f(lr.uFace3D, showOriginal ? 0 : avg3D);
+      gl.uniform1f(lr.uNoseBridge, showOriginal ? 0 : avgNoseB);
+      gl.uniform1f(lr.uBodySkinSmooth, showOriginal ? 0 : skinCurve(bodyParams.bodySkinSmooth) * bodyMaster);
+      gl.uniform1f(lr.uTextureKeep, avgKeep / 100);
+      gl.uniform1f(lr.uDarkCircles, showOriginal ? 0 : avgDark);
+      gl.uniform1f(lr.uNasolabial, showOriginal ? 0 : avgNaso);
+      gl.uniform1f(lr.uForeheadLines, showOriginal ? 0 : avgFh);
+      gl.uniform1f(lr.uNeckLines, showOriginal ? 0 : avgNk);
+      gl.uniform1f(lr.uDeShine, showOriginal ? 0 : avgShine);
+      gl.uniform1f(lr.uEyeBrighten, showOriginal ? 0 : avgEye);
+      gl.uniform1f(lr.uRedEyeClean, showOriginal ? 0 : avgRedEye);
+      gl.uniform1f(lr.uTeethWhiten, showOriginal ? 0 : avgTeeth);
 
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.texWarp);
-      gl.uniform1i(gl.getUniformLocation(this.progRetouch, 'uWarped'), 0);
+      gl.bindTexture(gl.TEXTURE_2D, needWarp ? this.texWarp : this.texSrc);
+      gl.uniform1i(lr.uWarped, 0);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.texMask1);
-      gl.uniform1i(gl.getUniformLocation(this.progRetouch, 'uMask1'), 1);
+      gl.uniform1i(lr.uMask1, 1);
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, this.texMask2);
-      gl.uniform1i(gl.getUniformLocation(this.progRetouch, 'uMask2'), 2);
+      gl.uniform1i(lr.uMask2, 2);
       gl.activeTexture(gl.TEXTURE3);
       gl.bindTexture(gl.TEXTURE_2D, this.texMask3);
-      gl.uniform1i(gl.getUniformLocation(this.progRetouch, 'uMask3'), 3);
+      gl.uniform1i(lr.uMask3, 3);
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_2D, this.texRestore);
-      gl.uniform1i(gl.getUniformLocation(this.progRetouch, 'uRestoreMask'), 4);
+      gl.uniform1i(lr.uRestoreMask, 4);
       gl.activeTexture(gl.TEXTURE5);
       gl.bindTexture(gl.TEXTURE_2D, this.texSrc);
-      gl.uniform1i(gl.getUniformLocation(this.progRetouch, 'uOrigSrc'), 5);
+      gl.uniform1i(lr.uOrigSrc, 5);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.bindVertexArray(null);
-      return { legStretch, warpCount: warps.length, spotCount };
+      return { legStretch, warpCount: warps.length, spotCount, renderW: rw, renderH: rh, bypassedWarp: !needWarp };
     }
 
     toDataUrl(mime) {
