@@ -270,6 +270,10 @@ const API = {
   relightBake: (payload) => ipcRenderer.invoke('relight-bake', payload),
   relightAiGen: (payload) => ipcRenderer.invoke('relight-ai-gen', payload),
   glow: (op, payload) => ipcRenderer.invoke('glow', { op, payload }),   // 辉光卡单通道（capture/bake/presets/…）
+  portrait: (op, payload) => ipcRenderer.invoke('portrait', { op, payload }),   // 人像精修工作台单通道
+  portraitOpen: () => ipcRenderer.invoke('portrait-open'),
+  portraitClose: (reason) => ipcRenderer.send('portrait-close', reason || 'cancel'),
+  onPortraitOpened: (cb) => ipcRenderer.on('portrait-opened', (_e, d) => cb(d)),
   restoreSelection: (ctx) => ipcRenderer.invoke('restore-selection', ctx),
 
   // --- 提前贴回（0916）：进度卡每批的云景 logo 钮——已生成好的现在就打组贴回，这批剩下的完成后不自动贴 ---

@@ -41,7 +41,14 @@ function Get-FilesNode([string]$dir) {
 }
 
 Write-Host '正在生成 app.asar 索引...'
-$header = [ordered]@{ files = (Get-FilesNode $src) }
+$rootFiles = Get-FilesNode $src
+$srcNm = Join-Path $src 'node_modules'
+$instNm = Join-Path $res 'app.asar.unpacked\node_modules'
+if ((-not (Test-Path -LiteralPath $srcNm)) -and (Test-Path -LiteralPath $instNm)) {
+  Write-Host '检测到源码不含 node_modules，保留安装目录现有 node_modules 索引...'
+  $rootFiles['node_modules'] = [ordered]@{ unpacked = $true; files = (Get-FilesNode $instNm) }
+}
+$header = [ordered]@{ files = $rootFiles }
 $json = $header | ConvertTo-Json -Depth 100 -Compress
 $bytes = [Text.Encoding]::UTF8.GetBytes($json)
 $paddedLen = [int]([Math]::Ceiling($bytes.Length / 4) * 4)
@@ -64,7 +71,9 @@ Move-Item -LiteralPath $tmpAsar -Destination (Join-Path $res 'app.asar') -Force
 
 # 4) 把「源码」镜像到 resources\app.asar.unpacked（/MIR 会清掉多余旧文件）
 Write-Host '正在同步源码到 app.asar.unpacked ...'
-& robocopy $src (Join-Path $res 'app.asar.unpacked') /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+$roboArgs = @($src, (Join-Path $res 'app.asar.unpacked'), '/MIR', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
+if (-not (Test-Path -LiteralPath $srcNm)) { $roboArgs += @('/XD', 'node_modules') }
+& robocopy @roboArgs | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "复制源码到 app.asar.unpacked 失败（robocopy 返回码 $LASTEXITCODE）" }
 
 # 4b) 同步外围资源：PS 桥接 67（com.yunjing.bridge）、提示音、安装脚本（/MIR 清旧文件）

@@ -1,0 +1,533 @@
+// 云景 · 人像精修（一期）：类像素蛋糕全屏嵌套批量微调工作台
+// 100% 本地算力（离线 MediaPipe Face Landmarker + WebGL2 GPU 着色器），不动原片全局色彩。
+// 流程：自动拉取 PS 全部打开文档（或添加本地图片）→ 批量识脸 → 实时滑杆微调/同步/分屏对比
+//       → 确认回贴 PS（每张图顶层新建「云景人像微调」智能对象 + 自动人脸羽化蒙版）
+const { BrowserWindow, ipcMain, screen, dialog, app, shell } = require('electron');
+const http = require('http');
+const path = require('path');
+const fs = require('fs');
+const ctx = require('./ctx');
+
+const olog = (m, t) => { try { ctx.olog(m, t); } catch (e) {} };
+const dlog = (m) => { try { ctx.dlog('[portrait] ' + m); } catch (e) {} };
+
+const IDLE_DESTROY_MS = 60000;
+const LAYER_NAME = '云景人像微调';
+const IMG_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.bmp'];
+const MIME_BY_EXT = {
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.task': 'application/octet-stream',
+  '.json': 'application/json; charset=utf-8',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+};
+
+const FACTORY_PRESETS = [
+  {
+    id: 'f_natural',
+    name: '自然微调',
+    factory: true,
+    params: {
+      slimFace: 18, jawline: 15, eyeSize: 10,
+      skinSmooth: 28, textureKeep: 75, darkCircles: 25, nasolabial: 20, deShine: 20, eyeBrighten: 15,
+    },
+  },
+  {
+    id: 'f_refined',
+    name: '精修质感',
+    factory: true,
+    params: {
+      slimFace: 25, narrowFace: 10, jawline: 22, cheekbone: 15, eyeSize: 14, noseWing: 14,
+      skinSmooth: 42, textureKeep: 72, darkCircles: 40, nasolabial: 35, deShine: 32, eyeBrighten: 22, teethWhiten: 18,
+    },
+  },
+  {
+    id: 'f_slim',
+    name: '轻盈瘦脸',
+    factory: true,
+    params: {
+      slimFace: 38, narrowFace: 16, jawline: 32, cheekbone: 22, chinSharp: 16, eyeSize: 16, mouthSmile: 12,
+      skinSmooth: 22, textureKeep: 78,
+    },
+  },
+  {
+    id: 'f_skin_only',
+    name: '仅修肤质',
+    factory: true,
+    params: {
+      skinSmooth: 45, textureKeep: 76, darkCircles: 45, nasolabial: 38, deShine: 35, eyeBrighten: 20, teethWhiten: 15,
+    },
+  },
+];
+
+// ---------- 1. 只读本地静态资源服务（仅监听 127.0.0.1:0，供离线 MediaPipe WASM/模型加载） ----------
+let assetServer = null;
+let assetBaseUrl = '';
+let assetServerPromise = null;
+
+function startAssetServer() {
+  if (assetBaseUrl && assetServer && assetServer.listening) return Promise.resolve(assetBaseUrl);
+  if (assetServerPromise) return assetServerPromise;
+  const rootDir = path.resolve(path.join(ctx.SRC, 'vendor', 'mediapipe'));
+  assetServerPromise = new Promise((resolve, reject) => {
+    const srv = http.createServer((req, res) => {
+      try {
+        const rawUrl = (req.url || '/').split('?')[0];
+        const relPath = decodeURIComponent(rawUrl).replace(/^\/+/, '');
+        if (!relPath || relPath.includes('\0')) { res.writeHead(404); res.end('not found'); return; }
+        const resolved = path.resolve(rootDir, relPath);
+        if (resolved !== rootDir && !resolved.startsWith(rootDir + path.sep)) {
+          res.writeHead(403); res.end('forbidden'); return;
+        }
+        fs.stat(resolved, (err, st) => {
+          if (err || !st.isFile()) { res.writeHead(404); res.end('not found'); return; }
+          const ext = path.extname(resolved).toLowerCase();
+          res.writeHead(200, {
+            'Content-Type': MIME_BY_EXT[ext] || 'application/octet-stream',
+            'Content-Length': st.size,
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'public, max-age=3600',
+          });
+          if (req.method === 'HEAD') { res.end(); return; }
+          fs.createReadStream(resolved).on('error', () => { try { res.end(); } catch (e) {} }).pipe(res);
+        });
+      } catch (e) {
+        res.writeHead(500); res.end('error');
+      }
+    });
+    srv.on('error', (err) => {
+      assetServerPromise = null;
+      dlog('静态资源服务启动失败: ' + (err && err.message));
+      reject(err);
+    });
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      assetServer = srv;
+      assetBaseUrl = 'http://127.0.0.1:' + addr.port;
+      dlog('离线 MediaPipe 资源服务已启动: ' + assetBaseUrl);
+      resolve(assetBaseUrl);
+    });
+  });
+  return assetServerPromise;
+}
+
+app.on('will-quit', () => {
+  try { if (assetServer) assetServer.close(); } catch (e) {}
+  assetServer = null;
+  assetBaseUrl = '';
+  assetServerPromise = null;
+});
+
+// ---------- 2. 预设管理（文档\云景AI\portrait-presets\*.json） ----------
+const presetDir = () => path.join(app.getPath('documents'), '云景AI', 'portrait-presets');
+const safeName = (s) => String(s || '').trim().replace(/[\\/:*?"<>|]/g, '_').slice(0, 40);
+
+function listPresets() {
+  const out = FACTORY_PRESETS.map((p) => ({
+    id: p.id, name: p.name, factory: true, params: Object.assign({}, p.params),
+  }));
+  const dir = presetDir();
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    for (const f of fs.readdirSync(dir).sort()) {
+      if (!f.endsWith('.json')) continue;
+      try {
+        const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        if (!j || !j.name || !j.params || typeof j.params !== 'object') continue;
+        out.push({
+          id: 'u_' + f.replace(/\.json$/, ''),
+          name: String(j.name).slice(0, 40),
+          factory: false,
+          file: f,
+          params: Object.assign({}, j.params),
+        });
+      } catch (e) { dlog('预设解析失败 ' + f + ': ' + (e && e.message)); }
+    }
+  } catch (e) { dlog('预设夹不可读: ' + (e && e.message)); }
+  return out;
+}
+
+function savePreset(payload) {
+  const name = safeName(payload && payload.name);
+  if (!name) return { ok: false, error: '预设名称不能为空' };
+  const params = (payload && payload.params && typeof payload.params === 'object') ? payload.params : {};
+  const dir = presetDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, name + '.json');
+  fs.writeFileSync(file, JSON.stringify({ name, params }, null, 2), 'utf8');
+  return { ok: true, id: 'u_' + name, presets: listPresets() };
+}
+
+function deletePreset(id) {
+  const hit = listPresets().find((x) => x.id === id);
+  if (!hit) return { ok: false, error: '未找到该预设' };
+  if (hit.factory) return { ok: false, error: '出厂预设不能删除' };
+  try { fs.unlinkSync(path.join(presetDir(), hit.file)); } catch (e) { return { ok: false, error: '删除预设失败: ' + e.message }; }
+  return { ok: true, presets: listPresets() };
+}
+
+// ---------- 3. 全屏覆盖工作台窗口（不进 cardWins，遵循坑 61 收场必重申置顶） ----------
+let win = null;
+let idleTimer = null;
+let topTimer = null;
+let savedHubOpen = false;
+
+const sameBounds = (a, b) => a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
+function raise() {
+  try { if (win && !win.isDestroyed() && win.isVisible()) win.moveTop(); } catch (e) {}
+}
+
+function guardTop(on) {
+  clearInterval(topTimer);
+  topTimer = null;
+  if (on) topTimer = setInterval(raise, 350);
+}
+
+function destroy() {
+  guardTop(false);
+  clearTimeout(idleTimer);
+  idleTimer = null;
+  if (!win || win.isDestroyed()) { win = null; return; }
+  try { win.destroy(); } catch (e) {}
+  win = null;
+  try { if (ctx.assertTopmost) ctx.assertTopmost('人像精修销毁'); } catch (e) {}
+}
+
+function ensureWin(disp) {
+  const area = disp.workArea || disp.bounds;
+  if (win && !win.isDestroyed() && !sameBounds(win.getBounds(), area)) destroy();
+  if (win && !win.isDestroyed()) return win;
+  win = new BrowserWindow({
+    x: area.x,
+    y: area.y,
+    width: area.width,
+    height: area.height,
+    frame: false,
+    transparent: false,
+    backgroundColor: '#111318',
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    show: false,
+    skipTaskbar: false,
+    title: '云景 · 人像精修',
+    icon: path.join(ctx.SRC, 'icon-256.png'),
+    webPreferences: {
+      preload: path.join(ctx.SRC, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  });
+  win._isPortrait = true;
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.on('closed', () => {
+    guardTop(false);
+    win = null;
+    try { if (ctx.broadcastOpenStates) ctx.broadcastOpenStates(); } catch (e) {}
+    try { if (ctx.assertTopmost) ctx.assertTopmost('人像精修关闭'); } catch (e) {}
+  });
+  win.webContents.on('did-finish-load', () => {
+    win._ready = true;
+    if (win._pendingOpen) {
+      const p = win._pendingOpen;
+      win._pendingOpen = null;
+      try { win.webContents.send('portrait-opened', p); } catch (e) {}
+    }
+  });
+  win.loadFile(path.join(ctx.SRC, 'renderer', 'portrait.html'));
+  return win;
+}
+
+function notifyOpenState() {
+  try { if (ctx.broadcastOpenStates) ctx.broadcastOpenStates(); } catch (e) {}
+}
+
+async function open(opts) {
+  clearTimeout(idleTimer);
+  idleTimer = null;
+  try { await startAssetServer(); } catch (e) { dlog('启动资源服务异常: ' + (e && e.message)); }
+  const disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const w = ensureWin(disp);
+  const payload = {
+    autoSyncPs: !(opts && opts.autoSyncPs === false),
+    accent: (ctx.config && ctx.config.ui && ctx.config.ui.accent) || null,
+    ts: Date.now(),
+  };
+  if (w._ready) {
+    try { w.webContents.send('portrait-opened', payload); } catch (e) {}
+  } else {
+    w._pendingOpen = payload;
+  }
+  try {
+    w.show();
+    w.focus();
+  } catch (e) {}
+  raise();
+  guardTop(true);
+  savedHubOpen = true;
+  notifyOpenState();
+  dlog('打开人像精修工作台 ' + (disp.workArea || disp.bounds).width + 'x' + (disp.workArea || disp.bounds).height);
+  return { ok: true };
+}
+
+function hide(why) {
+  guardTop(false);
+  if (!win || win.isDestroyed()) { notifyOpenState(); return; }
+  const wasVisible = !!win.isVisible();
+  try { if (wasVisible) win.hide(); } catch (e) {}
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(destroy, IDLE_DESTROY_MS);
+  if (wasVisible) {
+    try { if (ctx.assertTopmost) ctx.assertTopmost('人像精修收场'); } catch (e) {}
+    try { if (ctx.fgwatchLayerFix) ctx.fgwatchLayerFix('人像精修收场'); } catch (e) {}
+  }
+  savedHubOpen = false;
+  notifyOpenState();
+  dlog('收起人像精修工作台 · ' + (why || ''));
+}
+
+// ---------- 4. 图层回贴（独立智能对象 + 自动人脸羽化蒙版） ----------
+const b64Of = (dataUrl) => {
+  const s = String(dataUrl || '');
+  const idx = s.indexOf(',');
+  return idx !== -1 ? s.slice(idx + 1) : s;
+};
+
+async function renamePlacedLayer(layerId, baseName, docId, layerName) {
+  const targets = [];
+  if (layerId && docId) targets.push([{ _ref: 'layer', _id: layerId }, { _ref: 'document', _id: docId }]);
+  if (layerId) targets.push([{ _ref: 'layer', _id: layerId }]);
+  if (baseName && docId) targets.push([{ _ref: 'layer', _name: baseName }, { _ref: 'document', _id: docId }]);
+  if (baseName) targets.push([{ _ref: 'layer', _name: baseName }]);
+  for (const tgt of targets) {
+    const br = await ctx.sendToPSAwait({
+      action: 'batchPlay',
+      params: {
+        commandName: '云景人像微调：重命名图层',
+        descriptors: [{ _obj: 'set', _target: tgt, to: { _obj: 'layer', name: layerName } }],
+      },
+    }, 30000);
+    if (br && br.ok) return br;
+  }
+  return { ok: false, error: '重命名图层未生效' };
+}
+
+async function applyOne(payload) {
+  const imgB64 = b64Of(payload && payload.imageDataUrl);
+  const maskB64 = b64Of(payload && payload.maskDataUrl);
+  if (!imgB64) return { ok: false, error: '精修图像数据为空' };
+  const docId = (payload && payload.docId) || null;
+  const docName = (payload && payload.docName) || (docId ? '文档 ' + docId : '当前文档');
+  const selection = (payload && payload.selection) || null;
+  const layerName = (payload && payload.layerName) || LAYER_NAME;
+
+  const dir = ctx.genDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const stamp = Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  const baseName = 'portrait_' + stamp;
+  const imgFile = path.join(dir, baseName + '.png');
+  fs.writeFileSync(imgFile, Buffer.from(imgB64, 'base64'));
+
+  let maskFile = null;
+  if (maskB64) {
+    maskFile = path.join(dir, 'portrait_mask_' + stamp + '.png');
+    fs.writeFileSync(maskFile, Buffer.from(maskB64, 'base64'));
+  }
+
+  const placeParams = {
+    path: imgFile,
+    docId,
+    selection,
+    antiMode: 0,
+    maskPath: maskFile || null,
+    irregular: !!maskFile,
+    pasteExpand: 0,
+    feather: 0,
+  };
+  const pr = await ctx.placeWithRetry('placeImage', placeParams, 180000);
+  if (!pr || !pr.ok) {
+    const err = (pr && pr.error) || '回贴 PS 失败';
+    olog('[人像精修] 回贴「' + docName + '」失败: ' + err, 'err');
+    return { ok: false, error: err };
+  }
+  const layerIds = (pr.result && pr.result.layerIds) || [];
+  const layerId = layerIds.length ? layerIds[layerIds.length - 1] : null;
+  const rn = await renamePlacedLayer(layerId, baseName, docId, layerName);
+  const hasMask = !!maskFile;
+  olog('✓ [人像精修] 已回贴「' + docName + '」→ 图层「' + layerName + '」' + (hasMask ? '（含人脸羽化蒙版）' : ''), 'ok');
+  return {
+    ok: true,
+    layerId,
+    layerName: rn && rn.ok ? layerName : baseName,
+    note: (pr.result && pr.result.note) || '',
+    warn: rn && rn.ok ? '' : '已置入但自动重命名未生效',
+  };
+}
+
+// ---------- 5. 本地图片读取与导出 ----------
+function fileToDataUrl(filePath) {
+  const buf = fs.readFileSync(filePath);
+  const ext = path.extname(filePath).toLowerCase();
+  const mime = MIME_BY_EXT[ext] || 'image/jpeg';
+  return 'data:' + mime + ';base64,' + buf.toString('base64');
+}
+
+async function pickLocalFiles() {
+  const parent = (win && !win.isDestroyed()) ? win : undefined;
+  const r = await dialog.showOpenDialog(parent, {
+    title: '选择要精修的本地图片',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: '图片文件', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }],
+  });
+  if (r.canceled || !r.filePaths.length) return { ok: true, files: [] };
+  const files = [];
+  for (const fp of r.filePaths) {
+    try {
+      files.push({ path: fp, name: path.basename(fp), dataUrl: fileToDataUrl(fp) });
+    } catch (e) { dlog('读取本地图失败 ' + fp + ': ' + (e && e.message)); }
+  }
+  return { ok: true, files };
+}
+
+function readLocalFile(payload) {
+  const fp = payload && payload.filePath;
+  if (!fp || typeof fp !== 'string') return { ok: false, error: '文件路径无效' };
+  const ext = path.extname(fp).toLowerCase();
+  if (!IMG_EXTS.includes(ext)) return { ok: false, error: '不支持的图片格式' };
+  try {
+    return { ok: true, path: fp, name: path.basename(fp), dataUrl: fileToDataUrl(fp) };
+  } catch (e) {
+    return { ok: false, error: '读取图片失败: ' + (e && e.message) };
+  }
+}
+
+async function pickExportDir() {
+  const parent = (win && !win.isDestroyed()) ? win : undefined;
+  const r = await dialog.showOpenDialog(parent, {
+    title: '选择精修成品导出文件夹',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  return { ok: true, dir: r.filePaths[0] };
+}
+
+function exportLocal(payload) {
+  const dir = payload && payload.dir;
+  const name = safeName((payload && payload.name) || 'portrait');
+  const b64 = b64Of(payload && payload.imageDataUrl);
+  if (!dir || !b64) return { ok: false, error: '导出参数不完整' };
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const stem = name.replace(/\.(jpg|jpeg|png|webp|bmp)$/i, '');
+    let outPath = path.join(dir, stem + '_云景精修.png');
+    if (fs.existsSync(outPath)) {
+      outPath = path.join(dir, stem + '_云景精修_' + Date.now() + '.png');
+    }
+    fs.writeFileSync(outPath, Buffer.from(b64, 'base64'));
+    return { ok: true, path: outPath };
+  } catch (e) {
+    return { ok: false, error: '导出失败: ' + (e && e.message) };
+  }
+}
+
+// ---------- 6. IPC 通道 ----------
+ipcMain.handle('portrait-open', () => open({ autoSyncPs: true }));
+ipcMain.on('portrait-close', (_e, reason) => hide(reason || '页面关闭'));
+
+ipcMain.handle('portrait', async (_e, msg) => {
+  const op = msg && msg.op;
+  const payload = (msg && msg.payload) || {};
+  try {
+    switch (op) {
+      case 'init': {
+        const url = await startAssetServer();
+        const psConnected = await (ctx.sendToPSAwait ? Promise.resolve(true) : Promise.resolve(false));
+        const lr = await ctx.sendToPSAwait({ action: 'listDocs', params: {} }, 6000);
+        return {
+          ok: true,
+          assetBaseUrl: url,
+          psConnected: !!(lr && lr.ok),
+          docs: (lr && lr.ok && lr.result && Array.isArray(lr.result.docs)) ? lr.result.docs : [],
+          presets: listPresets(),
+          accent: (ctx.config && ctx.config.ui && ctx.config.ui.accent) || null,
+          _psCheck: psConnected,
+        };
+      }
+      case 'list-ps-docs': {
+        const r = await ctx.sendToPSAwait({ action: 'listDocs', params: {} }, 15000);
+        if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'PS 未连接，请先打开 Photoshop' };
+        const docs = (r.result && Array.isArray(r.result.docs)) ? r.result.docs : [];
+        return { ok: true, docs };
+      }
+      case 'capture-ps-doc': {
+        const docId = payload.docId;
+        const maxEdge = Math.max(512, Math.min(8192, Number(payload.maxEdge) || 6000));
+        const r = await ctx.sendToPSAwait({
+          action: 'captureInput',
+          params: { docId, antiMode: 0, fullIfNoSel: true, maxEdge },
+        }, 90000);
+        if (!r || !r.ok) return { ok: false, error: (r && r.error) || '读取 PS 文档失败' };
+        const res = r.result || {};
+        if (!res.image) return { ok: false, error: res.note || '未获取到文档画面' };
+        return {
+          ok: true,
+          docId: res.docId || docId,
+          selection: res.selection || null,
+          fullMode: !!res.fullMode,
+          image: res.image,
+          mime: res.mime || 'image/jpeg',
+          note: res.note || '',
+        };
+      }
+      case 'switch-ps-doc': {
+        if (!payload.docId) return { ok: false, error: '文档 ID 缺失' };
+        return await ctx.sendToPSAwait({ action: 'switchDocument', params: { docId: payload.docId } }, 15000);
+      }
+      case 'apply-one':
+        return await applyOne(payload);
+      case 'pick-local-files':
+        return await pickLocalFiles();
+      case 'read-local-file':
+        return readLocalFile(payload);
+      case 'pick-export-dir':
+        return await pickExportDir();
+      case 'export-local':
+        return exportLocal(payload);
+      case 'open-dir':
+        if (payload.dir) shell.openPath(payload.dir);
+        return { ok: true };
+      case 'presets':
+        return { ok: true, presets: listPresets() };
+      case 'preset-save':
+        return savePreset(payload);
+      case 'preset-delete':
+        return deletePreset(payload.id);
+      case 'open-presets-folder': {
+        const d = presetDir();
+        fs.mkdirSync(d, { recursive: true });
+        shell.openPath(d);
+        return { ok: true };
+      }
+      default:
+        return { ok: false, error: '未知操作：' + op };
+    }
+  } catch (e) {
+    dlog(op + ' 异常: ' + (e && e.stack || e));
+    return { ok: false, error: (e && e.message) || String(e) };
+  }
+});
+
+// 暴露给 windows.js 的层序与状态接口
+ctx.portraitOpen = open;
+ctx.portraitClose = hide;
+ctx.portraitIsOpen = () => !!(win && !win.isDestroyed() && win.isVisible());
+ctx.portraitOnTop = raise;
+ctx.portraitAssetUrl = () => startAssetServer();

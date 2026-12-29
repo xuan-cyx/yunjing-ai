@@ -94,6 +94,16 @@
     "ready": true
   },
   {
+    "id": "portrait",
+    "icon": "✨",
+    "label": "人像精修",
+    "file": "portrait.html",
+    "width": 1280,
+    "height": 820,
+    "ready": true,
+    "modal": true
+  },
+  {
     "id": "fx",
     "icon": "✨",
     "label": "特效",

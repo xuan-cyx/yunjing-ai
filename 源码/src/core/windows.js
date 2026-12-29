@@ -1192,6 +1192,7 @@ function scheduleReap(id) {
 
 // ---------- 功能卡片 ----------
 function openCard(id, atPos, byUser) {
+  if (id === 'portrait') { if (ctx.portraitOpen) ctx.portraitOpen({ autoSyncPs: true }); return null; }
   const def = modById[id];
   if (!def || def.retired) return null;   // 已停用的玩梗/文档卡不许再打开（源文件与能力保留，只收起入口）
   // 用户自己把它开起来了 → 撤销"他关过这张卡"的记录（companions 判断用），意愿以最新一次操作为准。
@@ -1299,6 +1300,7 @@ let dragTarget = null;
 const DRAG_OFF_X = 70, DRAG_OFF_Y = 24;   // 鼠标抓住卡片头部的位置
 
 ipcMain.on('bubble-drag-start', (_e, { id, sx, sy }) => {
+  if (id === 'portrait') { if (ctx.portraitOpen) ctx.portraitOpen({ autoSyncPs: true }); return; }
   // 锁定=布局冻结：气泡拖出降级为普通打开（恢复记忆位置），与drag/grip入口门禁一致
   if (!canLayout()) { openCard(id, null, true); revealForUser('拖出(锁定降级) ' + id); return; }
   const win = openCard(id, [sx - DRAG_OFF_X, sy - DRAG_OFF_Y], true);   // 拖出=用户主动
@@ -1328,6 +1330,7 @@ function openStates() {
   for (const s of stacks) {
     if (st[s.active]) for (const m of s.members) st[m] = true;
   }
+  if (ctx.portraitIsOpen && ctx.portraitIsOpen()) st.portrait = true;
   return st;
 }
 // 置顶失守自愈（0905实测坑61）：全屏尺寸的代理飞行窗销毁后，Windows重排置顶带
@@ -1425,6 +1428,7 @@ function enforceZOrder() {
     if (hubWin && !hubWin.isDestroyed() && hubWin.isVisible()) hubWin.moveTop();
     if (ballWin && !ballWin.isDestroyed()) ballWin.moveTop();
     if (ctx.viewerOnTop) ctx.viewerOnTop();   // 看图层开着时压过球（它是全屏临时层，关了就没了）
+    if (ctx.portraitOnTop) ctx.portraitOnTop();   // 人像精修全屏覆盖工作台开着时始终压顶
   } catch {}
 }
 // 开卡例外：用户主动打开/翻出的卡当下必须看得见——若它落在控制台底下会"开了没反应"
@@ -1434,6 +1438,7 @@ function raiseCard(w) {
     if (w && !w.isDestroyed()) w.moveTop();
     if (ballWin && !ballWin.isDestroyed()) ballWin.moveTop();
     if (ctx.viewerOnTop) ctx.viewerOnTop();
+    if (ctx.portraitOnTop) ctx.portraitOnTop();
   } catch {}
   // 挂靠模式下 moveTop 会把卡抬到 PS 浮动面板之上，立刻压回主窗正上方（不等 fgwatch 下一拍＝开卡不再闪一下面板）
   try { if (ctx.fgwatchLayerFix) ctx.fgwatchLayerFix('开卡/翻卡'); } catch (e) {}
@@ -1466,6 +1471,7 @@ function broadcastOpenStates() {
   // 注意：这里不再统一enforceZOrder——开卡瞬间要允许新卡浮在控制台上（见raiseCard）；
   // 铁序在拖动结束/释放归位/控制台交互等时机重新断言
 }
+ctx.broadcastOpenStates = broadcastOpenStates;
 ipcMain.handle('get-card-states', () => openStates());
 
 ipcMain.on('toggle-hub', () => { try { ctx.dlog('[ball] toggle-hub'); } catch {} toggleHub(); });
@@ -1481,6 +1487,7 @@ ipcMain.on('prompt-lib-fill', () => {
 ipcMain.on('open-hub', () => toggleHub(true));
 // 程序化确保打开（不toggle）：生图弹进度卡等场景用
 ipcMain.on('show-card', (_e, id) => {
+  if (id === 'portrait') { if (ctx.portraitOpen) ctx.portraitOpen({ autoSyncPs: true }); return; }
   // X1.00(B1)：用户亲手关掉的卡（点 X / 点气泡收起）不再被程序化 show-card 硬弹出来（原来生成时进度卡每批必弹）。
   // 提示词卡例外：进度卡/聊天里“点击填入提示词”要靠它现身。
   if (id !== 'prompt-box' && config.cardClosedByUser && config.cardClosedByUser[id]) return;
@@ -1527,6 +1534,11 @@ function hubFollowPos(id) {
 // 点亮式开关：开着→收回；关着→展开
 ipcMain.on('open-card', (_e, id) => {
   try { ctx.dlog('[hub] open-card ' + id); } catch {}
+  if (id === 'portrait') {
+    if (ctx.portraitIsOpen && ctx.portraitIsOpen()) ctx.portraitClose && ctx.portraitClose('控制台切换');
+    else if (ctx.portraitOpen) ctx.portraitOpen({ autoSyncPs: true });
+    return;
+  }
   enforceZOrder();   // 用户正在点控制台=整理时刻：先把控制台压回全部卡牌之上，只让接下来要开的那张按"开卡例外"浮上来
   // 融合叠成员：整叠开关（开=翻到它并亮整叠，关=整叠收起）
   if (stackOf(id) && stackToggle(id)) { revealIfVisible(id, '点气泡·堆牌'); return; }
