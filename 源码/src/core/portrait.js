@@ -44,9 +44,9 @@ const FACTORY_PRESETS = [
     name: '精修质感',
     factory: true,
     params: {
-      slimFace: 25, narrowFace: 10, jawline: 22, cheekbone: 15, crownHeight: 10,
+      slimFace: 25, narrowFace: 10, jawline: 22, cheekbone: 15, doubleChin: 15, crownHeight: 10,
       eyeSize: 14, noseWing: 14, noseBridge: 16,
-      blemishHeal: 70, blemishSens: 55, skinSmooth: 42, textureKeep: 72, neutralGray: 32, face3D: 18, bodySkinSmooth: 32,
+      blemishHeal: 70, blemishSens: 55, skinSmooth: 42, textureKeep: 72, neutralGray: 32, skinEven: 18, face3D: 18, bodySkinSmooth: 32,
       darkCircles: 40, nasolabial: 35, foreheadLines: 22, neckLines: 25, deShine: 32, eyeBrighten: 22, redEyeClean: 30, teethWhiten: 18,
     },
   },
@@ -55,7 +55,7 @@ const FACTORY_PRESETS = [
     name: '轻盈瘦脸',
     factory: true,
     params: {
-      slimFace: 38, narrowFace: 16, jawline: 32, cheekbone: 22, templeFull: 12, faceSymmetry: 25, crownHeight: 16, chinSharp: 16,
+      slimFace: 38, narrowFace: 16, jawline: 32, cheekbone: 22, templeFull: 12, doubleChin: 24, faceSymmetry: 25, crownHeight: 16, chinSharp: 16,
       eyeSize: 16, eyeHeight: 10, mouthSmile: 12, philtrum: 12,
       blemishHeal: 35, skinSmooth: 22, textureKeep: 78, smallHead: 10,
     },
@@ -65,7 +65,7 @@ const FACTORY_PRESETS = [
     name: '仅修肤质',
     factory: true,
     params: {
-      blemishHeal: 75, blemishSens: 55, skinSmooth: 45, textureKeep: 76, neutralGray: 38, bodySkinSmooth: 40,
+      blemishHeal: 75, blemishSens: 55, skinSmooth: 45, textureKeep: 76, neutralGray: 38, skinEven: 25, bodySkinSmooth: 40,
       darkCircles: 45, nasolabial: 38, foreheadLines: 30, neckLines: 30, deShine: 35, eyeBrighten: 20, redEyeClean: 35, teethWhiten: 15,
     },
   },

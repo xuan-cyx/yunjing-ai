@@ -16,6 +16,7 @@
     forehead: 0,       // 发际线高低 (-100..100)
     chinLength: 0,     // 下巴长短 (-100..100)
     chinSharp: 0,      // 尖下巴 (0..100)
+    doubleChin: 0,     // 去双下巴 (0..100)
 
     // 五官 · 眼部精修
     eyeSize: 0,        // 大眼 (-50..100)
@@ -44,6 +45,7 @@
     skinSmooth: 0,     // 面部质感磨皮 (0..100)
     textureKeep: 72,   // 毛孔保留 (0..100, neutral 72)
     neutralGray: 0,    // 中性灰匀光影 (0..100)
+    skinEven: 0,       // 局部肤色匀净 (0..100)
     face3D: 0,         // 3D 立体光影 (0..100)
     bodySkinSmooth: 0, // 身体磨皮 (0..100)
     deShine: 0,        // 去油光 (0..100)
@@ -57,6 +59,7 @@
     teethWhiten: 0,    // 微白牙 (0..100)
 
     // 美体 · 头肩颈臂
+    bgProtect: 65,     // 背景防畸变保护 (0..100, neutral 65)
     smallHead: 0,      // 小头 (0..100)
     longNeck: 0,       // 天鹅颈 (0..100)
     slimShoulders: 0,  // 窄肩 (0..100)
@@ -69,7 +72,7 @@
     longLegs: 0,       // 拉长腿 (0..100)
   };
 
-  const NEUTRAL_KEYS = { textureKeep: 72, blemishSens: 50 };
+  const NEUTRAL_KEYS = { textureKeep: 72, blemishSens: 50, bgProtect: 65 };
 
   const PARAM_GROUPS = [
     {
@@ -85,6 +88,7 @@
             { key: 'jawline', label: '收下颌', min: 0, max: 100, step: 1 },
             { key: 'cheekbone', label: '收颧骨', min: 0, max: 100, step: 1 },
             { key: 'templeFull', label: '丰太阳穴', min: -100, max: 100, step: 1 },
+            { key: 'doubleChin', label: '去双下巴', min: 0, max: 100, step: 1 },
             { key: 'faceSymmetry', label: '脸型对称', min: 0, max: 100, step: 1 },
           ],
         },
@@ -164,6 +168,7 @@
             { key: 'skinSmooth', label: '面部磨皮', min: 0, max: 100, step: 1 },
             { key: 'textureKeep', label: '毛孔保留', min: 0, max: 100, step: 1, neutral: 72 },
             { key: 'neutralGray', label: '中性灰匀光影', min: 0, max: 100, step: 1 },
+            { key: 'skinEven', label: '局部肤色匀净', min: 0, max: 100, step: 1 },
             { key: 'face3D', label: '3D 立体光影', min: 0, max: 100, step: 1 },
             { key: 'bodySkinSmooth', label: '身体磨皮(颈/肩/臂)', min: 0, max: 100, step: 1 },
             { key: 'deShine', label: '去油光', min: 0, max: 100, step: 1 },
@@ -192,6 +197,7 @@
           id: 'body_upper',
           label: '头肩颈臂',
           items: [
+            { key: 'bgProtect', label: '背景防畸变保护', min: 0, max: 100, step: 1, neutral: 65 },
             { key: 'smallHead', label: '小头', min: 0, max: 100, step: 1 },
             { key: 'longNeck', label: '天鹅颈', min: 0, max: 100, step: 1 },
             { key: 'slimShoulders', label: '窄肩', min: 0, max: 100, step: 1 },
@@ -1008,7 +1014,7 @@
     return { mask1: m1, mask2: m2, mask3: m3, width: w, height: h };
   }
 
-  function renderMaskEnvelopeToCanvas(tw, th, faces, editedFaceIndices, seg, bodyActive, legStretch, poses) {
+  function renderMaskEnvelopeToCanvas(tw, th, faces, editedFaceIndices, seg, bodyActive, legStretch, poses, manualWarps) {
     const tmp = makeCanvas(tw, th);
     const tg = tmp.getContext('2d');
     const filter = (!bodyActive && editedFaceIndices && editedFaceIndices.size) ? editedFaceIndices : null;
@@ -1082,10 +1088,24 @@
         tg.fillRect(0, y1, tw, th - y1);
       }
     }
+    if (manualWarps && manualWarps.length) {
+      for (const mw of manualWarps) {
+        const cx = mw.x * tw;
+        const cy = mw.y * th;
+        const rr = Math.max(6, (mw.r || 0.06) * th * 1.35);
+        const grd = tg.createRadialGradient(cx, cy, rr * 0.25, cx, cy, rr);
+        grd.addColorStop(0, 'rgba(255,255,255,1)');
+        grd.addColorStop(1, 'rgba(255,255,255,0)');
+        tg.fillStyle = grd;
+        tg.beginPath();
+        tg.arc(cx, cy, rr, 0, Math.PI * 2);
+        tg.fill();
+      }
+    }
     return tmp;
   }
 
-  function exportFullResMaskDataUrl(docW, docH, faces, editedFaceIndices, seg, bodyActive, legStretch, poses) {
+  function exportFullResMaskDataUrl(docW, docH, faces, editedFaceIndices, seg, bodyActive, legStretch, poses, manualWarps) {
     const outCap = 12000;
     const outScale = Math.min(1, outCap / Math.max(docW, docH));
     const mw = Math.max(64, Math.round(docW * outScale));
@@ -1094,7 +1114,7 @@
     const tmpScale = Math.min(1, tmpCap / Math.max(mw, mh));
     const tw = Math.max(64, Math.round(mw * tmpScale));
     const th = Math.max(64, Math.round(mh * tmpScale));
-    const tmp = renderMaskEnvelopeToCanvas(tw, th, faces, editedFaceIndices, seg, bodyActive, legStretch, poses);
+    const tmp = renderMaskEnvelopeToCanvas(tw, th, faces, editedFaceIndices, seg, bodyActive, legStretch, poses, manualWarps);
     if (tw === mw && th === mh) return tmp.toDataURL('image/png');
     const c = makeCanvas(mw, mh);
     const g = c.getContext('2d');
@@ -1105,12 +1125,12 @@
   }
 
   // Ruby-red quick-mask preview overlay (shows exact region that will be placed back into PS)
-  function buildMaskPreviewDataUrl(imgW, imgH, faces, editedFaceIndices, seg, bodyActive, legStretch, poses) {
+  function buildMaskPreviewDataUrl(imgW, imgH, faces, editedFaceIndices, seg, bodyActive, legStretch, poses, manualWarps) {
     const cap = 768;
     const s = Math.min(1, cap / Math.max(imgW, imgH));
     const tw = Math.max(64, Math.round(imgW * s));
     const th = Math.max(64, Math.round(imgH * s));
-    const env = renderMaskEnvelopeToCanvas(tw, th, faces, editedFaceIndices, seg, bodyActive, legStretch, poses);
+    const env = renderMaskEnvelopeToCanvas(tw, th, faces, editedFaceIndices, seg, bodyActive, legStretch, poses, manualWarps);
     const out = makeCanvas(tw, th);
     const og = out.getContext('2d');
     // Subtle red tint over UNMASKED area (classic Photoshop Quick Mask)
@@ -1122,19 +1142,22 @@
   }
 
   // ---------- 4. 精细液化变形图元编译 ----------
-  const MAX_WARPS = 72;
+  const MAX_WARPS = 88;
   const MAX_SPOTS = 36;
 
-  function buildWarpPrimitives(faces, paramsForFace, imgW, imgH, poses, bodyParams) {
+  function buildWarpPrimitives(faces, paramsForFace, imgW, imgH, poses, bodyParams, manualWarps) {
     const aspect = imgW / Math.max(1, imgH);
     const toA = (p) => ({ x: p.x * aspect, y: p.y });
     const warps = [];
+    const validManual = Array.isArray(manualWarps) ? manualWarps.slice(-32) : [];
+    const autoCap = Math.max(0, MAX_WARPS - validManual.length);
 
-    function push(mode, pt, radius, vx, vy) {
-      if (warps.length >= MAX_WARPS) return;
+    function push(mode, pt, radius, vx, vy, isManual) {
+      const cap = isManual ? MAX_WARPS : autoCap;
+      if (warps.length >= cap) return;
       if (Math.abs(vx) < 1e-5 && Math.abs(vy) < 1e-5) return;
       const ap = toA(pt);
-      warps.push({ mode, cx: ap.x, cy: ap.y, r: Math.max(0.004, radius), vx, vy });
+      warps.push({ mode, cx: ap.x, cy: ap.y, r: Math.max(0.004, radius), vx, vy, manual: isManual ? 1 : 0 });
     }
 
     for (let fi = 0; fi < (faces || []).length; fi++) {
@@ -1226,6 +1249,17 @@
         const k = (p.chinSharp / 100) * fw * 0.036;
         push(0, lm[149], fw * 0.20, ux * k, uy * k);
         push(0, lm[378], fw * 0.20, -ux * k, -uy * k);
+      }
+      // 去双下巴 (gentle upward lift along face axis on chin & sub-chin contour)
+      if (p.doubleChin > 0) {
+        const k = (p.doubleChin / 100) * fh * 0.052;
+        const liftPt = (idx, scale, radMul) => {
+          const pt = { x: lm[idx].x + (vxDown * fh * 0.045) / aspect, y: lm[idx].y + vyDown * fh * 0.045 };
+          push(0, pt, fw * radMul, -vxDown * k * scale, -vyDown * k * scale);
+        };
+        liftPt(152, 1.0, 0.28);
+        liftPt(148, 0.72, 0.22);
+        liftPt(377, 0.72, 0.22);
       }
 
       // 五官
@@ -1396,6 +1430,11 @@
       }
     }
 
+    // Append manual liquify brush strokes (always preserved, exempt from auto bg damping)
+    for (const mw of validManual) {
+      push(mw.mode ? 1 : 0, { x: mw.x, y: mw.y }, mw.r || 0.06, mw.dx || 0, mw.dy || 0, true);
+    }
+
     return { warps, legStretch };
   }
 
@@ -1415,10 +1454,14 @@
     precision highp float;
     in vec2 vUv;
     uniform sampler2D uSource;
+    uniform sampler2D uMask1;  // A = faceEnv
+    uniform sampler2D uMask2;  // A = personFg
+    uniform float uBgProtect;
+    uniform float uHasFgMask;
     uniform float uAspect;
     uniform int uWarpCount;
     uniform vec4 uWarpA[${MAX_WARPS}];
-    uniform vec4 uWarpB[${MAX_WARPS}];
+    uniform vec4 uWarpB[${MAX_WARPS}]; // xy = vector/strength, z = isManual (0 or 1)
     uniform vec4 uLegStretch;
     out vec4 outColor;
 
@@ -1439,7 +1482,8 @@
       }
 
       vec2 p = vec2(baseUv.x * uAspect, baseUv.y);
-      vec2 offset = vec2(0.0);
+      vec2 autoOffset = vec2(0.0);
+      vec2 manualOffset = vec2(0.0);
       for (int i = 0; i < ${MAX_WARPS}; i++) {
         if (i >= uWarpCount) break;
         vec4 wa = uWarpA[i];
@@ -1452,13 +1496,17 @@
         if (dist2 < r2) {
           float t = 1.0 - dist2 / r2;
           float fall = t * t;
-          if (wa.w < 0.5) {
-            offset -= wb.xy * fall;
-          } else {
-            offset -= d * wb.x * fall;
-          }
+          vec2 delta = (wa.w < 0.5) ? (-wb.xy * fall) : (-d * wb.x * fall);
+          if (wb.z > 0.5) manualOffset += delta;
+          else autoOffset += delta;
         }
       }
+      float damp = 1.0;
+      if (uHasFgMask > 0.5 && uBgProtect > 0.001) {
+        float fg = max(texture(uMask1, baseUv).a, texture(uMask2, baseUv).a);
+        damp = mix(1.0, smoothstep(0.02, 0.42, fg), uBgProtect * 0.72);
+      }
+      vec2 offset = autoOffset * damp + manualOffset;
       vec2 srcUv = clamp(vec2((p.x + offset.x) / uAspect, p.y + offset.y), vec2(0.0), vec2(1.0));
       outColor = texture(uSource, srcUv);
     }
@@ -1479,6 +1527,7 @@
     uniform vec4 uSpots[${MAX_SPOTS}];
     uniform float uSkinSmooth;
     uniform float uNeutralGray;
+    uniform float uSkinEven;
     uniform float uFace3D;
     uniform float uNoseBridge;
     uniform float uBodySkinSmooth;
@@ -1537,24 +1586,34 @@
     }
 
     vec3 bilatRing(vec2 uv, vec3 orig, float radiusUv, float sigmaColor) {
-      vec3 sum = orig * 1.4;
-      float wsum = 1.4;
+      vec3 sum = orig * 1.6;
+      float wsum = 1.6;
       float invS2 = 1.0 / max(1e-5, 2.0 * sigmaColor * sigmaColor);
       float oL = luma(orig);
-      const vec2 dirs[12] = vec2[12](
+      const vec2 dirs[8] = vec2[8](
         vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
-        vec2(0.707, 0.707), vec2(-0.707, 0.707), vec2(0.707, -0.707), vec2(-0.707, -0.707),
-        vec2(0.924, 0.383), vec2(-0.924, 0.383), vec2(0.383, -0.924), vec2(-0.383, -0.924)
+        vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071), vec2(0.7071, -0.7071), vec2(-0.7071, -0.7071)
       );
-      for (int i = 0; i < 12; i++) {
-        float sc = (i < 8) ? 1.0 : 0.52;
-        vec2 suv = clamp(uv + dirs[i] * radiusUv * sc, vec2(0.0), vec2(1.0));
-        vec3 s = texture(uWarped, suv).rgb;
-        float dl = luma(s) - oL;
-        vec3 dc = s - orig;
-        float w = exp(-(dl * dl * 1.6 + dot(dc, dc) * 0.6) * invS2) * (i < 8 ? 0.75 : 1.0);
-        sum += s * w;
-        wsum += w;
+      const vec2 dirsMid[8] = vec2[8](
+        vec2(0.9239, 0.3827), vec2(-0.9239, 0.3827), vec2(0.3827, -0.9239), vec2(-0.3827, -0.9239),
+        vec2(0.3827, 0.9239), vec2(-0.3827, 0.9239), vec2(0.9239, -0.3827), vec2(-0.9239, -0.3827)
+      );
+      for (int i = 0; i < 8; i++) {
+        vec2 suvIn = clamp(uv + dirsMid[i] * radiusUv * 0.45, vec2(0.0), vec2(1.0));
+        vec3 sIn = texture(uWarped, suvIn).rgb;
+        float dlIn = luma(sIn) - oL;
+        vec3 dcIn = sIn - orig;
+        float wIn = exp(-(dlIn * dlIn * 1.6 + dot(dcIn, dcIn) * 0.6) * invS2) * 1.0;
+        sum += sIn * wIn;
+        wsum += wIn;
+
+        vec2 suvOut = clamp(uv + dirs[i] * radiusUv, vec2(0.0), vec2(1.0));
+        vec3 sOut = texture(uWarped, suvOut).rgb;
+        float dlOut = luma(sOut) - oL;
+        vec3 dcOut = sOut - orig;
+        float wOut = exp(-(dlOut * dlOut * 1.6 + dot(dcOut, dcOut) * 0.6) * invS2) * 0.55;
+        sum += sOut * wOut;
+        wsum += wOut;
       }
       return sum / wsum;
     }
@@ -1565,12 +1624,16 @@
       vec3 lowFreq = bilatRing(uv, cur, rLow, sigma);
       float rFine = max(uTexel.x * 1.2, uFaceRadius * 0.0065);
       vec3 fine = (
-        cur * 2.0 +
-        texture(uWarped, clamp(uv + vec2(rFine, 0.0), vec2(0.0), vec2(1.0))).rgb +
-        texture(uWarped, clamp(uv - vec2(rFine, 0.0), vec2(0.0), vec2(1.0))).rgb +
-        texture(uWarped, clamp(uv + vec2(0.0, rFine), vec2(0.0), vec2(1.0))).rgb +
-        texture(uWarped, clamp(uv - vec2(0.0, rFine), vec2(0.0), vec2(1.0))).rgb
-      ) / 6.0;
+        cur * 4.0 +
+        (texture(uWarped, clamp(uv + vec2(rFine, 0.0), vec2(0.0), vec2(1.0))).rgb +
+         texture(uWarped, clamp(uv - vec2(rFine, 0.0), vec2(0.0), vec2(1.0))).rgb +
+         texture(uWarped, clamp(uv + vec2(0.0, rFine), vec2(0.0), vec2(1.0))).rgb +
+         texture(uWarped, clamp(uv - vec2(0.0, rFine), vec2(0.0), vec2(1.0))).rgb) * 2.0 +
+        texture(uWarped, clamp(uv + vec2(rFine, rFine), vec2(0.0), vec2(1.0))).rgb +
+        texture(uWarped, clamp(uv + vec2(-rFine, rFine), vec2(0.0), vec2(1.0))).rgb +
+        texture(uWarped, clamp(uv + vec2(rFine, -rFine), vec2(0.0), vec2(1.0))).rgb +
+        texture(uWarped, clamp(uv + vec2(-rFine, -rFine), vec2(0.0), vec2(1.0))).rgb
+      ) / 16.0;
       vec3 highFreq = cur - fine;
       float texKeep = mix(0.22, 1.05, uTextureKeep);
       vec3 reconstructed = clamp(lowFreq + highFreq * texKeep, vec3(0.0), vec3(1.0));
@@ -1615,12 +1678,23 @@
         col = mix(col, target, skinMask * uSkinSmooth * 0.88);
       }
 
-      // 1b. 中性灰匀光影（纯亮度通道抹平局部斑驳起伏，绝不改肤色与毛孔）
-      if (uNeutralGray > 0.001 && skinMask > 0.004) {
+      // 1b. 中性灰匀光影 & 1b2. 局部肤色匀净（共用 wide 采样，零全局偏色）
+      if ((uNeutralGray > 0.001 || uSkinEven > 0.001) && skinMask > 0.004) {
         float rWide = max(uTexel.x * 3.5, uFaceRadius * 0.055);
         vec3 wide = bilatRing(vUv, col, rWide, 0.14);
-        float dY = (luma(wide) - luma(col)) * skinMask * uNeutralGray * 0.62;
-        col = clamp(col + vec3(dY), vec3(0.0), vec3(1.0));
+        float wY = luma(wide);
+        float cY = luma(col);
+        if (uNeutralGray > 0.001) {
+          float dY = (wY - cY) * skinMask * uNeutralGray * 0.62;
+          col = clamp(col + vec3(dY), vec3(0.0), vec3(1.0));
+          cY = luma(col);
+        }
+        if (uSkinEven > 0.001) {
+          vec3 colChr = col - vec3(cY);
+          vec3 wideChr = wide - vec3(wY);
+          vec3 targetChr = mix(colChr, wideChr, skinMask * uSkinEven * 0.58);
+          col = clamp(vec3(cY) + targetChr, vec3(0.0), vec3(1.0));
+        }
       }
 
       // 1c. 3D 立体光影 + 立体鼻梁光影（纯明暗塑形，零色偏）
@@ -1772,6 +1846,7 @@
       this.fboH = 0;
       this.srcW = 0;
       this.srcH = 0;
+      this.hasMask = false;
       this._uWarpA = new Float32Array(MAX_WARPS * 4);
       this._uWarpB = new Float32Array(MAX_WARPS * 4);
       this._uSpots = new Float32Array(MAX_SPOTS * 4);
@@ -1825,6 +1900,7 @@
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
 
       const empty = makeCanvas(4, 4);
+      this.hasMask = !!(mask1Canvas || mask2Canvas);
       gl.bindTexture(gl.TEXTURE_2D, this.texMask1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask1Canvas || empty);
       gl.bindTexture(gl.TEXTURE_2D, this.texMask2);
@@ -1840,14 +1916,15 @@
       const showOriginal = !!opts.original;
       const poses = opts.poses || [];
       const bodyParams = normParams(opts.bodyParams || {});
+      const manualWarps = (!showOriginal && opts.manualWarps) ? opts.manualWarps : [];
       const blemishes = (!showOriginal && opts.blemishes) ? opts.blemishes : [];
       const w = this.srcW, h = this.srcH;
       const aspect = w / Math.max(1, h);
 
       let warps = [];
       let legStretch = { yTop: 0.5, yBot: 0.95, strength: 0, active: 0 };
-      if (!showOriginal && ((faces && faces.length) || (poses && poses.length))) {
-        const compiled = buildWarpPrimitives(faces, paramsForFace, w, h, poses, bodyParams);
+      if (!showOriginal && ((faces && faces.length) || (poses && poses.length) || manualWarps.length)) {
+        const compiled = buildWarpPrimitives(faces, paramsForFace, w, h, poses, bodyParams, manualWarps);
         warps = compiled.warps;
         legStretch = compiled.legStretch;
       }
@@ -1862,6 +1939,7 @@
         this._uWarpA[i * 4 + 3] = wp.mode;
         this._uWarpB[i * 4] = wp.vx;
         this._uWarpB[i * 4 + 1] = wp.vy;
+        this._uWarpB[i * 4 + 2] = wp.manual ? 1.0 : 0.0;
       }
 
       gl.bindVertexArray(this.vao);
@@ -1875,12 +1953,20 @@
       gl.uniform4fv(gl.getUniformLocation(this.progWarp, 'uWarpA'), this._uWarpA);
       gl.uniform4fv(gl.getUniformLocation(this.progWarp, 'uWarpB'), this._uWarpB);
       gl.uniform4f(gl.getUniformLocation(this.progWarp, 'uLegStretch'), legStretch.yTop, legStretch.yBot, legStretch.strength, legStretch.active);
+      gl.uniform1f(gl.getUniformLocation(this.progWarp, 'uBgProtect'), showOriginal ? 0 : (bodyParams.bgProtect / 100));
+      gl.uniform1f(gl.getUniformLocation(this.progWarp, 'uHasFgMask'), this.hasMask ? 1.0 : 0.0);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.texSrc);
       gl.uniform1i(gl.getUniformLocation(this.progWarp, 'uSource'), 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.texMask1);
+      gl.uniform1i(gl.getUniformLocation(this.progWarp, 'uMask1'), 1);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, this.texMask2);
+      gl.uniform1i(gl.getUniformLocation(this.progWarp, 'uMask2'), 2);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-      let avgSmooth = 0, avgNeutral = 0, avg3D = 0, avgNoseB = 0, avgKeep = 0;
+      let avgSmooth = 0, avgNeutral = 0, avgSkinEven = 0, avg3D = 0, avgNoseB = 0, avgKeep = 0;
       let avgDark = 0, avgNaso = 0, avgFh = 0, avgNk = 0;
       let avgShine = 0, avgEye = 0, avgRedEye = 0, avgTeeth = 0, avgBlemish = 0, avgSens = 0, avgFw = 0.25;
       if (!showOriginal && faces && faces.length) {
@@ -1889,6 +1975,7 @@
           const p = normParams(paramsForFace(fi));
           avgSmooth += p.skinSmooth;
           avgNeutral += p.neutralGray;
+          avgSkinEven += p.skinEven;
           avg3D += p.face3D;
           avgNoseB += p.noseBridge;
           avgKeep += p.textureKeep;
@@ -1905,7 +1992,7 @@
           sumW += faces[fi].faceWidth;
         }
         const n = faces.length;
-        avgSmooth /= n; avgNeutral /= n; avg3D /= n; avgNoseB /= n; avgKeep /= n;
+        avgSmooth /= n; avgNeutral /= n; avgSkinEven /= n; avg3D /= n; avgNoseB /= n; avgKeep /= n;
         avgDark /= n; avgNaso /= n; avgFh /= n; avgNk /= n;
         avgShine /= n; avgEye /= n; avgRedEye /= n; avgTeeth /= n; avgBlemish /= n; avgSens /= n; avgFw = sumW / n;
       } else {
@@ -1940,6 +2027,7 @@
       gl.uniform4fv(gl.getUniformLocation(this.progRetouch, 'uSpots'), this._uSpots);
       gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uSkinSmooth'), showOriginal ? 0 : avgSmooth / 100);
       gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uNeutralGray'), showOriginal ? 0 : avgNeutral / 100);
+      gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uSkinEven'), showOriginal ? 0 : avgSkinEven / 100);
       gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uFace3D'), showOriginal ? 0 : avg3D / 100);
       gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uNoseBridge'), showOriginal ? 0 : avgNoseB / 100);
       gl.uniform1f(gl.getUniformLocation(this.progRetouch, 'uBodySkinSmooth'), showOriginal ? 0 : bodyParams.bodySkinSmooth / 100);
@@ -2003,6 +2091,7 @@
         poses: o.poses || [],
         bodyParams: o.bodyParams || {},
         blemishes: o.blemishes || [],
+        manualWarps: o.manualWarps || [],
       });
       return { dataUrl: r.toDataUrl('image/png'), legStretch: info && info.legStretch };
     } finally {
