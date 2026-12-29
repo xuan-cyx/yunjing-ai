@@ -259,6 +259,7 @@
   // 主进程扩窗后发来球心在窗口内的坐标(cx,cy)和菜单侧向；收起时窗口已复原
   const MENU_ITEMS = [
     { id: 'hub',     ico: 'brand',    label: '控制台',   act: () => window.yunjing.toggleHub() },
+    { id: 'portrait', ico: 'portrait', label: '人像精修', act: () => { window.yunjing.openCard('portrait'); window.yunjing.ballMenu(false); } },
     // 唯一的锁：锁定=布局冻结+鼠标穿透PS；未锁定=随时可拖动缩放（布局编辑模式已退役）
     { id: 'pass',    ico: 'lock',      label: '锁定', toggle: true, act: () => window.yunjing.setConfig({ locked: !st.pass }) },
     { id: 'settings', ico: 'settings', label: '设置',     act: () => { window.yunjing.openCard('settings'); window.yunjing.ballMenu(false); } },

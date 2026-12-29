@@ -205,13 +205,15 @@
   #libCats { display: flex; gap: 5px; flex: none; overflow-x: auto; overflow-y: hidden; padding-bottom: 1px; scrollbar-width: none; }
   #libCats::-webkit-scrollbar { display: none; }
   .libcat {
-    flex: none; height: 23px; padding: 0 8px; border-radius: 8px;
+    flex: none; height: 24px; padding: 0 8px; border-radius: 8px;
     border: 1px solid transparent; background: var(--btn-bg); color: var(--text-dim);
-    font-size: 10px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px;
   }
   .libcat:hover { background: var(--btn-bg-hover); color: var(--text); }
   .libcat.cur { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
-  .libcat .n { opacity: .62; font-size: 9px; }
+  .libcat.col { border-color: rgba(251,191,36,0.28); }
+  .libcat.col.cur { border-color: rgba(251,191,36,0.62); color: #fde68a; background: rgba(251,191,36,0.14); }
+  .libcat .n { opacity: .68; font-size: 10px; }
   #libList { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
   #libList::-webkit-scrollbar { width: 5px; }
   #libList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 3px; }
@@ -221,13 +223,13 @@
     background: var(--btn-bg); color: var(--text); cursor: pointer; min-width: 0;
   }
   .libitem:hover { background: var(--btn-bg-hover); }
-  .libitem .t { font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .libitem .m { font-size: 9px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .libempty { font-size: 10.5px; color: var(--text-dim); padding: 10px 4px; text-align: center; line-height: 1.5; }
+  .libitem .t { font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .libitem .m { font-size: 10.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .libempty { font-size: 11px; color: var(--text-dim); padding: 10px 4px; text-align: center; line-height: 1.5; }
   #libProg { flex: none; height: 2px; border-radius: 2px; background: rgba(255,255,255,0.08); overflow: hidden; display: none; }
   #libProg.on { display: block; }
   #libProg i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }
-  #libFoot { flex: none; display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: var(--text-dim); min-height: 14px; }
+  #libFoot { flex: none; display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--text-dim); min-height: 16px; }
   #libStatus { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #libStatus.err { color: var(--err); }
   #libStatus.ok { color: var(--accent-text); }
@@ -706,10 +708,18 @@
   }
   function libFiltered() {
     const prompts = (LIB.cache && LIB.cache.prompts) || [];
+    const cols = (LIB.cache && LIB.cache.collections) || [];
     const q = LIB.search.trim().toLowerCase();
     const cat = LIB.selectedCat;
+    let colIds = null;
+    if (cat.startsWith('col:')) {
+      const col = cols.find((c) => ('col:' + c.id) === cat);
+      colIds = new Set(col ? (col.ids || []).map(String) : []);
+    }
     return prompts.filter((p) => {
-      if (cat !== 'all' && p.key !== cat) return false;
+      if (cat === 'private' && !p.private) return false;
+      else if (colIds && !colIds.has(String(p.id))) return false;
+      else if (cat !== 'all' && cat !== 'private' && !colIds && p.key !== cat) return false;
       if (!q) return true;
       const hay = ((p.name || '') + ' ' + (p.category || '') + ' ' + (p.group || '') + ' ' + (p.summary || '') + ' ' + (p.creator || '') + ' ' + (p.body || '')).toLowerCase();
       return hay.includes(q);
@@ -721,14 +731,20 @@
     box.innerHTML = '';
     if (!libHasCache()) return;
     const cats = LIB.cache.categories || [];
+    const cols = LIB.cache.collections || [];
     const prompts = LIB.cache.prompts || [];
-    if (LIB.selectedCat !== 'all' && !cats.some((c) => c.key === LIB.selectedCat)) LIB.selectedCat = 'all';
+    const privCnt = prompts.filter((p) => p.private).length;
+    const valid = LIB.selectedCat === 'all'
+      || (LIB.selectedCat === 'private' && privCnt > 0)
+      || (LIB.selectedCat.startsWith('col:') && cols.some((c) => ('col:' + c.id) === LIB.selectedCat))
+      || cats.some((c) => c.key === LIB.selectedCat);
+    if (!valid) LIB.selectedCat = 'all';
     const nameCount = {};
     for (const c of cats) nameCount[c.name] = (nameCount[c.name] || 0) + 1;
-    const mk = (key, label, count) => {
+    const mk = (key, label, count, extraCls) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'libcat' + (LIB.selectedCat === key ? ' cur' : '');
+      b.className = 'libcat' + (extraCls ? ' ' + extraCls : '') + (LIB.selectedCat === key ? ' cur' : '');
       b.setAttribute('data-pass', '');
       b.tabIndex = -1;
       const s1 = document.createElement('span'); s1.textContent = label;
@@ -739,6 +755,10 @@
       box.appendChild(b);
     };
     mk('all', '全部', prompts.length);
+    if (privCnt > 0) mk('private', '我的私有', privCnt, 'col');
+    for (const col of cols) {
+      if (col && col.id) mk('col:' + col.id, '合集·' + col.name, (col.ids || []).length, 'col');
+    }
     for (const c of cats) {
       const label = (nameCount[c.name] > 1) ? ((c.group || '') + '·' + c.name) : c.name;
       mk(c.key, label, c.count || 0);
@@ -810,10 +830,14 @@
     } else if (libHasCache()) {
       const total = (LIB.cache.prompts || []).length;
       const cats = (LIB.cache.categories || []).length;
-      msg = '自动同步：开 · ' + total + ' 条/' + cats + ' 类';
-      if (LIB.cache.checkedAt) msg += ' · 检查 ' + libFmtTime(LIB.cache.checkedAt);
-      if (LIB.cache.siteGeneratedAt) detail = '网站数据：' + String(LIB.cache.siteGeneratedAt).slice(0, 16);
-      cls = 'ok';
+      const cols = (LIB.cache.collections || []).length;
+      const priv = (LIB.cache.privateCount != null) ? LIB.cache.privateCount : (LIB.cache.prompts || []).filter((x) => x.private).length;
+      const pl = LIB.cache.plib || {};
+      const dirTxt = pl.dirty ? '待上传' : (pl.lastSync ? '双向已同步' : '已同步');
+      msg = dirTxt + ' · ' + total + '条/' + cats + '类' + (cols ? '/' + cols + '合集' : '') + (priv ? '/私' + priv : '');
+      if (LIB.cache.checkedAt) detail = '最近检查：' + libFmtTime(LIB.cache.checkedAt);
+      if (LIB.cache.siteGeneratedAt) detail += (detail ? ' · ' : '') + '网站：' + String(LIB.cache.siteGeneratedAt).slice(0, 16);
+      cls = pl.dirty ? '' : 'ok';
     } else {
       msg = LIB.connected ? '自动同步：开 · 等待首次同步…' : '自动同步：关 · 登录后自动同步';
     }

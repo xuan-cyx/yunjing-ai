@@ -18,7 +18,7 @@ const BALL_VIS = 72;                // 云景方形图标可见边长（与 ball
 const BALL_HALF = BALL_VIS / 2;
 const EDGE_GAP = 10;                // 屏幕工作区呼吸边距（DIP，卡片/球贴边统一留 10px 缝）
 const TILE_GAP = 6;                 // 卡片边缘磁吸贴边缝隙（DIP，6px 紧紧贴在一起，但不融合堆叠）
-const HUB_W = 420, HUB_H = 480;    // 主面板基准尺寸（4列网格）
+const HUB_W = 420, HUB_H = 588;    // 主面板基准尺寸（4×4 分组网格 + 更多折叠一屏完整显示）
 
 let ballWin = null;
 let hubWin = null;
@@ -3075,7 +3075,7 @@ function tidyWorkbench() {
   const defs = [
     { key: 'flow', label: '生图', ids: ['prompt-box', 'ai-gen', 'refs', 'gen', 'progress', 'logs'] },
     { key: 'post', label: '回图', ids: ['align', 'colorcal', 'anti', 'autofix', 'batchall'] },
-    { key: 'tools', label: '工具', ids: ['prompts', 'qpresets', 'settings', 'lock'] },
+    { key: 'tools', label: '工具', ids: ['prompts', 'fav', 'qpresets', 'chat', 'settings', 'lock', 'layout', 'statement'] },
     { key: 'pro', label: '专业', ids: ['fx', 'composite', 'relight', 'glow', 'forge', 'comfy'] },
   ];
   const used = new Set();

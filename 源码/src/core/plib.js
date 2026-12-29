@@ -127,12 +127,51 @@ function plibSave() {
 }
 // 退出前把防抖等待中的保存立刻落盘（0905审计采纳：最后300ms的改动不再丢）
 app.on('before-quit', () => { clearTimeout(plibTimer); plibWriteNow(); });
+function stampLocalEdits(prev, next) {
+  const now = Date.now();
+  const prevG = new Map(((prev && prev.groups) || []).map((g) => [g.id, g]));
+  const prevP = new Map(((prev && prev.prompts) || []).map((p) => [p.id, p]));
+  const nextGIds = new Set((next.groups || []).map((g) => g.id));
+  const delGroups = Array.isArray(next.deletedGroups) ? next.deletedGroups.slice(-120) : ((prev && Array.isArray(prev.deletedGroups)) ? prev.deletedGroups.slice(-120) : []);
+  const delGMap = new Map(delGroups.map((d) => [d.id, Number(d.at) || 0]));
+
+  for (const g of (next.groups || [])) {
+    if (!g || !g.id) continue;
+    const og = prevG.get(g.id);
+    if (!og || og.name !== g.name || (og.icon || '') !== (g.icon || '')) g.updatedAt = now;
+    else if (!g.updatedAt) g.updatedAt = og.updatedAt || now;
+    delGMap.delete(g.id);
+  }
+  for (const [id] of prevG.entries()) {
+    if (!nextGIds.has(id)) delGMap.set(id, now);
+  }
+  next.deletedGroups = Array.from(delGMap.entries()).map(([id, at]) => ({ id, at })).slice(-120);
+
+  for (const p of (next.prompts || [])) {
+    if (!p || !p.id) continue;
+    const op = prevP.get(p.id);
+    if (!op || op.name !== p.name || op.text !== p.text || op.group !== p.group || !!op.fav !== !!p.fav || (op.favOrder ?? null) !== (p.favOrder ?? null)) {
+      p.updatedAt = now;
+    } else if (!p.updatedAt) {
+      p.updatedAt = op.updatedAt || p.ts || now;
+    }
+  }
+  if (Array.isArray(next.trash)) {
+    for (const t of next.trash) {
+      if (t && t.id && !t.delTs) t.delTs = now;
+    }
+  }
+}
+
 ipcMain.handle('plib-get', () => plibLoad());
 ipcMain.handle('plib-set', (_e, lib) => {
   if (lib && Array.isArray(lib.groups) && Array.isArray(lib.prompts)) {
+    const prev = plibCache;
+    stampLocalEdits(prev, lib);
     plibCache = lib;
     plibSave();
     ctx.broadcast('plib-changed', plibCache);   // 多开卡片时同步
+    try { if (ctx.siteLibSchedulePush) ctx.siteLibSchedulePush('plib-set'); } catch {}
   }
   return plibCache;
 });
@@ -173,6 +212,7 @@ ipcMain.handle('plib-import', async (_e, groupId) => {
   }
   plibSave();
   ctx.broadcast('plib-changed', lib);
+  try { if (ctx.siteLibSchedulePush) ctx.siteLibSchedulePush('plib-import'); } catch {}
   return { ok: true, added };
 });
 
@@ -217,6 +257,7 @@ ipcMain.handle('plib-restore-trash', () => {
   seedFactoryPrompts(lib);
   plibSave();
   ctx.broadcast('plib-changed', lib);
+  try { if (ctx.siteLibSchedulePush) ctx.siteLibSchedulePush('plib-restore'); } catch {}
   if (dropped) { try { fs.appendFileSync(ctx.glassLogPath(), new Date().toISOString() + ' [plib] 恢复内置词条时去掉同文本副本 ' + dropped + ' 条\n'); } catch {} }
   return { ok: true, restored: n - skipped, skipped };
 });
@@ -224,3 +265,9 @@ ipcMain.handle('plib-restore-trash', () => {
 ctx.plibLoad = plibLoad;
 ctx.plibSave = plibSave;
 ctx.flushPlib = plibWriteNow;   // 系统关机路径手动同步落盘
+ctx.plibReplaceFromSync = (nextLib) => {
+  if (!nextLib || !Array.isArray(nextLib.groups) || !Array.isArray(nextLib.prompts)) return;
+  plibCache = nextLib;
+  plibWriteNow();
+  try { ctx.broadcast('plib-changed', plibCache); } catch {}
+};

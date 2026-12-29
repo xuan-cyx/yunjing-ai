@@ -12,10 +12,11 @@ const crypto = require('crypto');
 const ctx = require('./ctx');
 
 const DEFAULT_BASE = 'https://tool.yunjing0810.xyz';
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 const AUTO_INTERVAL_MS = 15 * 60 * 1000;
 const MIN_REOPEN_CHECK_MS = 15000;
 const SLOW_DELAY_MS = 130;
+const PLIB_PUSH_DEBOUNCE_MS = 1200;
 
 const cachePath = () => path.join(app.getPath('userData'), 'yunjing-site-library.json');
 
@@ -24,9 +25,14 @@ let cacheLoaded = false;
 let syncRunning = false;
 let syncQueued = false;
 let syncTimer = null;
+let plibPushTimer = null;
+let plibSyncRunning = false;
 let lastRunAt = 0;
 let lastAuthExpired = false;
 let lastProgress = { phase: 'idle', done: 0, total: 0, message: '', updated: false, connected: false, authExpired: false };
+
+const isFactoryId = (id) => /^factory_/.test(String(id || ''));
+const normText = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
 function dlog(msg) { try { ctx.dlog('[site-lib] ' + msg); } catch {} }
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -39,7 +45,12 @@ function userErr(msg) {
 }
 
 function ensureCfg() {
-  if (!ctx.config) return { base: DEFAULT_BASE, token: '', name: '', uid: '', lastCheck: 0 };
+  if (!ctx.config) {
+    return {
+      base: DEFAULT_BASE, token: '', name: '', uid: '', lastCheck: 0,
+      plibRevision: 0, plibLastSync: 0, plibDirection: '', plibDirty: false, plibError: '', plibStats: null,
+    };
+  }
   if (!ctx.config.siteLib || typeof ctx.config.siteLib !== 'object') {
     ctx.config.siteLib = { base: DEFAULT_BASE, token: '', name: '', uid: '', lastCheck: 0 };
   }
@@ -49,6 +60,12 @@ function ensureCfg() {
   if (typeof s.name !== 'string') s.name = '';
   if (typeof s.uid !== 'string') s.uid = '';
   if (typeof s.lastCheck !== 'number') s.lastCheck = Number(s.lastCheck) || 0;
+  if (typeof s.plibRevision !== 'number') s.plibRevision = Number(s.plibRevision) || 0;
+  if (typeof s.plibLastSync !== 'number') s.plibLastSync = Number(s.plibLastSync) || 0;
+  if (typeof s.plibDirection !== 'string') s.plibDirection = '';
+  s.plibDirty = !!s.plibDirty;
+  if (typeof s.plibError !== 'string') s.plibError = '';
+  if (!s.plibStats || typeof s.plibStats !== 'object') s.plibStats = null;
   return s;
 }
 
@@ -156,7 +173,11 @@ function loadCache() {
   try {
     if (fs.existsSync(cachePath())) {
       const j = JSON.parse(fs.readFileSync(cachePath(), 'utf8'));
-      if (j && j.version === CACHE_VERSION && Array.isArray(j.prompts) && Array.isArray(j.categories)) cacheMem = j;
+      if (j && (j.version === CACHE_VERSION || j.version === 1) && Array.isArray(j.prompts) && Array.isArray(j.categories)) {
+        if (!Array.isArray(j.collections)) j.collections = [];
+        j.version = CACHE_VERSION;
+        cacheMem = j;
+      }
     }
   } catch { cacheMem = null; }
   return cacheMem;
@@ -258,6 +279,10 @@ function currentView(includePrompts) {
   const s = ensureCfg();
   const c = loadCache();
   const sameAccount = !!(c && (!c.uid || !s.uid || c.uid === s.uid));
+  const prompts = c && sameAccount ? c.prompts : [];
+  const privateCount = prompts.filter((p) => p.private).length;
+  const publicCount = prompts.length - privateCount;
+  const collections = c && sameAccount && Array.isArray(c.collections) ? c.collections : [];
   const out = {
     connected: !!s.token,
     authExpired: lastAuthExpired,
@@ -268,11 +293,318 @@ function currentView(includePrompts) {
     syncedAt: (c && c.syncedAt) || 0,
     checkedAt: (c && c.checkedAt) || 0,
     categories: c && sameAccount ? c.categories : [],
-    promptCount: c && sameAccount ? c.prompts.length : 0,
+    collections,
+    promptCount: prompts.length,
+    publicCount,
+    privateCount,
+    plib: {
+      revision: s.plibRevision || 0,
+      lastSync: s.plibLastSync || 0,
+      direction: s.plibDirection || '',
+      dirty: !!s.plibDirty,
+      error: s.plibError || '',
+      syncing: plibSyncRunning,
+      stats: s.plibStats || null,
+    },
     progress: lastProgress,
   };
-  if (includePrompts) out.prompts = c && sameAccount ? c.prompts : [];
+  if (includePrompts) out.prompts = prompts;
   return out;
+}
+
+// ---------- 本地提示词库（分类/词条/甄选/回收站）双向合并与同步 ----------
+function buildLocalPlibSnapshot(lib) {
+  const groups = ((lib && lib.groups) || []).filter((g) => g && g.id).map((g, i) => ({
+    id: String(g.id),
+    name: String(g.name || g.id).slice(0, 40),
+    icon: g.icon ? String(g.icon).slice(0, 40) : '',
+    order: i,
+    updatedAt: Number(g.updatedAt) || 0,
+  }));
+  const deletedGroups = ((lib && lib.deletedGroups) || []).filter((d) => d && d.id).map((d) => ({
+    id: String(d.id),
+    at: Number(d.at) || 0,
+  })).slice(-120);
+  const prompts = [];
+  const factoryOverrides = {};
+  for (const p of ((lib && lib.prompts) || [])) {
+    if (!p || !p.id) continue;
+    if (isFactoryId(p.id)) {
+      if (p.fav || p.favOrder != null || p.group) {
+        factoryOverrides[String(p.id)] = {
+          fav: !!p.fav,
+          favOrder: p.favOrder != null ? Number(p.favOrder) : null,
+          group: String(p.group || 'other'),
+          updatedAt: Number(p.updatedAt) || 0,
+        };
+      }
+      continue;
+    }
+    if (!p.text) continue;
+    prompts.push({
+      id: String(p.id),
+      name: String(p.name || '未命名').slice(0, 120),
+      text: String(p.text).slice(0, 100000),
+      group: String(p.group || 'other'),
+      fav: !!p.fav,
+      favOrder: p.favOrder != null ? Number(p.favOrder) : null,
+      forge: !!p.forge,
+      presetName: p.presetName ? String(p.presetName) : '',
+      ts: Number(p.ts) || 0,
+      updatedAt: Number(p.updatedAt) || Number(p.ts) || 0,
+    });
+  }
+  const trash = ((lib && lib.trash) || []).filter((t) => t && t.id).map((t) => ({
+    id: String(t.id),
+    at: Number(t.delTs || t.at) || 0,
+  })).slice(-300);
+  const favs = prompts.filter((p) => p.fav).length + Object.values(factoryOverrides).filter((o) => o && o.fav).length;
+  return {
+    version: 1,
+    groups,
+    deletedGroups,
+    prompts,
+    factoryOverrides,
+    trash,
+    updatedAt: Date.now(),
+    _stats: { groups: groups.length, prompts: prompts.length, favs },
+  };
+}
+
+function stableSnapSig(snap) {
+  if (!snap || typeof snap !== 'object') return '';
+  return sha1(JSON.stringify({
+    g: (snap.groups || []).map((g) => [g.id, g.name, g.icon || '', g.updatedAt || 0]),
+    dg: (snap.deletedGroups || []).map((d) => [d.id, d.at || 0]),
+    p: (snap.prompts || []).map((p) => [p.id, p.name, p.text, p.group, !!p.fav, p.favOrder ?? null, p.updatedAt || 0]).sort((a, b) => a[0].localeCompare(b[0])),
+    f: Object.keys(snap.factoryOverrides || {}).sort().map((k) => {
+      const o = snap.factoryOverrides[k];
+      return [k, !!o.fav, o.favOrder ?? null, o.group || '', o.updatedAt || 0];
+    }),
+    t: (snap.trash || []).map((t) => [t.id, t.at || 0]).sort((a, b) => a[0].localeCompare(b[0])),
+  }));
+}
+
+function mergePlibWithRemote(localLib, remoteSnap) {
+  const local = localLib || { groups: [], prompts: [], trash: [], deletedGroups: [] };
+  const localSnap = buildLocalPlibSnapshot(local);
+  const rem = (remoteSnap && typeof remoteSnap === 'object') ? remoteSnap : null;
+  if (!rem || (!Array.isArray(rem.groups) && !Array.isArray(rem.prompts))) {
+    return {
+      changedLocal: false,
+      changedRemote: true,
+      direction: 'push',
+      mergedLib: local,
+      mergedSnap: Object.assign({}, localSnap, { _stats: undefined }),
+      stats: localSnap._stats,
+    };
+  }
+
+  // 1) Merge deleted group tombstones
+  const delG = new Map();
+  for (const d of (localSnap.deletedGroups || [])) if (d && d.id) delG.set(d.id, Math.max(delG.get(d.id) || 0, Number(d.at) || 0));
+  for (const d of (rem.deletedGroups || [])) if (d && d.id) delG.set(d.id, Math.max(delG.get(d.id) || 0, Number(d.at) || 0));
+
+  // 2) Merge groups (union + newest updatedAt wins; respect newer tombstone)
+  const gMap = new Map();
+  const orderHints = new Map();
+  const addGroup = (g, fallbackIdx) => {
+    if (!g || !g.id) return;
+    const id = String(g.id);
+    const upd = Number(g.updatedAt) || 0;
+    const dt = delG.get(id) || 0;
+    if (dt > upd && dt > 0) return;
+    if (dt > 0 && upd >= dt) delG.delete(id);
+    const prev = gMap.get(id);
+    if (!prev || upd > (Number(prev.updatedAt) || 0)) {
+      gMap.set(id, { id, name: String(g.name || id).slice(0, 40), icon: g.icon ? String(g.icon) : undefined, updatedAt: upd });
+      if (!orderHints.has(id)) orderHints.set(id, g.order != null ? Number(g.order) : fallbackIdx);
+    }
+  };
+  (localSnap.groups || []).forEach((g, i) => addGroup(g, i));
+  (rem.groups || []).forEach((g, i) => addGroup(g, 1000 + i));
+  const mergedGroups = Array.from(gMap.values()).sort((a, b) => (orderHints.get(a.id) ?? 9999) - (orderHints.get(b.id) ?? 9999));
+  if (!mergedGroups.length) mergedGroups.push({ id: 'other', name: '其他', icon: 'other', updatedAt: Date.now() });
+  const validGroupIds = new Set(mergedGroups.map((g) => g.id));
+  const fallbackGroup = validGroupIds.has('other') ? 'other' : mergedGroups[0].id;
+
+  // 3) Merge trash tombstones (keep existing local full trash object metadata when available)
+  const localTrashById = new Map(((local.trash) || []).filter((t) => t && t.id).map((t) => [String(t.id), t]));
+  const trashAt = new Map();
+  for (const t of (localSnap.trash || [])) if (t && t.id) trashAt.set(String(t.id), Math.max(trashAt.get(String(t.id)) || 0, Number(t.at) || 0));
+  for (const t of (rem.trash || [])) if (t && t.id) trashAt.set(String(t.id), Math.max(trashAt.get(String(t.id)) || 0, Number(t.at) || 0));
+
+  // 4) Merge user prompts (union + newest updatedAt wins; tombstone wins if newer)
+  const pMap = new Map();
+  const addPrompt = (p) => {
+    if (!p || !p.id || !p.text || isFactoryId(p.id)) return;
+    const id = String(p.id);
+    const upd = Number(p.updatedAt) || Number(p.ts) || 0;
+    const dt = trashAt.get(id) || 0;
+    if (dt > upd && dt > 0) return;
+    if (dt > 0 && upd >= dt) trashAt.delete(id);
+    const prev = pMap.get(id);
+    if (!prev || upd > (Number(prev.updatedAt) || Number(prev.ts) || 0)) {
+      const grp = validGroupIds.has(p.group) ? String(p.group) : fallbackGroup;
+      const obj = {
+        id,
+        name: String(p.name || '未命名').slice(0, 120),
+        text: String(p.text),
+        group: grp,
+        fav: !!p.fav,
+        ts: Number(p.ts) || upd || Date.now(),
+        updatedAt: upd || Number(p.ts) || Date.now(),
+      };
+      if (p.favOrder != null) obj.favOrder = Number(p.favOrder);
+      if (p.forge) obj.forge = true;
+      if (p.presetName) obj.presetName = String(p.presetName);
+      pMap.set(id, obj);
+    }
+  };
+  (localSnap.prompts || []).forEach(addPrompt);
+  (rem.prompts || []).forEach(addPrompt);
+
+  // 5) Preserve local factory prompts and merge factoryOverrides
+  const factoryPrompts = ((local.prompts) || []).filter((p) => p && isFactoryId(p.id));
+  const remFac = (rem.factoryOverrides && typeof rem.factoryOverrides === 'object') ? rem.factoryOverrides : {};
+  const locFac = localSnap.factoryOverrides || {};
+  const mergedFacMap = new Map(factoryPrompts.map((p) => [String(p.id), Object.assign({}, p)]));
+  for (const fid of new Set([...Object.keys(locFac), ...Object.keys(remFac)])) {
+    const dt = trashAt.get(fid) || 0;
+    const lo = locFac[fid];
+    const ro = remFac[fid];
+    const lUpd = lo ? (Number(lo.updatedAt) || 0) : -1;
+    const rUpd = ro ? (Number(ro.updatedAt) || 0) : -1;
+    const win = rUpd > lUpd ? ro : lo;
+    const winUpd = Math.max(lUpd, rUpd);
+    if (dt > winUpd && dt > 0) { mergedFacMap.delete(fid); continue; }
+    const fp = mergedFacMap.get(fid);
+    if (fp && win) {
+      fp.fav = !!win.fav;
+      if (win.favOrder != null) fp.favOrder = Number(win.favOrder); else delete fp.favOrder;
+      if (win.group && validGroupIds.has(win.group)) fp.group = win.group;
+      fp.updatedAt = winUpd;
+    }
+  }
+
+  const mergedPrompts = Array.from(mergedFacMap.values()).concat(Array.from(pMap.values()));
+  const mergedTrash = Array.from(trashAt.entries()).slice(-300).map(([id, at]) => {
+    const full = localTrashById.get(id);
+    return full ? Object.assign({}, full, { delTs: at }) : { id, delTs: at };
+  });
+  const mergedDeletedGroups = Array.from(delG.entries()).slice(-120).map(([id, at]) => ({ id, at }));
+
+  const mergedLib = Object.assign({}, local, {
+    groups: mergedGroups,
+    deletedGroups: mergedDeletedGroups,
+    prompts: mergedPrompts,
+    trash: mergedTrash,
+    defGroupsV1: true,
+  });
+  const nextSnap = buildLocalPlibSnapshot(mergedLib);
+  const localSig = stableSnapSig(localSnap);
+  const remoteSig = stableSnapSig(rem);
+  const nextSig = stableSnapSig(nextSnap);
+  const changedLocal = nextSig !== localSig;
+  const changedRemote = nextSig !== remoteSig;
+  const direction = (changedLocal && changedRemote) ? 'both' : (changedLocal ? 'pull' : (changedRemote ? 'push' : 'same'));
+  return {
+    changedLocal,
+    changedRemote,
+    direction,
+    mergedLib,
+    mergedSnap: Object.assign({}, nextSnap, { _stats: undefined }),
+    stats: nextSnap._stats,
+  };
+}
+
+async function syncLocalPlibTwoWay(reason) {
+  const s = ensureCfg();
+  if (!s.token) return { ok: false, error: '请先登录云景提示词站' };
+  if (!ctx.plibLoad || !ctx.plibReplaceFromSync) return { ok: false, error: '本地词库尚未就绪' };
+  if (plibSyncRunning) return { ok: true, running: true };
+  plibSyncRunning = true;
+  const uidAtStart = s.uid || '';
+  const tokenAtStart = s.token;
+  try {
+    let lastErr = '';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await sleep(420 + attempt * 400);
+      const got = await ctx.siteApi('/api/workspace/personal', { method: 'GET', timeout: 25000 });
+      if (!got.ok) {
+        lastErr = got.error || '读取云端词库备份失败';
+        if (got.authExpired || !got.status || got.status >= 500) break;
+        continue;
+      }
+      if (ensureCfg().token !== tokenAtStart || (uidAtStart && ensureCfg().uid !== uidAtStart)) {
+        return { ok: false, error: '账号已切换' };
+      }
+      const doc = got.data && typeof got.data === 'object' ? got.data : {};
+      const revision = doc.revision;
+      const data = doc.data && typeof doc.data === 'object' ? doc.data : {};
+      const localLib = ctx.plibLoad();
+      const merged = mergePlibWithRemote(localLib, data.plugin_plib);
+      let nextRev = Number(revision) || 0;
+
+      if (merged.changedRemote) {
+        const nextData = Object.assign({}, data, { plugin_plib: merged.mergedSnap });
+        const put = await ctx.siteApi('/api/workspace/personal', {
+          method: 'PUT',
+          body: { expected_revision: revision, data: nextData },
+          timeout: 30000,
+        });
+        if (!put.ok) {
+          lastErr = put.error || '上传本地词库失败';
+          if (put.status === 409 || /冲突|revision|已更新|同时|变化/i.test(lastErr)) continue;
+          break;
+        }
+        nextRev = Number(put.data && put.data.revision) || (nextRev + 1);
+      }
+
+      if (merged.changedLocal) {
+        ctx.plibReplaceFromSync(merged.mergedLib);
+      }
+
+      const cur = ensureCfg();
+      cur.plibRevision = nextRev;
+      cur.plibLastSync = Date.now();
+      cur.plibDirection = merged.direction;
+      cur.plibDirty = false;
+      cur.plibError = '';
+      cur.plibStats = merged.stats;
+      flushCfg();
+      dlog('本地词库双向同步完成(' + reason + ')：方向=' + merged.direction + ' 分类=' + merged.stats.groups + ' 词条=' + merged.stats.prompts + ' 甄选=' + merged.stats.favs);
+      return { ok: true, direction: merged.direction, stats: merged.stats, revision: nextRev };
+    }
+    const cur = ensureCfg();
+    cur.plibError = lastErr || '双向同步失败';
+    cur.plibDirty = true;
+    flushCfg();
+    return { ok: false, error: cur.plibError };
+  } catch (e) {
+    const msg = friendlyNet(e);
+    const cur = ensureCfg();
+    cur.plibError = msg;
+    cur.plibDirty = true;
+    flushCfg();
+    return { ok: false, error: msg };
+  } finally {
+    plibSyncRunning = false;
+  }
+}
+
+function schedulePlibPush(reason) {
+  const s = ensureCfg();
+  if (!s.token) return;
+  s.plibDirty = true;
+  if (ctx.saveConfig) ctx.saveConfig();
+  clearTimeout(plibPushTimer);
+  plibPushTimer = setTimeout(() => {
+    void (async () => {
+      const r = await syncLocalPlibTwoWay(reason || 'local-edit');
+      emitProgress({ phase: r.ok ? 'done' : 'error', message: r.ok ? (r.direction === 'push' ? '本地改动已上传云端' : '双向同步完成') : (r.error || '上传失败'), plibOnly: true });
+    })();
+  }, PLIB_PUSH_DEBOUNCE_MS);
 }
 
 // ---------- 缓慢取正文（导出不可用时走这里） ----------
@@ -381,6 +713,13 @@ async function runSync(reason) {
       if (wsR.status === 200 && wsR.data && typeof wsR.data === 'object') wsData = wsR.data;
     } catch (e) { dlog('我的词库清单读取失败（不影响公开词库）：' + friendlyNet(e)); }
     const privateSummaries = wsData && Array.isArray(wsData.private_prompts) ? wsData.private_prompts : null;
+    const collections = wsData && Array.isArray(wsData.collections)
+      ? wsData.collections.map((c) => ({
+        id: String((c && c.id) || ''),
+        name: String((c && c.name) || '未命名合集').trim() || '未命名合集',
+        ids: Array.isArray(c && c.ids) ? c.ids.map(String) : [],
+      })).filter((c) => c.id)
+      : null;
     const privateSig = privateSummaries
       ? sha1(JSON.stringify(privateSummaries.map((p) => [p.id, p['名称'], p['分类名'], p['字数'], p.revision])))
       : '';
@@ -494,14 +833,27 @@ async function runSync(reason) {
       syncedAt: changed ? now : ((old && old.syncedAt) || now),
       checkedAt: now,
       categories,
+      collections: collections || (oldValid && Array.isArray(old.collections) ? old.collections : []),
       prompts,
     };
     saveCache(nextCache);
     lastAuthExpired = false;
+
+    // 同步本地分类 / 自建词条 / 甄选状态到云端并合并（双向同步）
+    let plibNote = '';
+    try {
+      const pr = await syncLocalPlibTwoWay(reason || 'site-sync');
+      if (pr && pr.ok) {
+        if (pr.direction === 'both') plibNote = ' · 本地已双向合并';
+        else if (pr.direction === 'pull') plibNote = ' · 已拉回云端本地库改动';
+        else if (pr.direction === 'push') plibNote = ' · 已上传本地库';
+      }
+    } catch {}
+
     const msg = changed
-      ? ('已同步 ' + prompts.length + ' 条 · ' + categories.length + ' 个分类' + syncNote)
-      : ('已是最新 · ' + prompts.length + ' 条 · ' + categories.length + ' 个分类');
-    emitProgress({ phase: 'done', done: prompts.length, total: prompts.length, updated: !!changed, message: msg, checkedAt: now });
+      ? ('已同步 ' + prompts.length + ' 条 · ' + categories.length + ' 个分类' + syncNote + plibNote)
+      : ('已是最新 · ' + prompts.length + ' 条 · ' + categories.length + ' 个分类' + plibNote);
+    emitProgress({ phase: 'done', done: prompts.length, total: prompts.length, updated: !!(changed || plibNote), message: msg, checkedAt: now });
     dlog((changed ? '更新完成' : '检查完成（无变化）') + '：' + prompts.length + ' 条 / ' + categories.length + ' 类 / 账号 ' + name + '(' + uid + ') / ' + (usedExport ? '整包导出' : (needPublic ? '逐条刷新' : '本地缓存') ) + ' / 来源 ' + reason);
     return { ok: true, updated: !!changed, count: prompts.length, categories: categories.length };
   } catch (e) {
@@ -587,6 +939,13 @@ function logout() {
   s.name = '';
   s.uid = '';
   s.lastCheck = 0;
+  s.plibRevision = 0;
+  s.plibLastSync = 0;
+  s.plibDirection = '';
+  s.plibDirty = false;
+  s.plibError = '';
+  s.plibStats = null;
+  clearTimeout(plibPushTimer);
   flushCfg();
   lastAuthExpired = false;
   syncQueued = false;
@@ -597,12 +956,106 @@ function logout() {
   return { ok: true };
 }
 
+// ---------- 本地 → 云端「我的词库」推送 & 云端 → 本地分类导入 ----------
+function guessPromptFmt(body) {
+  try { const v = JSON.parse(body); if (v && typeof v === 'object') return 'json'; } catch {}
+  return 'text';
+}
+
+async function pushPromptsToSite(payload) {
+  const rawItems = (payload && Array.isArray(payload.items)) ? payload.items : [];
+  if (!rawItems.length) return { ok: false, error: '没有可上传的提示词' };
+  const items = [];
+  for (const it of rawItems.slice(0, 200)) {
+    const body = String((it && (it.body ?? it.text)) || '').trim();
+    if (!body) continue;
+    items.push({
+      name: String((it && it.name) || '未命名').trim().slice(0, 160) || '未命名',
+      category: String((it && it.category) || '摄影与修图').trim().slice(0, 80) || '摄影与修图',
+      body: body.slice(0, 100000),
+      format: guessPromptFmt(body),
+    });
+  }
+  if (!items.length) return { ok: false, error: '提示词正文为空，未上传' };
+  const colName = String((payload && payload.collectionName) || items[0].category || '插件同步').trim().slice(0, 80);
+  const colId = (payload && payload.collectionId) ? String(payload.collectionId) : null;
+  const r = await ctx.siteApi('/api/workspace/private-prompts/import', {
+    method: 'POST',
+    body: { items, collection_id: colId, collection_name: colName },
+    timeout: 35000,
+  });
+  if (!r.ok) return { ok: false, error: r.error || '上传到我的词库失败', authExpired: !!r.authExpired };
+  if (!syncRunning) setImmediate(() => { void runSync('after-push'); });
+  else syncQueued = true;
+  return { ok: true, uploaded: items.length, collectionName: colName, data: r.data };
+}
+
+function importSiteToLocal(payload) {
+  if (!ctx.plibLoad || !ctx.plibSave) return { ok: false, error: '本地词库尚未就绪' };
+  const rawPrompts = (payload && Array.isArray(payload.prompts)) ? payload.prompts : [];
+  if (!rawPrompts.length) return { ok: false, error: '没有可导入的提示词' };
+  const lib = ctx.plibLoad();
+  const targetName = String((payload && payload.targetGroupName) || '').trim().slice(0, 40);
+  const createGroup = !!(payload && payload.createGroup);
+  let gid = 'other';
+
+  const findOrMakeGroup = (gname) => {
+    const clean = String(gname || '').trim().slice(0, 40);
+    if (!clean) return lib.groups.find((g) => g.id === 'other') ? 'other' : (lib.groups[0] ? lib.groups[0].id : 'other');
+    const ex = lib.groups.find((g) => g.name === clean);
+    if (ex) return ex.id;
+    const newId = 'site_' + sha1(clean).slice(0, 10);
+    if (!lib.groups.find((g) => g.id === newId)) {
+      lib.groups.push({ id: newId, name: clean, icon: 'cloud', updatedAt: Date.now() });
+    }
+    return newId;
+  };
+
+  if (createGroup && targetName) {
+    gid = findOrMakeGroup(targetName);
+  } else if (payload && payload.groupId && lib.groups.some((g) => g.id === payload.groupId)) {
+    gid = payload.groupId;
+  }
+
+  const existingTexts = new Set((lib.prompts || []).map((p) => normText(p.text)));
+  let added = 0, skipped = 0;
+  const now = Date.now();
+  for (const sp of rawPrompts) {
+    const text = String((sp && (sp.body ?? sp.text)) || '').trim();
+    if (!text) continue;
+    const nt = normText(text);
+    if (existingTexts.has(nt)) { skipped++; continue; }
+    const destGid = (createGroup && !targetName) ? findOrMakeGroup(sp.category || sp.group || '云端词库') : gid;
+    lib.prompts.push({
+      id: 'sp_' + sha1((sp.id || '') + ':' + nt).slice(0, 14),
+      name: String((sp && sp.name) || '未命名').trim().slice(0, 120) || '未命名',
+      text,
+      group: destGid,
+      fav: false,
+      ts: now + added,
+      updatedAt: now + added,
+      fromSite: true,
+    });
+    existingTexts.add(nt);
+    added++;
+  }
+  if (added > 0) {
+    ctx.plibSave();
+    try { ctx.broadcast('plib-changed', lib); } catch {}
+    schedulePlibPush('import-from-site');
+  }
+  return { ok: true, added, skipped, groupId: gid };
+}
+
 // ---------- IPC ----------
 ipcMain.handle('site-lib-get', () => currentView(true));
 ipcMain.handle('site-lib-status', () => currentView(false));
 ipcMain.handle('site-lib-login', (_e, payload) => login(payload || {}));
 ipcMain.handle('site-lib-logout', () => logout());
 ipcMain.handle('site-lib-sync', (_e, opts) => requestSync(opts || {}));
+ipcMain.handle('site-lib-sync-plib', () => syncLocalPlibTwoWay('manual-plib'));
+ipcMain.handle('site-lib-push-prompts', (_e, payload) => pushPromptsToSite(payload || {}));
+ipcMain.handle('site-lib-import-to-local', (_e, payload) => importSiteToLocal(payload || {}));
 ipcMain.handle('site-lib-open-site', async () => {
   const s = ensureCfg();
   try { await shell.openExternal(normalizeBase(s.base)); return { ok: true }; } catch (e) { return { ok: false, error: '打不开浏览器' }; }
@@ -650,6 +1103,8 @@ ctx.siteLibAutoStart = () => {
 };
 
 ctx.siteLibSyncNow = () => requestSync({ manual: true });
+ctx.siteLibSchedulePush = schedulePlibPush;
+ctx.mergePlibWithRemote = mergePlibWithRemote;
 
 // 给 AI 对话接入提示词站用：同一个登录态、同一套错误提示与 401 过期处理
 ctx.siteAuth = () => {

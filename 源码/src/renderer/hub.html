@@ -36,7 +36,8 @@
   }
   .hbtn:hover { background: var(--btn-bg-hover); }
   #btnClose { font-size: 15px; color: #fff; line-height: 1; }
-  #btnTidy { width: auto; padding: 0 9px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #fff; white-space: nowrap; }
+  #btnTidy, #btnStatement { width: auto; padding: 0 9px; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; color: #fff; white-space: nowrap; }
+  #btnStatement.open { background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-text); }
 
 
   /* 网格与气泡全部用vw定尺：窗口拉多窄，图标/文字/间距同步等比缩小，永远一排4个 */
@@ -44,19 +45,33 @@
     flex: 1; overflow-y: auto;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 2.85vw;
-    padding: 1.4vw 3.8vw 3.8vw;
+    gap: 2.3vw 2.85vw;
+    padding: 0.8vw 3.8vw 3.6vw;
     align-content: start;
   }
   #grid::-webkit-scrollbar { width: 0; }
+  .hub-sec {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 1.8vw;
+    font-size: 2.25vw; font-weight: 600; letter-spacing: 0.16vw;
+    color: var(--text-dim); opacity: 0.86;
+    padding-top: 1.1vw; margin-bottom: -0.6vw;
+  }
+  .hub-sec::after {
+    content: ''; flex: 1; height: 1px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.16), rgba(255,255,255,0.03));
+  }
+  .hub-sec.first { padding-top: 0.2vw; }
+  .hub-sec.hidden-pro { display: none; }
 
   /* ---------- 方形功能气泡（液态玻璃小方块，真模糊面板基底） ---------- */
   .bubble {
-    aspect-ratio: 1;
-    border-radius: 4.76vw;
+    position: relative;
+    aspect-ratio: 1.1;
+    border-radius: 4.4vw;
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
-    gap: 1.43vw;
+    gap: 1.25vw;
     cursor: grab;
     transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), background 0.2s;
   }
@@ -136,6 +151,7 @@
   <div id="head">
     <span class="title" title="点击气泡展开/收回 · 按住拖出可钉在任意位置"><span id="logoIco" class="yj-logo-chip"><img src="../yunjing-mark.png" alt="云景"></span><span>云景 AI · 控制台</span></span>
     <div class="sp"></div>
+    <div class="hbtn" id="btnStatement" title="使用说明、快捷键与授权许可">说明</div>
     <div class="hbtn" id="btnTidy" title="一键整理：把当前打开的卡片按生图 / 回图 / 工具分区摆开（不融合堆叠），并收起控制台">整理</div>
     <div class="hbtn" id="btnClose" title="收起控制台（软件继续后台运行，右键小球→控制台 可再次打开）">×</div>
   </div>
@@ -162,6 +178,13 @@
     window.yunjing.closeSelf();
   });
 
+  // ---------- 说明快捷入口（原气泡移至顶栏，保持 4×4 工整网格） ----------
+  const btnStatement = document.getElementById('btnStatement');
+  btnStatement.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.yunjing.openCard('statement');
+  });
+
   // ---------- 一键整理：把当前卡片按功能分区摆开（不融合堆叠），整理完自动收起控制台 ----------
   document.getElementById('btnTidy').addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -180,19 +203,26 @@
   // ---------- 气泡网格 + 拖出逻辑 ----------
   // 点击=原地打开卡片；拖动超过阈值=卡片跟手拖出，松手落位
   (async () => {
-    // 只显示实用入口：停用(玩梗/文档卡 retired)与伴生隐藏(hidden)不进控制台；"更多工具"专业项折叠
+    // 只显示实用入口：停用(retired)、伴生隐藏(hidden)与顶栏入口(hubHeader)不进网格；"更多工具"专业项折叠
     const allMods = await window.yunjing.getModules();
-    const mods = allMods.filter((m) => !m.hidden && !m.retired);
+    const mods = allMods.filter((m) => !m.hidden && !m.retired && !m.hubHeader);
     const proMods = mods.filter((m) => m.pro);
     const proEls = [];
     let proOpen = false;
     const bubbleById = {};
-    // 气泡手势=单例状态+一套全局监听（坑57）：原先每气泡各挂一份window级mousemove/mouseup
-    // 闭包，锁定模式下热区翻穿透会吞掉mouseup→那个气泡的pressed搁浅为true→之后点任意气泡，
-    // 全体mouseup监听齐响，搁浅的旧气泡跟着补发动作（实测症状：点卡牌气泡却切换了锁定）。
-    // 单例状态下新mousedown天然顶掉搁浅旧态，搁浅无从发生。
+    const GROUP_LABELS = {
+      create: '核心生图',
+      retouch: '修图后期',
+      flow: '流程控制',
+      tools: '词库效率',
+      pro_fx: '特效与光影',
+      pro_adv: '进阶与布局',
+    };
+    const GROUP_ORDER = ['create', 'retouch', 'flow', 'tools', 'pro_fx', 'pro_adv'];
+    // 单例手势状态（防穿透吞 mouseup 搁浅）
     let gest = null;   // { id, sx, sy, draggedOut }
-    mods.forEach((m) => {
+
+    const renderBubble = (m) => {
       const el = document.createElement('div');
       el.className = 'bubble lg-tile' + (m.locked ? ' locked' : (m.ready ? '' : ' stub')) + (m.pro ? ' hidden-pro' : '');
       if (m.pro) proEls.push(el);
@@ -200,36 +230,70 @@
       const icoSvg = (window.YUNJING_ICONS && window.YUNJING_ICONS[m.id]) || m.icon;
       el.innerHTML = '<div class="ico">' + icoSvg + '</div><div class="lab">' + m.label + '</div>'
         + (m.locked ? '<div class="badge">学员特供</div>' : (m.ready ? '' : '<div class="badge">开发中</div>'));
-      // 学员特供占位：永久置灰，按下不产生手势（不开卡、不拖出）；主进程模块表里也没有它，喊开也开不出。
-      // 点它给一句人话——不说清的话学员会以为软件坏了（0915：正是"点了没反应"类反馈的一半来源）
       if (m.locked) {
         el.title = '学员特供：此功能仅完整版提供';
         el.addEventListener('mousedown', () => showLockTip('「' + m.label + '」是完整版功能，学员特供版没有这块'));
         grid.appendChild(el);
         return;
       }
-
       el.addEventListener('mousedown', (e) => {
         gest = { id: m.id, sx: e.screenX, sy: e.screenY, draggedOut: false };
       });
       if (m.id === 'lock') el.title = '点击：打开/收回锁定卡片（在卡片里点锁头开关锁定）';
       if (m.id === 'batchall') el.title = '批处理卡：卡上开关点亮后，点「生成」=顺序跑遍PS里每张打开的图（有选区跑选区，无选区跑全图，结果各回各图）';
-
+      if (m.id === 'portrait') el.title = '人像精修工作台：本地离线识脸/美型/肤质精修 + 羽化蒙版回贴 PS';
       grid.appendChild(el);
-    });
+    };
 
-    // 更多工具折叠：默认收起专业工具（特效/生图日志/半合成/打光/辉光/Forge/ComfyUI/快速布局），点满行按钮展开
+    const addSectionHeader = (label, isPro, isFirst) => {
+      const sec = document.createElement('div');
+      sec.className = 'hub-sec' + (isPro ? ' hidden-pro' : '') + (isFirst ? ' first' : '');
+      sec.textContent = label;
+      if (isPro) proEls.push(sec);
+      grid.appendChild(sec);
+    };
+
+    // 主区 4 组（4×4 = 16 个核心气泡，整齐无落单）
+    let moreBtn = null;
+    const mainGroups = GROUP_ORDER.filter((gk) => !gk.startsWith('pro_'));
+    const proGroups = GROUP_ORDER.filter((gk) => gk.startsWith('pro_'));
+    let renderedCount = 0;
+    mainGroups.forEach((gk) => {
+      const list = mods.filter((m) => !m.pro && m.hubGroup === gk);
+      if (!list.length) return;
+      addSectionHeader(GROUP_LABELS[gk] || gk, false, renderedCount === 0);
+      list.forEach(renderBubble);
+      renderedCount += list.length;
+    });
+    const ungroupedMain = mods.filter((m) => !m.pro && !mainGroups.includes(m.hubGroup));
+    if (ungroupedMain.length) {
+      addSectionHeader('其他工具', false, renderedCount === 0);
+      ungroupedMain.forEach(renderBubble);
+    }
+
+    // 更多工具折叠按钮：默认收起 2×4 专业工具
     if (proMods.length) {
-      const more = document.createElement('div');
-      more.className = 'morebtn';
-      more.textContent = '更多工具（' + proMods.length + '） ▾';
-      more.title = '展开/收起专业工具：' + proMods.map((m) => m.label).join(' · ');
-      more.addEventListener('click', () => {
+      moreBtn = document.createElement('div');
+      moreBtn.className = 'morebtn';
+      moreBtn.textContent = '更多工具（' + proMods.length + '） ▾';
+      moreBtn.title = '展开/收起专业工具：' + proMods.map((m) => m.label).join(' · ');
+      moreBtn.addEventListener('click', () => {
         proOpen = !proOpen;
         proEls.forEach((pe) => pe.classList.toggle('hidden-pro', !proOpen));
-        more.textContent = proOpen ? '收起更多工具 ▴' : '更多工具（' + proMods.length + '） ▾';
+        moreBtn.textContent = proOpen ? '收起更多工具 ▴' : '更多工具（' + proMods.length + '） ▾';
       });
-      grid.appendChild(more);
+      grid.appendChild(moreBtn);
+      proGroups.forEach((gk) => {
+        const list = proMods.filter((m) => m.hubGroup === gk);
+        if (!list.length) return;
+        addSectionHeader(GROUP_LABELS[gk] || gk, true, false);
+        list.forEach(renderBubble);
+      });
+      const ungroupedPro = proMods.filter((m) => !proGroups.includes(m.hubGroup));
+      if (ungroupedPro.length) {
+        addSectionHeader('其他专业工具', true, false);
+        ungroupedPro.forEach(renderBubble);
+      }
     }
 
     window.addEventListener('mousemove', (e) => {
@@ -261,6 +325,7 @@
       for (const id in bubbleById) {
         bubbleById[id].classList.toggle('open', !!st[id]);
       }
+      if (btnStatement) btnStatement.classList.toggle('open', !!st.statement);
     }
     window.yunjing.getCardStates().then(applyStates);
     if (window.yunjing.onCardStates) window.yunjing.onCardStates(applyStates);
