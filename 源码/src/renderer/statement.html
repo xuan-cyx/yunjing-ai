@@ -56,14 +56,16 @@
   .heroTxt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .heroTitle {
     font-size: 18px; font-weight: 800; letter-spacing: 1px; line-height: 1.15; white-space: nowrap;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
     background: linear-gradient(135deg, #fff 8%, var(--accent-text) 92%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
-  .heroSub { font-size: 8.5px; letter-spacing: 1.1px; color: var(--text-dim); white-space: nowrap; }
+  .heroSub { font-size: 8.5px; letter-spacing: 1.1px; color: var(--text-dim); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .tag {
     align-self: flex-start; margin-top: 3px;
     display: inline-block; padding: 2px 8px; border-radius: 999px;
     font-size: 10px; font-weight: 700; letter-spacing: .3px;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
     color: var(--accent-text); background: var(--accent-soft);
     border: 1px solid var(--accent-border); white-space: nowrap;
   }
@@ -151,7 +153,7 @@
 
       <section class="sec">
         <h4>关于这一版</h4>
-        <p><span class="hl">云景AI插件（Yunjing AI Plugin）</span>由<span class="hl">云景工作室</span>基于原插件<span class="hl">橙AIper</span>魔改而来，<span class="hl">专门用于云景系列适配</span>——云景官网、云景提示词站、云景助理与云景内部工作流。它保留原版核心功能，把外观、交互和回图链路重新梳理：统一云景图标与圆角方形视觉；卡片自由拖动、靠近时边缘自动磁吸贴齐；吸住后自动连成一块，拖任意一张整块一起走（右键拖可把单张拆出来单独调整），不自动融合堆叠；还有一键整理与位置记忆；提示词卡接入云景提示词站，同账号自动同步全部分类与修图提示词；AI 对话也接入同一账号，对话记录自动同步，写出的提示词可一键存到个人词库或提交社区审核，对话接口的 Key、地址和模型还能和网站「模型服务配置」双向自动同步（插件改自动保存到网站，网站改自动拉回插件，保留网站系统提示词）；PS 桥接升级，支持选区保形回贴、自动对齐与校色等回图增强。</p>
+        <p><span class="hl">云景AI插件（Yunjing AI Plugin）</span>由<span class="hl">云景工作室</span>基于原插件<span class="hl">橙AIper</span>魔改而来，<span class="hl">专门用于云景系列适配</span>——云景官网、云景提示词站、云景助理与云景内部工作流。它保留原版核心功能，把外观、交互和回图链路重新梳理：统一云景图标与圆角方形视觉；卡片自由拖动、靠近时边缘自动磁吸贴齐；左键拖单卡自由摆位，靠近屏幕边或邻卡自动磁吸对齐；右键拖则把吸住的一整块卡片联动整体移动，不自动融合堆叠；还有一键整理与位置记忆；提示词卡接入云景提示词站，同账号自动同步全部分类与修图提示词；AI 对话也接入同一账号，对话记录自动同步，写出的提示词可一键存到个人词库或提交社区审核，对话接口的 Key、地址和模型还能和网站「模型服务配置」双向自动同步（插件改自动保存到网站，网站改自动拉回插件，保留网站系统提示词）；PS 桥接升级，支持选区保形回贴、自动对齐与校色等回图增强。</p>
         <p>原版<span class="hl">橙AIper</span>由<span class="hl">橙子是oranG（橙子）</span>开发并<span class="hl">完全开源免费</span>。本魔改版同样<span class="hl">完全开源、完全免费</span>，不用于任何商业售卖；如遇到收费、倒卖、付费入群，请及时举报。原版的功劳与光芒，永远属于橙子。</p>
       </section>
 

@@ -57,9 +57,9 @@
   .label { font-size: 11px; color: #fff; opacity: 0.82; letter-spacing: 1px; margin-bottom: 8px; }
   .row { display: flex; align-items: center; gap: 10px; }
 
-  input[type="range"] { flex: 1; accent-color: var(--accent); height: 22px; cursor: pointer; }
+  input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); height: 22px; cursor: pointer; }
   .val {
-    min-width: 46px; text-align: right;
+    min-width: 40px; flex-shrink: 0; text-align: right;
     font-size: 12px; color: var(--accent-text);
     font-variant-numeric: tabular-nums;
   }
@@ -161,7 +161,7 @@
   .sw.on::after { left: 20px; }
 
   /* ---------- 预设主题：材质预览小卡（一眼看出底板差异；一横排4个，0907用户裁定） ---------- */
-  #themeRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 5px; justify-items: center; padding: 2px 0; }
+  #themeRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 5px; justify-items: center; padding: 2px 0; }
   .tsw { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; min-width: 0; }
   .tsw .c {
     position: relative;

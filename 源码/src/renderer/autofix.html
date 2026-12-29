@@ -16,7 +16,7 @@
   #body::-webkit-scrollbar { width: 5px; }
   #body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 3px; }
 
-  .lbl { font-size: 11px; color: #fff; opacity: 0.82; letter-spacing: 1px; }
+  .lbl { font-size: 11px; color: #fff; opacity: 0.82; letter-spacing: 1px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row { display: flex; align-items: center; gap: 7px; }
   select, input[type="text"] {
     height: 28px; padding: 0 8px; border-radius: 9px;
@@ -32,7 +32,7 @@
   }
   .mbtn {
     height: 28px; padding: 0 11px; border: none; border-radius: 9px;
-    background: var(--btn-bg); color: var(--text); font-size: 11px; cursor: pointer; flex: none;
+    background: var(--btn-bg); color: var(--text); font-size: 11px; cursor: pointer; flex: none; white-space: nowrap;
   }
   .mbtn:hover { background: var(--btn-bg-hover); }
   .mbtn.accent { background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border); }
@@ -59,7 +59,7 @@
     border-color: var(--accent-border);
     position: relative; z-index: 5;
   }
-  .step .top { display: flex; align-items: center; gap: 6px; }
+  .step .top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .step .no { font-size: 12px; font-weight: 700; color: var(--accent-text); flex: none; width: 18px; }
   .step select.part { width: 82px; flex: none; }
   .step select.prov { width: 96px; flex: none; }
@@ -68,7 +68,7 @@
   .step.flash { animation: stepflash 0.7s ease-out; }
   /* 提示词选择按钮（点开甄选/提示词库弹层，替代下拉） */
   .pbtn {
-    flex: 1; min-width: 0; height: 28px; padding: 0 9px; text-align: left;
+    flex: 1; min-width: 56px; height: 28px; padding: 0 9px; text-align: left;
     border: 1px solid var(--inset-border); border-radius: 9px;
     background: var(--inset-bg); color: var(--text); font-size: 11px; cursor: pointer;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -165,7 +165,7 @@
   /* 分组logo网格（提示词库正面同款gtile） */
   #pkGroups {
     flex: 1; overflow-y: auto;
-    display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: min-content; gap: 7px;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: min-content; gap: 7px;
   }
   #pkGroups::-webkit-scrollbar { width: 0; }
   .gtile {
@@ -223,7 +223,7 @@
     </div>
 
     <div>
-      <div class="row" style="justify-content:space-between;margin-bottom:5px">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;row-gap:5px;margin-bottom:5px">
         <span class="lbl">工序流水线（自上而下执行）</span>
         <span style="display:flex;gap:6px">
           <button class="mbtn" id="btnChain" data-pass title="开=每道工序在上一道结果上继续修（PSD含盖印层）；关=每道都对原图独立跑（各组为平行方案，PSD无盖印层）">盖印链·开</button>

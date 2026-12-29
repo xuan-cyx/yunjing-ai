@@ -544,8 +544,8 @@
       if (e.button !== 0 && e.button !== 2) return;   // 只认左键/右键，中键不拖
       e.preventDefault();
       head.setPointerCapture(e.pointerId);
-      // 两态模型：未锁定=随时可拖（锁定时主进程直接拒绝）；左键拖=整组联动；右键拖=单独摘走(拆组)
-      window.yunjing.dragStart(e.button === 2, e.screenX, e.screenY);
+      // 两态模型：未锁定=随时可拖（锁定时主进程直接拒绝）；左键拖=单卡自由移动（带磁吸）；右键拖=整组联动移动
+      window.yunjing.dragStart(e.button === 0, e.screenX, e.screenY);
       // 堆牌：被压卡标题条"按下即松、没拖动"=切牌（拖动交主进程；监听挂window级，坑70）
       const sx = e.screenX, sy = e.screenY, btn = e.button;
       let moved = false, ended = false;
@@ -585,13 +585,13 @@
     ].join(', ');
     let bodyDragging = false, swallowClick = false, dSx = 0, dSy = 0, dMoved = false;
     document.addEventListener('pointerdown', (e) => {
-      // 左键=整组联动；右键=单独摘走（与标题栏语义一致——forge这类标题窄、卡身大的卡右键才有地方按）
+      // 左键=单卡自由移动；右键=整组联动移动（与标题栏语义一致——forge这类标题窄、卡身大的卡右键才有地方按）
       if ((e.button !== 0 && e.button !== 2) || bodyDragging) return;
       if (e.target.closest(NODRAG)) return;
       try { if (getComputedStyle(e.target).userSelect === 'text') return; } catch {}
       e.preventDefault();
       bodyDragging = true; dMoved = false; dSx = e.screenX; dSy = e.screenY;
-      window.yunjing.dragStart(e.button === 2, e.screenX, e.screenY);   // 锁定时主进程直接拒绝
+      window.yunjing.dragStart(e.button === 0, e.screenX, e.screenY);   // 锁定时主进程直接拒绝
       const move = (ev) => { if (Math.abs(ev.screenX - dSx) + Math.abs(ev.screenY - dSy) > 4) dMoved = true; };
       const end = () => {
         window.yunjing.dragEnd();

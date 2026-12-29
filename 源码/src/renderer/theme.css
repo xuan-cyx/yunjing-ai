@@ -813,7 +813,7 @@ input[type="range"]::-webkit-slider-runnable-track {
   border-radius: calc(4px * var(--zi, 1));
   background: rgba(255, 255, 255, 0.16);
 }
-input[type="range"] { cursor: pointer; }
+input[type="range"] { cursor: pointer; min-width: 0; max-width: 100%; }
 /* ============ 云景造型统一（X1.00 云景版） ============
    方润图标语言：卡片 22px 圆角、按钮 10px 圆角；标题居中不溢出、窄卡自动换行、长文不撑破卡片。
    只收敛外部造型与排版约束，不改任何卡片原有功能与配色语义。 */
@@ -823,7 +823,9 @@ input[type="range"] { cursor: pointer; }
 }
 .lg { border-radius: var(--r-card) !important; overflow-wrap: anywhere; }
 .lg img, .lg video, .lg canvas { max-width: 100%; }
+.lg #body, .lg #wrap, .lg .row { min-width: 0; }
 .lg #head { min-width: 0; }
+.lg #head .hbtn { flex-shrink: 0; }
 .lg #head .title { min-width: 0; flex-shrink: 1; line-height: 1.25; align-items: center; }
 .lg #head .title:not(:has(.yj-logo-chip)) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg #head .title svg { flex: none; }

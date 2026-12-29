@@ -102,7 +102,7 @@
     user-select: text;
   }
   /* 胶囊：无文字标注，滚轮/点击调参 */
-  #pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  #pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
   .pill {
     height: 46px; border-radius: 14px;
     background: var(--btn-bg);
