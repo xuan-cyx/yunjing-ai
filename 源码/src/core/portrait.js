@@ -501,7 +501,7 @@ ipcMain.handle('portrait', async (_e, msg) => {
       }
       case 'capture-ps-doc': {
         const docId = payload.docId;
-        const maxEdge = Math.max(512, Math.min(8192, Number(payload.maxEdge) || 6000));
+        const maxEdge = Math.max(512, Math.min(16384, Number(payload.maxEdge) || 12000));
         const r = await ctx.sendToPSAwait({
           action: 'captureInput',
           params: { docId, antiMode: 0, fullIfNoSel: true, maxEdge },

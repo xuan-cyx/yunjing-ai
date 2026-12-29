@@ -1885,7 +1885,7 @@
           item.imgEl,
           item.masks ? item.masks.mask1 : null,
           item.masks ? item.masks.mask2 : null,
-          2048,
+          undefined,
           item.masks ? item.masks.mask3 : null
         );
         uploadedUid = item.uid;
@@ -2070,7 +2070,7 @@
       for (let i = 0; i < lr.docs.length; i++) {
         const d = lr.docs[i];
         setBusy(true, `正在读取 PS 文档 (${i + 1}/${lr.docs.length})`, d.name, (i / lr.docs.length) * 100);
-        const cap = await window.yunjing.portrait('capture-ps-doc', { docId: d.id, maxEdge: 6000 });
+        const cap = await window.yunjing.portrait('capture-ps-doc', { docId: d.id, maxEdge: 12000 });
         if (!cap || !cap.ok || !cap.image) { toast(`读取「${d.name}」失败`, 'err'); continue; }
         const dataUrl = `data:${cap.mime || 'image/jpeg'};base64,${cap.image}`;
         const imgEl = await loadImageEl(dataUrl);

@@ -1086,7 +1086,7 @@
   }
 
   function buildPhotoMasks(imgW, imgH, faces, seg) {
-    const cap = 1024;
+    const cap = Math.max(imgW, imgH) >= 3000 ? 1536 : 1024;
     const scale = Math.min(1, cap / Math.max(imgW, imgH));
     const w = Math.max(64, Math.round(imgW * scale));
     const h = Math.max(64, Math.round(imgH * scale));
@@ -1399,7 +1399,7 @@
   }
 
   function exportFullResMaskDataUrl(docW, docH, faces, editedFaceIndices, seg, bodyActive, legStretch, poses, manualWarps) {
-    const outCap = 12000;
+    const outCap = 16384;
     const outScale = Math.min(1, outCap / Math.max(docW, docH));
     const mw = Math.max(64, Math.round(docW * outScale));
     const mh = Math.max(64, Math.round(docH * outScale));
@@ -2114,7 +2114,7 @@
       });
       if (!gl) throw new Error('当前环境不支持 WebGL2 硬件加速');
       this.gl = gl;
-      this.maxTexSize = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096);
+      this.maxTexSize = Math.min(16384, gl.getParameter(gl.MAX_TEXTURE_SIZE) || 8192);
 
       this.progWarp = createProgram(gl, VS_QUAD, FS_WARP);
       this.progRetouch = createProgram(gl, VS_QUAD, FS_RETOUCH);
