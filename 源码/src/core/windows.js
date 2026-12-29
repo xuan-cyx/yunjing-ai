@@ -1338,7 +1338,38 @@ function openStates() {
 // 修法：3秒验伤isAlwaysOnTop，任一失守=按铁序全员重申（卡牌→控制台→球，球收尾=最顶）
 // hard=true：先摘再装置顶（连续失守时的升级手段——同态重申可能被Chromium当no-op吞掉，
 // 拆装一次才真正重写WS_EX_TOPMOST）
+let portraitSuspended = null;
+function suspendFloatingForPortrait(on) {
+  const isVis = (w) => { try { return !!(w && !w.isDestroyed() && w.isVisible()); } catch (e) { return false; } };
+  if (on) {
+    if (portraitSuspended) return;
+    const snap = {
+      ball: isVis(ballWin),
+      hub: isVis(hubWin),
+      cards: Object.keys(cardWins).filter((id) => isVis(cardWins[id])),
+    };
+    portraitSuspended = snap;
+    try { if (snap.ball && ballWin && !ballWin.isDestroyed()) ballWin.hide(); } catch (e) {}
+    try { if (snap.hub && hubWin && !hubWin.isDestroyed()) hubWin.hide(); } catch (e) {}
+    for (const id of snap.cards) {
+      try { const w = cardWins[id]; if (w && !w.isDestroyed()) w.hide(); } catch (e) {}
+    }
+    try { ctx.dlog('[portrait] 暂隐悬浮窗以便截图/切换 · ball=' + snap.ball + ' hub=' + snap.hub + ' cards=' + snap.cards.length); } catch (e) {}
+    return;
+  }
+  if (!portraitSuspended) return;
+  const snap = portraitSuspended;
+  portraitSuspended = null;
+  try { if (snap.ball && ballWin && !ballWin.isDestroyed()) ballWin.showInactive(); } catch (e) {}
+  try { if (snap.hub && hubWin && !hubWin.isDestroyed()) hubWin.showInactive(); } catch (e) {}
+  for (const id of snap.cards) {
+    try { const w = cardWins[id]; if (w && !w.isDestroyed()) w.showInactive(); } catch (e) {}
+  }
+  assertTopmost('人像精修恢复悬浮窗');
+  try { if (ctx.fgwatchLayerFix) ctx.fgwatchLayerFix('人像精修恢复悬浮窗'); } catch (e) {}
+}
 function assertTopmost(tag, hard) {
+  if (portraitSuspended) return;
   try {
     // ⚠重申必须用与创建同级的'screen-saver'带——0905晚实锤：普通setAlwaysOnTop(true)=floating低带，
     // PS全屏时被系统每3秒压下去→看门狗低带再救→再被压=827次死循环，面板永沉PS底（球在screen-saver安然）
@@ -1396,7 +1427,7 @@ ctx.applyCardsTop = (on, reason) => {
 let aotStreak = 0, aotLostCount = 0, aotLastReport = 0;
 setInterval(() => {
   try {
-    if (!app.isReady()) return;
+    if (!app.isReady() || portraitSuspended) return;
     const lost = [];
     // 账（isAlwaysOnTop）与 Windows 真实位（WS_EX_TOPMOST）任一说没在顶=失守（0909：账 true 位 0 的冤案就是"卡掉一会儿"）
     const chk = (w, name) => { try { if (w && !w.isDestroyed() && w.isVisible() && (!w.isAlwaysOnTop() || (ctx.win32IsTopmost && ctx.win32IsTopmost(w) === false))) lost.push(name); } catch (e) {} };
@@ -3253,6 +3284,7 @@ ipcMain.handle('get-ps-source', async () => {
 
 ctx.broadcast = broadcast;
 ctx.cardWins = cardWins;
+ctx.suspendFloatingForPortrait = suspendFloatingForPortrait;
 ctx.glassWinOpts = glassWinOpts;   // 看图层等非卡牌窗口复用同一套透明窗选项（0913）
 ctx.getBallWin = () => ballWin;
 ctx.createBallWindow = createBallWindow;

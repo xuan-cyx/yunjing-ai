@@ -303,15 +303,20 @@
 
   // ---------- 1. 离线 MediaPipe (Face + Pose + Multiclass Segmenter) ----------
   let detector = null;
+  let sensitiveDetector = null;
+  let sensitivePromise = null;
+  let visionCached = null;
+  let faceModelCached = '';
   let poseDetector = null;
   let segDetector = null;
   let detectorDelegate = '';
   let poseReady = false;
   let segReady = false;
+  let initDone = false;
   let initPromise = null;
 
   async function initDetector(assetBaseUrl) {
-    if (detector) return { ok: true, delegate: detectorDelegate, poseReady, segReady };
+    if (initDone && detector) return { ok: true, delegate: detectorDelegate, poseReady, segReady };
     if (initPromise) return initPromise;
     initPromise = (async () => {
       const base = String(assetBaseUrl || '').replace(/\/+$/, '');
@@ -320,15 +325,18 @@
       const { FilesetResolver, FaceLandmarker, PoseLandmarker, ImageSegmenter } = visionMod;
       if (!FilesetResolver || !FaceLandmarker) throw new Error('识脸引擎模块不完整');
       const vision = await FilesetResolver.forVisionTasks(base + '/wasm');
+      visionCached = vision;
+      visionCached._FaceLandmarker = FaceLandmarker;
 
       const faceModel = base + '/face_landmarker.task';
+      faceModelCached = faceModel;
       try {
         detector = await FaceLandmarker.createFromOptions(vision, {
           baseOptions: { modelAssetPath: faceModel, delegate: 'GPU' },
           runningMode: 'IMAGE',
           numFaces: 8,
-          minFaceDetectionConfidence: 0.45,
-          minFacePresenceConfidence: 0.45,
+          minFaceDetectionConfidence: 0.35,
+          minFacePresenceConfidence: 0.35,
           outputFaceBlendshapes: false,
           outputFacialTransformationMatrixes: false,
         });
@@ -338,8 +346,8 @@
           baseOptions: { modelAssetPath: faceModel, delegate: 'CPU' },
           runningMode: 'IMAGE',
           numFaces: 8,
-          minFaceDetectionConfidence: 0.45,
-          minFacePresenceConfidence: 0.45,
+          minFaceDetectionConfidence: 0.35,
+          minFacePresenceConfidence: 0.35,
           outputFaceBlendshapes: false,
           outputFacialTransformationMatrixes: false,
         });
@@ -398,6 +406,7 @@
         }
       }
 
+      initDone = true;
       return { ok: true, delegate: detectorDelegate, poseReady, segReady };
     })().catch((err) => {
       initPromise = null;
@@ -449,13 +458,297 @@
     };
   }
 
-  function detectFaces(imageEl) {
+  async function ensureSensitiveDetector() {
+    if (sensitiveDetector) return sensitiveDetector;
+    if (sensitivePromise) return sensitivePromise;
+    if (!visionCached || !visionCached._FaceLandmarker || !faceModelCached) return detector;
+    const FaceLandmarker = visionCached._FaceLandmarker;
+    sensitivePromise = (async () => {
+      try {
+        sensitiveDetector = await FaceLandmarker.createFromOptions(visionCached, {
+          baseOptions: { modelAssetPath: faceModelCached, delegate: 'GPU' },
+          runningMode: 'IMAGE',
+          numFaces: 4,
+          minFaceDetectionConfidence: 0.18,
+          minFacePresenceConfidence: 0.18,
+          outputFaceBlendshapes: false,
+          outputFacialTransformationMatrixes: false,
+        });
+      } catch (eGpu) {
+        try {
+          sensitiveDetector = await FaceLandmarker.createFromOptions(visionCached, {
+            baseOptions: { modelAssetPath: faceModelCached, delegate: 'CPU' },
+            runningMode: 'IMAGE',
+            numFaces: 4,
+            minFaceDetectionConfidence: 0.18,
+            minFacePresenceConfidence: 0.18,
+            outputFaceBlendshapes: false,
+            outputFacialTransformationMatrixes: false,
+          });
+        } catch (eCpu) {
+          console.warn('[portrait] sensitiveDetector init skipped:', eCpu && eCpu.message || eCpu);
+          sensitiveDetector = null;
+        }
+      }
+      return sensitiveDetector || detector;
+    })();
+    return sensitivePromise;
+  }
+
+  function faceIoU(a, b) {
+    if (!a || !b || !a.bbox || !b.bbox) return 0;
+    const ab = a.bbox, bb = b.bbox;
+    const ix0 = Math.max(ab.x, bb.x);
+    const iy0 = Math.max(ab.y, bb.y);
+    const ix1 = Math.min(ab.x + ab.w, bb.x + bb.w);
+    const iy1 = Math.min(ab.y + ab.h, bb.y + bb.h);
+    const iw = Math.max(0, ix1 - ix0);
+    const ih = Math.max(0, iy1 - iy0);
+    const inter = iw * ih;
+    if (inter <= 0) return 0;
+    const union = ab.w * ab.h + bb.w * bb.h - inter;
+    return union > 0 ? inter / union : 0;
+  }
+
+  function dedupeFaces(list) {
+    const out = [];
+    const sorted = (list || []).slice().sort((a, b) => {
+      const ra = a._refined ? 1 : 0, rb = b._refined ? 1 : 0;
+      if (ra !== rb) return rb - ra;
+      return (b._cropScale || 0) - (a._cropScale || 0);
+    });
+    for (const f of sorted) {
+      if (!f || !f.bbox) continue;
+      let dup = false;
+      for (const ex of out) {
+        const iou = faceIoU(f, ex);
+        const cd = Math.hypot(f.center.x - ex.center.x, f.center.y - ex.center.y);
+        const minFw = Math.min(f.faceWidth || 0.05, ex.faceWidth || 0.05);
+        if (iou > 0.35 || cd < minFw * 0.38) { dup = true; break; }
+      }
+      if (!dup) out.push(f);
+    }
+    return out;
+  }
+
+  function detectOnCrop(det, imageEl, normX, normY, normW, normH, rotDeg) {
+    if (!det || !imageEl) return [];
+    const natW = imageEl.naturalWidth || imageEl.width;
+    const natH = imageEl.naturalHeight || imageEl.height;
+    const x0 = Math.max(0, Math.min(1, normX));
+    const y0 = Math.max(0, Math.min(1, normY));
+    const x1 = Math.max(x0, Math.min(1, normX + normW));
+    const y1 = Math.max(y0, Math.min(1, normY + normH));
+    const sx = Math.floor(x0 * natW);
+    const sy = Math.floor(y0 * natH);
+    const sw = Math.max(16, Math.round((x1 - x0) * natW));
+    const sh = Math.max(16, Math.round((y1 - y0) * natH));
+    const maxEdge = Math.max(sw, sh);
+    const targetEdge = Math.max(320, Math.min(960, maxEdge));
+    const scale = targetEdge / maxEdge;
+    const cw = Math.max(64, Math.round(sw * scale));
+    const ch = Math.max(64, Math.round(sh * scale));
+
+    const c = document.createElement('canvas');
+    c.width = cw;
+    c.height = ch;
+    const g = c.getContext('2d');
+    const deg = Number(rotDeg) || 0;
+    const rad = deg * Math.PI / 180;
+    if (Math.abs(deg) > 0.01) {
+      g.fillStyle = '#262729';
+      g.fillRect(0, 0, cw, ch);
+      g.save();
+      g.translate(cw * 0.5, ch * 0.5);
+      g.rotate(rad);
+      g.drawImage(imageEl, sx, sy, sw, sh, -cw * 0.5, -ch * 0.5, cw, ch);
+      g.restore();
+    } else {
+      g.drawImage(imageEl, sx, sy, sw, sh, 0, 0, cw, ch);
+    }
+
+    let res = null;
+    try { res = det.detect(c); } catch (e) { return []; }
+    const rawList = (res && res.faceLandmarks) ? res.faceLandmarks : [];
+    const cosR = Math.cos(rad);
+    const sinR = Math.sin(rad);
+    const out = [];
+    for (const rawLm of rawList) {
+      const mapped = rawLm.map((p) => {
+        let lx = p.x;
+        let ly = p.y;
+        if (Math.abs(deg) > 0.01) {
+          const px = (lx - 0.5) * cw;
+          const py = (ly - 0.5) * ch;
+          const ux = px * cosR + py * sinR;
+          const uy = -px * sinR + py * cosR;
+          lx = ux / cw + 0.5;
+          ly = uy / ch + 0.5;
+        }
+        return {
+          x: Math.max(0, Math.min(1, (sx + lx * sw) / natW)),
+          y: Math.max(0, Math.min(1, (sy + ly * sh) / natH)),
+          z: p.z || 0,
+        };
+      });
+      const f = analyzeFace(mapped);
+      if (f.bbox.w < 0.008 || f.bbox.h < 0.008) continue;
+      if (f.center.x <= 0.002 || f.center.x >= 0.998 || f.center.y <= 0.002 || f.center.y >= 0.998) continue;
+      f._cropScale = cw / sw;
+      out.push(f);
+    }
+    return out;
+  }
+
+  async function detectFaces(imageEl, poses) {
     if (!detector) throw new Error('识脸模型尚未初始化');
+    const natW = imageEl.naturalWidth || imageEl.width;
+    const natH = imageEl.naturalHeight || imageEl.height;
+
+    // Stage 1: Full-image detection (1600px max edge)
     const src = downscaleForDetect(imageEl, 1600);
-    const res = detector.detect(src);
-    const list = (res && res.faceLandmarks) ? res.faceLandmarks.map(analyzeFace) : [];
-    list.sort((a, b) => a.center.x - b.center.x);
-    return list;
+    const stage1Scale = (src.width || natW) / Math.max(1, natW);
+    const res1 = detector.detect(src);
+    let faces = (res1 && res1.faceLandmarks)
+      ? res1.faceLandmarks.map((lms) => { const f = analyzeFace(lms); f._cropScale = stage1Scale; return f; })
+      : [];
+
+    // Stage 2: Pose-guided head crops for small/distant/side-profile people missed in Stage 1
+    if (Array.isArray(poses) && poses.length) {
+      for (const pose of poses) {
+        const pl = pose && pose.landmarks;
+        if (!pl || pl.length < 13) continue;
+        const headIdx = [0, 2, 5, 7, 8];
+        let hx = 0, hy = 0, hcnt = 0;
+        for (const hi of headIdx) {
+          if (pl[hi] && pl[hi].v >= 0.25) { hx += pl[hi].x; hy += pl[hi].y; hcnt++; }
+        }
+        const sL = pl[11], sR = pl[12];
+        const shoulderW = (sL && sR && sL.v >= 0.25 && sR.v >= 0.25)
+          ? Math.hypot(sL.x - sR.x, sL.y - sR.y) : 0;
+        if (hcnt > 0) { hx /= hcnt; hy /= hcnt; }
+        else if (shoulderW > 0.02) {
+          hx = (sL.x + sR.x) * 0.5;
+          hy = Math.max(0.05, (sL.y + sR.y) * 0.5 - shoulderW * 0.55);
+        } else continue;
+
+        const earDist = (pl[7] && pl[8] && pl[7].v >= 0.2 && pl[8].v >= 0.2)
+          ? Math.hypot(pl[7].x - pl[8].x, pl[7].y - pl[8].y) : 0;
+        const boxSz = Math.max(shoulderW * 1.25, earDist * 3.4, 0.14);
+        const aspect = natW / Math.max(1, natH);
+        const bw = aspect >= 1 ? boxSz / aspect : boxSz;
+        const bh = aspect >= 1 ? boxSz : boxSz * aspect;
+        const headBox = { x: hx - bw * 0.5, y: hy - bh * 0.5, w: bw, h: bh };
+        const covered = faces.some((f) => {
+          const cd = Math.hypot(f.center.x - hx, f.center.y - hy);
+          return cd < Math.max(bw, bh) * 0.45 || faceIoU(f, { bbox: headBox }) > 0.15;
+        });
+        if (covered) continue;
+
+        let found = detectOnCrop(detector, imageEl, headBox.x, headBox.y, headBox.w, headBox.h, 0);
+        if (!found.length) {
+          const sDet = await ensureSensitiveDetector();
+          if (sDet && sDet !== detector) {
+            found = detectOnCrop(sDet, imageEl, headBox.x, headBox.y, headBox.w, headBox.h, 0);
+          }
+        }
+        if (found.length) faces = faces.concat(found);
+      }
+    }
+
+    // Stage 3: Multi-scale overlapping tile fallback when still 0 faces
+    if (!faces.length) {
+      const tiles = [
+        [0, 0, 0.62, 0.65],
+        [0.38, 0, 0.62, 0.65],
+        [0.18, 0.12, 0.64, 0.72],
+      ];
+      for (const [tx, ty, tw, th] of tiles) {
+        const found = detectOnCrop(detector, imageEl, tx, ty, tw, th, 0);
+        if (found.length) faces = faces.concat(found);
+      }
+      if (!faces.length) {
+        const sDet = await ensureSensitiveDetector();
+        if (sDet) {
+          faces = faces.concat(detectOnCrop(sDet, imageEl, 0, 0, 1, 1, 0));
+          if (!faces.length) faces = faces.concat(detectOnCrop(sDet, imageEl, 0.18, 0.08, 0.64, 0.68, 0));
+        }
+      }
+    }
+
+    faces = dedupeFaces(faces);
+
+    // Stage 4: High-res landmark refinement for small faces (faceWidth < 0.16)
+    const refinedList = [];
+    for (const f of faces) {
+      if (f.faceWidth < 0.16) {
+        const pad = 0.55;
+        const bx = f.bbox.x - f.bbox.w * pad;
+        const by = f.bbox.y - f.bbox.h * pad;
+        const bw = f.bbox.w * (1 + pad * 2);
+        const bh = f.bbox.h * (1 + pad * 2);
+        const cands = detectOnCrop(detector, imageEl, bx, by, bw, bh, 0);
+        let best = null, bestIou = 0.35;
+        for (const c of cands) {
+          const iou = faceIoU(f, c);
+          if (iou > bestIou) { bestIou = iou; best = c; }
+        }
+        if (best) { best._refined = true; refinedList.push(best); continue; }
+      }
+      refinedList.push(f);
+    }
+
+    const finalList = dedupeFaces(refinedList);
+    finalList.sort((a, b) => a.center.x - b.center.x);
+    return finalList;
+  }
+
+  async function detectFaceInBox(imageEl, normBox) {
+    if (!detector) throw new Error('识脸模型尚未初始化');
+    if (!imageEl || !normBox) return { ok: false, error: '选区参数无效' };
+    const x0 = Math.max(0, Math.min(1, Number(normBox.x) || 0));
+    const y0 = Math.max(0, Math.min(1, Number(normBox.y) || 0));
+    const w = Math.max(0, Math.min(1 - x0, Number(normBox.w) || 0));
+    const h = Math.max(0, Math.min(1 - y0, Number(normBox.h) || 0));
+    if (w < 0.015 || h < 0.015) return { ok: false, error: '选框过小，请拉大框选范围包含完整人脸' };
+
+    const cx = x0 + w * 0.5;
+    const cy = y0 + h * 0.5;
+    const maxDist = 0.85 * Math.max(w, h);
+
+    const pickClosest = (cands) => {
+      let best = null, bestD = maxDist;
+      for (const f of (cands || [])) {
+        const d = Math.hypot(f.center.x - cx, f.center.y - cy);
+        if (d < bestD) { bestD = d; best = f; }
+      }
+      return best;
+    };
+
+    const tryPass = (det, pad, rotDeg) => {
+      const bx = x0 - w * pad;
+      const by = y0 - h * pad;
+      const bw = w * (1 + pad * 2);
+      const bh = h * (1 + pad * 2);
+      const cands = detectOnCrop(det, imageEl, bx, by, bw, bh, rotDeg || 0);
+      return pickClosest(cands);
+    };
+
+    let hit = tryPass(detector, 0.45, 0) || tryPass(detector, 0.85, 0);
+    if (!hit) {
+      const sDet = await ensureSensitiveDetector();
+      if (sDet) {
+        hit = tryPass(sDet, 0.45, 0)
+          || tryPass(sDet, 0.85, 0)
+          || tryPass(sDet, 0.65, -20)
+          || tryPass(sDet, 0.65, 20);
+      }
+    }
+    if (!hit) {
+      return { ok: false, error: '选区内未检出清晰人脸，可稍扩大选框包含完整头颈再试' };
+    }
+    hit._refined = true;
+    return { ok: true, face: hit };
   }
 
   function detectPoses(imageEl) {
@@ -2110,6 +2403,8 @@
     filterActiveSpots,
     initDetector,
     detectFaces,
+    detectFaceInBox,
+    faceIoU,
     detectPoses,
     segmentPortrait,
     detectBlemishes,
@@ -2122,6 +2417,6 @@
     getDelegate: () => detectorDelegate,
     hasPose: () => poseReady,
     hasSeg: () => segReady,
-    isReady: () => !!detector,
+    isReady: () => initDone && !!detector,
   };
 })();

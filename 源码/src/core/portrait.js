@@ -187,50 +187,50 @@ function deletePreset(id) {
   return { ok: true, presets: listPresets() };
 }
 
-// ---------- 3. 全屏覆盖工作台窗口（不进 cardWins，遵循坑 61 收场必重申置顶） ----------
+// ---------- 3. 普通可缩放工作台窗口（不强占 screen-saver 置顶，不阻挡截图/切窗） ----------
 let win = null;
 let idleTimer = null;
-let topTimer = null;
 let savedHubOpen = false;
 
-const sameBounds = (a, b) => a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
-
 function raise() {
-  try { if (win && !win.isDestroyed() && win.isVisible()) win.moveTop(); } catch (e) {}
-}
-
-function guardTop(on) {
-  clearInterval(topTimer);
-  topTimer = null;
-  if (on) topTimer = setInterval(raise, 350);
+  try {
+    if (win && !win.isDestroyed() && win.isVisible()) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  } catch (e) {}
 }
 
 function destroy() {
-  guardTop(false);
   clearTimeout(idleTimer);
   idleTimer = null;
-  if (!win || win.isDestroyed()) { win = null; return; }
+  if (!win || win.isDestroyed()) {
+    win = null;
+    try { if (ctx.suspendFloatingForPortrait) ctx.suspendFloatingForPortrait(false); } catch (e) {}
+    return;
+  }
   try { win.destroy(); } catch (e) {}
   win = null;
-  try { if (ctx.assertTopmost) ctx.assertTopmost('人像精修销毁'); } catch (e) {}
+  try { if (ctx.suspendFloatingForPortrait) ctx.suspendFloatingForPortrait(false); } catch (e) {}
 }
 
 function ensureWin(disp) {
   const area = disp.workArea || disp.bounds;
-  if (win && !win.isDestroyed() && !sameBounds(win.getBounds(), area)) destroy();
-  if (win && !win.isDestroyed()) return win;
+  if (win && !win.isDestroyed()) return { w: win, created: false };
   win = new BrowserWindow({
     x: area.x,
     y: area.y,
     width: area.width,
     height: area.height,
+    minWidth: 960,
+    minHeight: 600,
     frame: false,
     transparent: false,
     backgroundColor: '#262729',
-    resizable: false,
-    movable: false,
-    minimizable: false,
-    maximizable: false,
+    resizable: true,
+    movable: true,
+    minimizable: true,
+    maximizable: true,
     show: false,
     skipTaskbar: false,
     title: '云景 · 人像精修',
@@ -243,12 +243,16 @@ function ensureWin(disp) {
     },
   });
   win._isPortrait = true;
-  win.setAlwaysOnTop(true, 'screen-saver');
+  win.on('minimize', () => {
+    try { if (ctx.suspendFloatingForPortrait) ctx.suspendFloatingForPortrait(false); } catch (e) {}
+  });
+  win.on('restore', () => {
+    try { if (ctx.suspendFloatingForPortrait) ctx.suspendFloatingForPortrait(true); } catch (e) {}
+  });
   win.on('closed', () => {
-    guardTop(false);
     win = null;
+    try { if (ctx.suspendFloatingForPortrait) ctx.suspendFloatingForPortrait(false); } catch (e) {}
     try { if (ctx.broadcastOpenStates) ctx.broadcastOpenStates(); } catch (e) {}
-    try { if (ctx.assertTopmost) ctx.assertTopmost('人像精修关闭'); } catch (e) {}
   });
   win.webContents.on('did-finish-load', () => {
     win._ready = true;
@@ -259,7 +263,7 @@ function ensureWin(disp) {
     }
   });
   win.loadFile(path.join(ctx.SRC, 'renderer', 'portrait.html'));
-  return win;
+  return { w: win, created: true };
 }
 
 function notifyOpenState() {
@@ -271,7 +275,7 @@ async function open(opts) {
   idleTimer = null;
   try { await startAssetServer(); } catch (e) { dlog('启动资源服务异常: ' + (e && e.message)); }
   const disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  const w = ensureWin(disp);
+  const { w, created } = ensureWin(disp);
   const payload = {
     autoSyncPs: !(opts && opts.autoSyncPs === false),
     accent: (ctx.config && ctx.config.ui && ctx.config.ui.accent) || null,
@@ -282,12 +286,13 @@ async function open(opts) {
   } else {
     w._pendingOpen = payload;
   }
+  try { if (ctx.suspendFloatingForPortrait) ctx.suspendFloatingForPortrait(true); } catch (e) {}
   try {
+    if (w.isMinimized()) w.restore();
     w.show();
+    if (created) w.maximize();
     w.focus();
   } catch (e) {}
-  raise();
-  guardTop(true);
   savedHubOpen = true;
   notifyOpenState();
   dlog('打开人像精修工作台 ' + (disp.workArea || disp.bounds).width + 'x' + (disp.workArea || disp.bounds).height);
@@ -295,16 +300,16 @@ async function open(opts) {
 }
 
 function hide(why) {
-  guardTop(false);
-  if (!win || win.isDestroyed()) { notifyOpenState(); return; }
+  if (!win || win.isDestroyed()) {
+    try { if (ctx.suspendFloatingForPortrait) ctx.suspendFloatingForPortrait(false); } catch (e) {}
+    notifyOpenState();
+    return;
+  }
   const wasVisible = !!win.isVisible();
   try { if (wasVisible) win.hide(); } catch (e) {}
   clearTimeout(idleTimer);
   idleTimer = setTimeout(destroy, IDLE_DESTROY_MS);
-  if (wasVisible) {
-    try { if (ctx.assertTopmost) ctx.assertTopmost('人像精修收场'); } catch (e) {}
-    try { if (ctx.fgwatchLayerFix) ctx.fgwatchLayerFix('人像精修收场'); } catch (e) {}
-  }
+  try { if (ctx.suspendFloatingForPortrait) ctx.suspendFloatingForPortrait(false); } catch (e) {}
   savedHubOpen = false;
   notifyOpenState();
   dlog('收起人像精修工作台 · ' + (why || ''));
@@ -474,8 +479,19 @@ ipcMain.handle('portrait', async (_e, msg) => {
           docs: (lr && lr.ok && lr.result && Array.isArray(lr.result.docs)) ? lr.result.docs : [],
           presets: listPresets(),
           accent: (ctx.config && ctx.config.ui && ctx.config.ui.accent) || null,
+          maximized: !!(win && !win.isDestroyed() && win.isMaximized()),
           _psCheck: psConnected,
         };
+      }
+      case 'win-minimize': {
+        if (win && !win.isDestroyed()) win.minimize();
+        return { ok: true };
+      }
+      case 'win-toggle-max': {
+        if (!win || win.isDestroyed()) return { ok: false, error: '窗口已关闭' };
+        if (win.isMaximized()) win.unmaximize();
+        else win.maximize();
+        return { ok: true, maximized: win.isMaximized() };
       }
       case 'list-ps-docs': {
         const r = await ctx.sendToPSAwait({ action: 'listDocs', params: {} }, 15000);
