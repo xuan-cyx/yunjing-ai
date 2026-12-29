@@ -212,6 +212,66 @@
   }
   .face-box.active span { background: var(--accent); }
 
+  /* Blemish spot-heal interactive markers */
+  #spotOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    display: none;
+  }
+  #spotOverlay.on { display: block; }
+  #viewport.spot-brush #stage { cursor: crosshair; }
+  .spot-dot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    pointer-events: auto;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: transform 0.1s;
+  }
+  .spot-dot:hover { transform: translate(-50%, -50%) scale(1.18); }
+  .spot-dot.auto {
+    border: 1.5px dashed rgba(86, 224, 144, 0.92);
+    background: rgba(86, 224, 144, 0.10);
+  }
+  .spot-dot.off {
+    border: 1.5px dashed rgba(170, 178, 194, 0.55);
+    background: transparent;
+  }
+  .spot-dot.manual {
+    border: 2px solid var(--accent);
+    background: rgba(224, 123, 66, 0.16);
+  }
+
+  .insp-note {
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+  }
+  .insp-note.ok { color: #8de6b0; border-color: rgba(56,193,114,0.32); background: rgba(56,193,114,0.08); }
+  .spot-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 9px;
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+  }
+  .spot-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .spot-row .meta { font-size: 11px; color: var(--text-dim); }
+
   /* Split-screen wipe handle */
   #splitLine {
     display: none;
@@ -640,6 +700,7 @@
         <img id="origImg" alt="" draggable="false" />
         <canvas id="glCanvas"></canvas>
         <div id="faceOverlay"></div>
+        <div id="spotOverlay"></div>
       </div>
 
       <div id="splitLine"><div class="handle">↔</div></div>
@@ -733,6 +794,8 @@
     panX: 0,
     panY: 0,
     busy: false,
+    spotBrush: false,
+    spotSize: 12,
   };
 
   let renderer = null;
@@ -749,6 +812,7 @@
   const origImg = el('origImg');
   const glCanvas = el('glCanvas');
   const faceOverlay = el('faceOverlay');
+  const spotOverlay = el('spotOverlay');
   const splitLine = el('splitLine');
   const faceBar = el('faceBar');
   const origBadge = el('origBadge');
@@ -825,6 +889,7 @@
         if (PE.isParamsModified(item.faceParams[k])) return true;
       }
     }
+    if (item.blemishes && item.blemishes.some((s) => s.manual && s.enabled)) return true;
     return false;
   }
 
@@ -951,6 +1016,96 @@
     const item = currentItem();
     const params = getEditableParams(item);
     sliderList.innerHTML = '';
+
+    // 肤质细节顶部：点祛画笔与检出瑕疵统计
+    if (g.id === 'skin') {
+      const box = document.createElement('div');
+      box.className = 'spot-panel';
+      const spots = (item && item.blemishes) || [];
+      const autoCnt = spots.filter((s) => !s.manual).length;
+      const autoOn = spots.filter((s) => !s.manual && s.enabled).length;
+      const manCnt = spots.filter((s) => s.manual && s.enabled).length;
+
+      const r1 = document.createElement('div');
+      r1.className = 'spot-row';
+      const btnBrush = document.createElement('button');
+      btnBrush.className = 'btn sm' + (state.spotBrush ? ' active' : '');
+      btnBrush.textContent = state.spotBrush ? '退出点祛画笔' : '点祛画笔';
+      btnBrush.title = '开启后：在画面上点击可手动点祛痘斑；点绿圈可跳过/保留痣；右键橙圈删除手动点';
+      btnBrush.addEventListener('click', () => {
+        state.spotBrush = !state.spotBrush;
+        viewport.classList.toggle('spot-brush', state.spotBrush);
+        renderSpotOverlay();
+        renderSliders();
+      });
+      const btnClr = document.createElement('button');
+      btnClr.className = 'btn sm';
+      btnClr.textContent = '清手动点';
+      btnClr.disabled = !manCnt;
+      btnClr.addEventListener('click', () => {
+        const cur = currentItem();
+        if (!cur) return;
+        cur.blemishes = (cur.blemishes || []).filter((s) => !s.manual);
+        updateItemDirty(cur);
+        renderSpotOverlay();
+        renderSliders();
+        renderFilmstrip();
+        scheduleRender();
+      });
+      r1.appendChild(btnBrush);
+      r1.appendChild(btnClr);
+
+      const meta = document.createElement('div');
+      meta.className = 'spot-row';
+      const mTxt = document.createElement('span');
+      mTxt.className = 'meta';
+      mTxt.textContent = `自动检出 ${autoCnt} 处（启用 ${autoOn}）· 手动 ${manCnt} 处`;
+      meta.appendChild(mTxt);
+
+      const szWrap = document.createElement('div');
+      szWrap.className = 'sl-item';
+      const szHead = document.createElement('div');
+      szHead.className = 'sl-head';
+      const szLab = document.createElement('span');
+      szLab.className = 'sl-label';
+      szLab.textContent = '手动点祛大小';
+      const szVal = document.createElement('span');
+      szVal.className = 'sl-val';
+      szVal.textContent = state.spotSize;
+      const szInput = document.createElement('input');
+      szInput.type = 'range';
+      szInput.min = 5; szInput.max = 35; szInput.step = 1; szInput.value = state.spotSize;
+      szInput.addEventListener('input', () => {
+        state.spotSize = Number(szInput.value);
+        szVal.textContent = state.spotSize;
+      });
+      szHead.appendChild(szLab); szHead.appendChild(szVal);
+      szWrap.appendChild(szHead); szWrap.appendChild(szInput);
+
+      box.appendChild(r1);
+      box.appendChild(meta);
+      box.appendChild(szWrap);
+      sliderList.appendChild(box);
+    }
+
+    // 美体顶部：骨骼识别与背景保护提示
+    if (g.id === 'body') {
+      const note = document.createElement('div');
+      const hasTorso = !!(item && item.poses && item.poses.some((p) => p.hasTorso));
+      const hasLegs = !!(item && item.poses && item.poses.some((p) => p.hasLegs));
+      if (hasLegs) {
+        note.className = 'insp-note ok';
+        note.textContent = '已识别全身骨骼与前景蒙版 · 瘦腰/瘦腿/拉长腿已开启背景保护';
+      } else if (hasTorso) {
+        note.className = 'insp-note ok';
+        note.textContent = '已识别半身骨骼 · 瘦腰/窄肩/瘦手臂可用（拉长腿需露出膝踝）';
+      } else {
+        note.className = 'insp-note';
+        note.textContent = '当前图未检出人体骨骼 · 小头与身体磨皮仍可正常使用';
+      }
+      sliderList.appendChild(note);
+    }
+
     for (const it of g.items) {
       const wrap = document.createElement('div');
       wrap.className = 'sl-item';
@@ -1091,6 +1246,18 @@
     });
     faceBar.appendChild(tgl);
 
+    const spBtn = document.createElement('button');
+    spBtn.className = 'btn sm' + (state.spotBrush ? ' active' : '');
+    spBtn.textContent = state.spotBrush ? '退出点祛' : '点祛画笔';
+    spBtn.addEventListener('click', () => {
+      state.spotBrush = !state.spotBrush;
+      viewport.classList.toggle('spot-brush', state.spotBrush);
+      renderFaceUI();
+      renderSpotOverlay();
+      if (state.activeCat === 'skin') renderSliders();
+    });
+    faceBar.appendChild(spBtn);
+
     if (state.showBoxes) {
       item.faces.forEach((f, idx) => {
         const box = document.createElement('div');
@@ -1111,6 +1278,51 @@
         faceOverlay.appendChild(box);
       });
     }
+  }
+
+  function renderSpotOverlay() {
+    const item = currentItem();
+    spotOverlay.innerHTML = '';
+    if (!state.spotBrush || !item) {
+      spotOverlay.classList.remove('on');
+      return;
+    }
+    spotOverlay.classList.add('on');
+    const spots = item.blemishes || [];
+    spots.forEach((sp, idx) => {
+      const dot = document.createElement('div');
+      dot.className = 'spot-dot ' + (sp.manual ? 'manual' : (sp.enabled ? 'auto' : 'off'));
+      dot.style.left = (sp.x * 100) + '%';
+      dot.style.top = (sp.y * 100) + '%';
+      const diaPct = Math.max(0.8, sp.r * 220);
+      dot.style.width = diaPct + '%';
+      dot.style.aspectRatio = '1';
+      dot.title = sp.manual
+        ? '手动点祛（点击开关 / 右键删除）'
+        : (sp.enabled ? '自动检出瑕疵（点击跳过/保留痣）' : '已跳过（点击恢复自动祛除）');
+      dot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sp.enabled = !sp.enabled;
+        updateItemDirty(item);
+        renderSpotOverlay();
+        if (state.activeCat === 'skin') renderSliders();
+        renderFilmstrip();
+        scheduleRender();
+      });
+      dot.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (sp.manual) {
+          item.blemishes.splice(idx, 1);
+          updateItemDirty(item);
+          renderSpotOverlay();
+          if (state.activeCat === 'skin') renderSliders();
+          renderFilmstrip();
+          scheduleRender();
+        }
+      });
+      spotOverlay.appendChild(dot);
+    });
   }
 
   // ===== WebGL Rendering =====
@@ -1137,7 +1349,12 @@
         r.uploadSource(item.imgEl, item.masks ? item.masks.mask1 : null, item.masks ? item.masks.mask2 : null, 2048);
         uploadedUid = item.uid;
       }
-      r.render(item.faces || [], (fi) => getParamsForFace(item, fi), { original: state.holdOrig });
+      r.render(item.faces || [], (fi) => getParamsForFace(item, fi), {
+        original: state.holdOrig,
+        poses: item.poses || [],
+        bodyParams: item.globalParams || {},
+        blemishes: item.blemishes || [],
+      });
       applyCompareClip();
     } catch (e) {
       console.error('[portrait] render error:', e);
@@ -1194,8 +1411,11 @@
     const item = currentItem();
     if (!item) { curInfo.textContent = ''; return; }
     const srcTag = item.source === 'ps' ? 'PS文档' : '本地图';
-    const fc = item.detected ? `${item.faces.length} 张人脸` : '待识脸';
-    curInfo.textContent = `${item.name} · ${item.naturalW}×${item.naturalH} · ${srcTag} · ${fc}`;
+    const fc = item.detected ? `${item.faces.length}脸` : '待识脸';
+    const poseTag = item.detected ? (item.poses && item.poses.some((p) => p.hasLegs) ? ' · 全身骨骼' : (item.poses && item.poses.some((p) => p.hasTorso) ? ' · 半身骨骼' : '')) : '';
+    const spCnt = item.blemishes ? item.blemishes.filter((s) => s.enabled).length : 0;
+    const spTag = item.detected && spCnt > 0 ? ` · ${spCnt}处瑕疵` : '';
+    curInfo.textContent = `${item.name} · ${item.naturalW}×${item.naturalH} · ${srcTag} · ${fc}${poseTag}${spTag}`;
   }
 
   function selectItem(idx) {
@@ -1217,6 +1437,7 @@
     uploadedUid = null;
     fitZoom();
     renderFaceUI();
+    renderSpotOverlay();
     renderSliders();
     renderFilmstrip();
     scheduleRender();
@@ -1239,7 +1460,10 @@
     enginePill.className = 'pill busy';
     try {
       const info = await PE.initDetector(state.assetBaseUrl);
-      enginePill.textContent = `本地识脸就绪 (${info.delegate === 'GPU' ? 'GPU加速' : 'CPU模式'})`;
+      const extras = [];
+      if (info.poseReady) extras.push('骨骼');
+      if (info.segReady) extras.push('分割');
+      enginePill.textContent = `本地模型就绪 (${info.delegate === 'GPU' ? 'GPU' : 'CPU'}${extras.length ? '+' + extras.join('/') : ''})`;
       enginePill.className = 'pill live';
       return true;
     } catch (e) {
@@ -1254,31 +1478,45 @@
     if (!items.length) return;
     const ok = await ensureDetector();
     if (!ok) return;
-    setBusy(true, '正在批量识别人脸…', '使用本地离线模型，不上传图片', 0);
+    setBusy(true, '正在批量识别人像与骨骼…', '使用本地离线模型，不上传图片', 0);
     let foundTotal = 0;
+    let spotTotal = 0;
     try {
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
-        setBusy(true, `正在识别人脸 (${i + 1}/${items.length})`, it.name, (i / items.length) * 100);
+        setBusy(true, `正在识别人像 (${i + 1}/${items.length})`, it.name, (i / items.length) * 100);
         await new Promise((r) => setTimeout(r, 10));
         try {
           const faces = PE.detectFaces(it.imgEl);
+          const poses = PE.detectPoses(it.imgEl);
+          const seg = PE.segmentPortrait(it.imgEl);
+          const autoSpots = faces.length ? PE.detectBlemishes(it.imgEl, faces, seg) : [];
+          const manualSpots = (it.blemishes || []).filter((s) => s.manual);
           it.faces = faces;
-          it.masks = faces.length ? PE.buildPhotoMasks(it.naturalW, it.naturalH, faces) : null;
+          it.poses = poses;
+          it.seg = seg;
+          it.blemishes = autoSpots.concat(manualSpots);
+          it.masks = (faces.length || seg) ? PE.buildPhotoMasks(it.naturalW, it.naturalH, faces, seg) : null;
           it.detected = true;
           foundTotal += faces.length;
+          spotTotal += autoSpots.length;
           if (currentItem() && currentItem().uid === it.uid) uploadedUid = null;
         } catch (e) {
           it.faces = [];
+          it.poses = [];
+          it.seg = null;
+          it.blemishes = (it.blemishes || []).filter((s) => s.manual);
           it.masks = null;
           it.detected = true;
         }
       }
       renderFaceUI();
+      renderSpotOverlay();
+      renderSliders();
       renderFilmstrip();
       updateCurInfo();
       scheduleRender();
-      toast(`识脸完成：共 ${items.length} 张照片，检测到 ${foundTotal} 张人脸`, 'ok');
+      toast(`识别完成：${items.length} 张图 · ${foundTotal} 张人脸 · ${spotTotal} 处痘斑瑕疵`, 'ok');
     } finally {
       setBusy(false);
     }
@@ -1404,18 +1642,24 @@
               if (PE.isParamsModified(getParamsForFace(it, fi))) editedFaceIndices.add(fi);
             }
           }
-          const imgDataUrl = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getParamsForFace(it, fi), it.masks);
+          const bodyActive = PE.hasBodyOrFullEdits(it.globalParams) || (it.faces || []).some((_f, fi) => PE.hasBodyOrFullEdits(getParamsForFace(it, fi)));
+          const rendered = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getParamsForFace(it, fi), it.masks, {
+            poses: it.poses || [],
+            bodyParams: it.globalParams || {},
+            blemishes: it.blemishes || [],
+            seg: it.seg || null,
+          });
           const docW = (it.selection && it.selection.right > it.selection.left) ? Math.round(it.selection.right - it.selection.left) : it.naturalW;
           const docH = (it.selection && it.selection.bottom > it.selection.top) ? Math.round(it.selection.bottom - it.selection.top) : it.naturalH;
-          const maskDataUrl = (it.faces && it.faces.length)
-            ? PE.exportFullResMaskDataUrl(docW, docH, it.faces, editedFaceIndices)
+          const maskDataUrl = (it.faces && it.faces.length) || bodyActive
+            ? PE.exportFullResMaskDataUrl(docW, docH, it.faces || [], editedFaceIndices, it.seg || null, bodyActive, rendered.legStretch, it.poses || [])
             : '';
           setBusy(true, `正在回贴 PS (${i + 1}/${targets.length})`, `写入图层与蒙版：${it.name}`, ((i + 0.6) / targets.length) * 100);
           const res = await window.yunjing.portrait('apply-one', {
             docId: it.docId,
             docName: it.name,
             selection: it.selection,
-            imageDataUrl: imgDataUrl,
+            imageDataUrl: rendered.dataUrl,
             maskDataUrl,
             layerName: '云景人像微调',
           });
@@ -1458,8 +1702,13 @@
         const it = targets[i];
         setBusy(true, `正在导出 (${i + 1}/${targets.length})`, it.name, (i / targets.length) * 100);
         await new Promise((r) => setTimeout(r, 10));
-        const imgDataUrl = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getParamsForFace(it, fi), it.masks);
-        const er = await window.yunjing.portrait('export-local', { dir: dr.dir, name: it.name, imageDataUrl: imgDataUrl });
+        const rendered = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getParamsForFace(it, fi), it.masks, {
+          poses: it.poses || [],
+          bodyParams: it.globalParams || {},
+          blemishes: it.blemishes || [],
+          seg: it.seg || null,
+        });
+        const er = await window.yunjing.portrait('export-local', { dir: dr.dir, name: it.name, imageDataUrl: rendered.dataUrl });
         if (er && er.ok) okCount++;
       }
     } finally {
@@ -1588,8 +1837,34 @@
 
   let pan = null;
   viewport.addEventListener('mousedown', (e) => {
-    if (e.target.closest('#splitLine') || e.target.closest('#faceBar') || e.target.closest('.face-box') || e.target.closest('#emptyState')) return;
-    if (!currentItem()) return;
+    if (e.target.closest('#splitLine') || e.target.closest('#faceBar') || e.target.closest('.face-box') || e.target.closest('.spot-dot') || e.target.closest('#emptyState')) return;
+    const cur = currentItem();
+    if (!cur) return;
+    // Spot-brush left-click adds a manual heal spot on the photo
+    if (state.spotBrush && e.button === 0) {
+      const r = stage.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / Math.max(1, r.width);
+      const ny = (e.clientY - r.top) / Math.max(1, r.height);
+      if (nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1) {
+        if (!cur.blemishes) cur.blemishes = [];
+        cur.blemishes.push({
+          id: 'man_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          x: nx,
+          y: ny,
+          r: Math.max(0.003, state.spotSize / 1200),
+          score: 100,
+          enabled: true,
+          manual: true,
+        });
+        updateItemDirty(cur);
+        renderSpotOverlay();
+        if (state.activeCat === 'skin') renderSliders();
+        renderFilmstrip();
+        scheduleRender();
+        updateCurInfo();
+        return;
+      }
+    }
     pan = { sx: e.clientX, sy: e.clientY, px: state.panX, py: state.panY };
     stage.classList.add('panning');
   });

@@ -19,6 +19,7 @@ const MIME_BY_EXT = {
   '.js': 'application/javascript; charset=utf-8',
   '.wasm': 'application/wasm',
   '.task': 'application/octet-stream',
+  '.tflite': 'application/octet-stream',
   '.json': 'application/json; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -34,7 +35,8 @@ const FACTORY_PRESETS = [
     factory: true,
     params: {
       slimFace: 18, jawline: 15, eyeSize: 10,
-      skinSmooth: 28, textureKeep: 75, darkCircles: 25, nasolabial: 20, deShine: 20, eyeBrighten: 15,
+      blemishHeal: 45, skinSmooth: 28, textureKeep: 75, bodySkinSmooth: 18,
+      darkCircles: 25, nasolabial: 20, deShine: 20, eyeBrighten: 15,
     },
   },
   {
@@ -43,7 +45,8 @@ const FACTORY_PRESETS = [
     factory: true,
     params: {
       slimFace: 25, narrowFace: 10, jawline: 22, cheekbone: 15, eyeSize: 14, noseWing: 14,
-      skinSmooth: 42, textureKeep: 72, darkCircles: 40, nasolabial: 35, deShine: 32, eyeBrighten: 22, teethWhiten: 18,
+      blemishHeal: 70, skinSmooth: 42, textureKeep: 72, bodySkinSmooth: 32,
+      darkCircles: 40, nasolabial: 35, deShine: 32, eyeBrighten: 22, teethWhiten: 18,
     },
   },
   {
@@ -52,7 +55,7 @@ const FACTORY_PRESETS = [
     factory: true,
     params: {
       slimFace: 38, narrowFace: 16, jawline: 32, cheekbone: 22, chinSharp: 16, eyeSize: 16, mouthSmile: 12,
-      skinSmooth: 22, textureKeep: 78,
+      blemishHeal: 35, skinSmooth: 22, textureKeep: 78, smallHead: 10,
     },
   },
   {
@@ -60,7 +63,18 @@ const FACTORY_PRESETS = [
     name: '仅修肤质',
     factory: true,
     params: {
-      skinSmooth: 45, textureKeep: 76, darkCircles: 45, nasolabial: 38, deShine: 35, eyeBrighten: 20, teethWhiten: 15,
+      blemishHeal: 75, skinSmooth: 45, textureKeep: 76, bodySkinSmooth: 40,
+      darkCircles: 45, nasolabial: 38, deShine: 35, eyeBrighten: 20, teethWhiten: 15,
+    },
+  },
+  {
+    id: 'f_body_slim',
+    name: '全身美型',
+    factory: true,
+    params: {
+      slimFace: 20, jawline: 18,
+      blemishHeal: 55, skinSmooth: 32, textureKeep: 74, bodySkinSmooth: 28,
+      smallHead: 14, slimWaist: 28, slimShoulders: 12, slimArms: 20, slimLegs: 22, longLegs: 24,
     },
   },
 ];
