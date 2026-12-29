@@ -3,24 +3,40 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>云景 · 人像精修</title>
+<title>云景 · 人像精修 v1.0.6</title>
 <style>
   :root {
-    --bg: #0f1116;
-    --bg-panel: #161922;
-    --bg-elev: #1d212d;
-    --bg-hover: #252a38;
-    --line: rgba(255, 255, 255, 0.08);
-    --line-strong: rgba(255, 255, 255, 0.16);
-    --text: #eef1f6;
-    --text-dim: #9aa3b5;
-    --text-mute: #6b7486;
-    --accent: #e07b42;
-    --accent-soft: rgba(224, 123, 66, 0.16);
-    --accent-border: rgba(224, 123, 66, 0.45);
-    --ok: #38c172;
-    --err: #ef5b5b;
-    --warn: #f0b429;
+    --bg: #090b0f;
+    --bg-panel: #11141b;
+    --bg-panel-2: #0e1117;
+    --bg-elev: #181c26;
+    --bg-hover: #222736;
+    --bg-press: #141822;
+    --line: rgba(255, 255, 255, 0.075);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+    --text: #eef2f8;
+    --text-dim: #9aa4b6;
+    --text-mute: #697386;
+    --accent: #38bdf8;
+    --accent-on: #0b0e14;
+    --accent-text: #7dd3fc;
+    --accent-soft: rgba(56, 189, 248, 0.15);
+    --accent-border: rgba(56, 189, 248, 0.45);
+    --accent-glow: rgba(56, 189, 248, 0.28);
+    --ok: #34d399;
+    --ok-soft: rgba(52, 211, 153, 0.12);
+    --ok-border: rgba(52, 211, 153, 0.34);
+    --err: #f87171;
+    --err-soft: rgba(248, 113, 113, 0.12);
+    --err-border: rgba(248, 113, 113, 0.34);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.13);
+    --warn-border: rgba(251, 191, 36, 0.36);
+    --radius-sm: 6px;
+    --radius: 8px;
+    --radius-lg: 11px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
@@ -29,101 +45,187 @@
     overflow: hidden;
     background: var(--bg);
     color: var(--text);
-    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-family: "Inter", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
     font-size: 13px;
+    -webkit-font-smoothing: antialiased;
   }
+
+  svg.ico {
+    width: 14px; height: 14px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  svg.ico.sm { width: 12.5px; height: 12.5px; }
+  svg.ico.xs { width: 11px; height: 11px; stroke-width: 2.2; }
 
   #app {
     display: flex;
     flex-direction: column;
     width: 100%;
     height: 100%;
+    background: var(--bg);
   }
 
-  /* ===== Top Header Bar ===== */
+  /* ===== Top Studio Header (52px) ===== */
   #topbar {
-    flex: 0 0 50px;
+    flex: 0 0 52px;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     padding: 0 14px;
-    background: var(--bg-panel);
+    background: linear-gradient(180deg, #141821 0%, #10131a 100%);
     border-bottom: 1px solid var(--line);
-    overflow-x: auto;
-    overflow-y: hidden;
+    box-shadow: var(--sheen), 0 4px 18px rgba(0, 0, 0, 0.28);
+    overflow: hidden;
+    z-index: 20;
   }
-  #topbar::-webkit-scrollbar { height: 0; }
   #topbar > * { white-space: nowrap; flex-shrink: 0; }
 
   .brand {
     display: flex; align-items: center; gap: 8px;
-    font-weight: 700; font-size: 14px; letter-spacing: 0.4px;
+    font-weight: 700; font-size: 13.5px; letter-spacing: 0.25px;
+    color: #fff;
   }
-  .brand img { width: 22px; height: 22px; object-fit: contain; }
+  .brand img {
+    width: 22px; height: 22px; object-fit: contain;
+    filter: drop-shadow(0 0 8px var(--accent-glow));
+  }
+  .ver-badge {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--accent-text);
+  }
+
   .pill {
-    font-size: 11px;
-    padding: 3px 8px;
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 24px;
+    padding: 0 9px;
     border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
     background: var(--bg-elev);
     border: 1px solid var(--line);
     color: var(--text-dim);
   }
-  .pill.live { color: #7be0a2; border-color: rgba(56,193,114,0.35); background: rgba(56,193,114,0.12); }
-  .pill.off { color: #f6a0a0; border-color: rgba(239,91,91,0.35); background: rgba(239,91,91,0.12); }
-  .pill.busy { color: #ffd48a; border-color: rgba(240,180,41,0.38); background: rgba(240,180,41,0.14); }
+  .pill .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 7px currentColor;
+  }
+  .pill.live { color: #6ee7b7; border-color: var(--ok-border); background: var(--ok-soft); }
+  .pill.off { color: #fca5a5; border-color: var(--err-border); background: var(--err-soft); }
+  .pill.busy { color: #fcd34d; border-color: var(--warn-border); background: var(--warn-soft); }
 
-  .t-sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
-  .t-sp { flex: 1 1 8px; min-width: 8px; }
+  .t-sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
+  .t-sp { flex: 1 1 6px; min-width: 6px; }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 5px;
     height: 30px; padding: 0 11px;
-    border-radius: 8px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
     background: var(--bg-elev);
+    box-shadow: var(--sheen);
     color: var(--text);
+    font-family: inherit;
     font-size: 12px;
+    font-weight: 500;
     cursor: pointer;
-    transition: background 0.14s, border-color 0.14s, opacity 0.14s;
+    transition: background 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease), box-shadow 150ms var(--ease), color 150ms var(--ease);
     white-space: nowrap; flex-shrink: 0;
   }
-  .btn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--line-strong); }
-  .btn:active:not(:disabled) { transform: translateY(0.5px); }
+  .btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--line-strong);
+    color: #fff;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.98); background: var(--bg-press); }
+  .btn:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 1px; }
   .btn:disabled { opacity: 0.42; cursor: not-allowed; }
   .btn.active {
     background: var(--accent-soft);
     border-color: var(--accent-border);
-    color: #fff;
+    color: var(--accent-text);
   }
   .btn.primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
-    font-weight: 600;
+    color: var(--accent-on);
+    font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 16px var(--accent-glow);
   }
-  .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
-  .btn.ghost { background: transparent; border-color: var(--line-strong); color: var(--text-dim); }
+  .btn.primary:hover:not(:disabled) {
+    filter: brightness(1.07);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), 0 6px 20px var(--accent-glow);
+    color: var(--accent-on);
+  }
+  .btn.ghost {
+    background: transparent;
+    border-color: var(--line-strong);
+    box-shadow: none;
+    color: var(--text-dim);
+  }
   .btn.ghost:hover:not(:disabled) { color: #fff; background: var(--bg-elev); }
-  .btn.sm { height: 26px; padding: 0 8px; font-size: 11px; border-radius: 6px; }
-  .btn.icon { width: 28px; padding: 0; }
+  .btn.sm { height: 26px; padding: 0 9px; font-size: 11.5px; border-radius: var(--radius-sm); gap: 4px; }
+  .btn.icon { width: 26px; padding: 0; }
 
   .seg {
     display: inline-flex; align-items: center;
-    background: var(--bg);
+    background: var(--bg-panel-2);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius);
     padding: 2px;
     gap: 2px;
   }
   .seg button {
+    display: inline-flex; align-items: center; gap: 4px;
     height: 24px; padding: 0 9px;
     border: none; border-radius: 6px;
     background: transparent; color: var(--text-dim);
-    font-size: 11.5px; cursor: pointer;
+    font-family: inherit;
+    font-size: 11.5px; font-weight: 500; cursor: pointer;
     white-space: nowrap;
+    transition: background 150ms var(--ease), color 150ms var(--ease);
   }
   .seg button:hover { color: #fff; }
-  .seg button.active { background: var(--bg-hover); color: #fff; font-weight: 600; }
+  .seg button.active {
+    background: var(--bg-hover);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: var(--sheen);
+  }
+
+  .zoom-group {
+    position: absolute;
+    right: 14px; bottom: 14px;
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 3px 5px;
+    border-radius: 999px;
+    background: rgba(15, 18, 26, 0.80);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), var(--sheen);
+    z-index: 12;
+  }
+  .zoom-group .btn.sm { height: 22px; border-radius: 999px; border-color: transparent; background: transparent; box-shadow: none; padding: 0 7px; }
+  .zoom-group .btn.sm.icon { width: 22px; padding: 0; }
+  .zoom-group .btn.sm:hover:not(:disabled) { background: rgba(255, 255, 255, 0.10); }
+  #zoomLabel {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    min-width: 36px;
+    text-align: center;
+  }
 
   /* ===== Main Workspace ===== */
   #main {
@@ -133,27 +235,28 @@
     overflow: hidden;
   }
 
-  /* Center Canvas Viewport */
+  /* Darkroom Center Viewport */
   #viewport {
     position: relative;
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
     background:
-      radial-gradient(circle at 50% 45%, rgba(255,255,255,0.03), transparent 70%),
-      #0c0e12;
+      radial-gradient(circle at 50% 44%, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0.0) 64%),
+      linear-gradient(180deg, #090b0f 0%, #07090d 100%);
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
   }
   #viewport.dragover::after {
-    content: "松开即可添加本地图片到批量精修队列";
-    position: absolute; inset: 16px;
+    content: "松开即可添加本地图片至批量精修队列";
+    position: absolute; inset: 18px;
     border: 2px dashed var(--accent);
     border-radius: 16px;
-    background: rgba(15, 17, 22, 0.84);
-    color: #fff; font-size: 18px; font-weight: 600;
+    background: rgba(11, 14, 20, 0.86);
+    backdrop-filter: blur(8px);
+    color: #fff; font-size: 17px; font-weight: 600;
     display: flex; align-items: center; justify-content: center;
     z-index: 40;
     pointer-events: none;
@@ -174,7 +277,8 @@
   #origImg {
     position: relative;
     z-index: 1;
-    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+    border-radius: 2px;
+    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.06);
   }
   #glCanvas {
     position: absolute;
@@ -192,25 +296,31 @@
   }
   .face-box {
     position: absolute;
-    border: 1.5px solid rgba(255, 255, 255, 0.55);
-    border-radius: 8px;
+    border: 1.5px solid rgba(255, 255, 255, 0.58);
+    border-radius: 10px;
     pointer-events: auto;
     cursor: pointer;
-    transition: border-color 0.14s, box-shadow 0.14s;
+    transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
   }
   .face-box:hover { border-color: #fff; }
   .face-box.active {
     border-color: var(--accent);
-    box-shadow: 0 0 0 2px var(--accent-soft);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
   .face-box span {
-    position: absolute; top: -20px; left: 0;
-    padding: 1px 6px; border-radius: 4px;
+    position: absolute; top: -22px; left: 0;
+    padding: 2px 7px; border-radius: 5px;
     font-size: 10.5px; font-weight: 600;
-    background: rgba(16, 18, 24, 0.85); color: #fff;
+    background: rgba(13, 16, 23, 0.88);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: #fff;
     white-space: nowrap;
   }
-  .face-box.active span { background: var(--accent); }
+  .face-box.active span {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-on);
+  }
 
   /* Blemish spot-heal interactive markers */
   #spotOverlay {
@@ -229,48 +339,22 @@
     pointer-events: auto;
     cursor: pointer;
     box-sizing: border-box;
-    transition: transform 0.1s;
+    transition: transform 120ms var(--ease);
   }
-  .spot-dot:hover { transform: translate(-50%, -50%) scale(1.18); }
+  .spot-dot:hover { transform: translate(-50%, -50%) scale(1.2); }
   .spot-dot.auto {
-    border: 1.5px dashed rgba(86, 224, 144, 0.92);
-    background: rgba(86, 224, 144, 0.10);
+    border: 1.5px dashed rgba(52, 211, 153, 0.92);
+    background: rgba(52, 211, 153, 0.11);
   }
   .spot-dot.off {
-    border: 1.5px dashed rgba(170, 178, 194, 0.55);
+    border: 1.5px dashed rgba(154, 164, 182, 0.50);
     background: transparent;
   }
   .spot-dot.manual {
     border: 2px solid var(--accent);
-    background: rgba(224, 123, 66, 0.16);
+    background: var(--accent-soft);
+    box-shadow: 0 0 8px var(--accent-glow);
   }
-
-  .insp-note {
-    padding: 7px 10px;
-    border-radius: 8px;
-    font-size: 11.5px;
-    line-height: 1.45;
-    background: var(--bg-elev);
-    border: 1px solid var(--line);
-    color: var(--text-dim);
-  }
-  .insp-note.ok { color: #8de6b0; border-color: rgba(56,193,114,0.32); background: rgba(56,193,114,0.08); }
-  .spot-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 9px 10px;
-    border-radius: 9px;
-    background: var(--bg-elev);
-    border: 1px solid var(--line);
-  }
-  .spot-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    justify-content: space-between;
-  }
-  .spot-row .meta { font-size: 11px; color: var(--text-dim); }
 
   /* Split-screen wipe handle */
   #splitLine {
@@ -278,70 +362,83 @@
     position: absolute;
     top: 0; bottom: 0;
     width: 2px;
-    background: rgba(255, 255, 255, 0.92);
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 0 14px rgba(0, 0, 0, 0.85), 0 0 6px var(--accent-glow);
     z-index: 10;
     cursor: ew-resize;
   }
   #splitLine::before {
     content: "";
     position: absolute;
-    top: 0; bottom: 0; left: -10px; width: 22px;
+    top: 0; bottom: 0; left: -12px; width: 26px;
   }
   #splitLine .handle {
     position: absolute;
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);
-    width: 30px; height: 30px;
+    width: 32px; height: 32px;
     border-radius: 50%;
-    background: rgba(20, 23, 30, 0.92);
-    border: 2px solid #fff;
+    background: rgba(16, 20, 29, 0.90);
+    backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(255,255,255,0.92);
     color: #fff;
     display: flex; align-items: center; justify-content: center;
     font-size: 12px; font-weight: 700;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 0 3px var(--accent-soft);
   }
   .split-tag {
     display: none;
     position: absolute; top: 14px;
     z-index: 9;
-    padding: 3px 9px; border-radius: 6px;
+    padding: 4px 10px; border-radius: 999px;
     font-size: 11px; font-weight: 600;
-    background: rgba(15, 17, 22, 0.75);
-    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(15, 18, 26, 0.78);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     color: #fff;
     pointer-events: none;
   }
   #tagBefore { left: 16px; }
-  #tagAfter { right: 16px; }
+  #tagAfter { right: 16px; color: var(--accent-text); border-color: var(--accent-border); }
   #viewport.split #splitLine,
   #viewport.split .split-tag { display: block; }
 
-  /* Floating face selector bar */
+  /* Floating frosted face selector bar */
   #faceBar {
     position: absolute;
     top: 12px; left: 50%;
     transform: translateX(-50%);
     display: none;
     align-items: center;
-    gap: 6px;
-    padding: 5px 8px;
+    gap: 4px;
+    padding: 4px 6px;
     border-radius: 999px;
-    background: rgba(22, 25, 34, 0.88);
-    border: 1px solid var(--line-strong);
+    background: rgba(15, 18, 26, 0.80);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), var(--sheen);
     z-index: 12;
   }
   #faceBar.on { display: flex; }
+  #faceBar .btn.sm { border-radius: 999px; height: 24px; border-color: transparent; background: transparent; box-shadow: none; }
+  #faceBar .btn.sm:hover:not(:disabled) { background: rgba(255,255,255,0.08); }
+  #faceBar .btn.sm.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text);
+  }
 
   #origBadge {
     position: absolute;
     bottom: 16px; left: 50%;
     transform: translateX(-50%);
     display: none;
-    padding: 4px 12px;
+    padding: 5px 14px;
     border-radius: 999px;
-    background: rgba(224, 123, 66, 0.92);
-    color: #fff; font-size: 12px; font-weight: 600;
+    background: var(--accent);
+    color: var(--accent-on);
+    font-size: 11.5px; font-weight: 700;
+    box-shadow: 0 6px 20px var(--accent-glow);
     z-index: 15;
     pointer-events: none;
   }
@@ -354,97 +451,209 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
-    padding: 36px;
+    padding: 36px 40px;
     text-align: center;
     color: var(--text-dim);
     max-width: 580px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: radial-gradient(circle at 50% 0%, var(--accent-soft) 0%, rgba(17,20,27,0.68) 60%);
+    box-shadow: var(--sheen), 0 24px 64px rgba(0, 0, 0, 0.35);
   }
-  #emptyState h2 { font-size: 18px; color: #fff; font-weight: 600; }
-  #emptyState p { font-size: 13px; line-height: 1.7; }
+  .empty-icon {
+    width: 48px; height: 48px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--accent-text);
+    box-shadow: 0 0 28px var(--accent-glow);
+    margin-bottom: 2px;
+  }
+  .empty-icon img { width: 28px; height: 28px; object-fit: contain; }
+  #emptyState h2 { font-size: 17px; color: #fff; font-weight: 700; letter-spacing: 0.3px; }
+  #emptyState p { font-size: 12.5px; line-height: 1.75; color: var(--text-dim); }
   #emptyState .actions { display: flex; gap: 10px; margin-top: 6px; }
+  .empty-hints {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+    margin-top: 6px;
+  }
+  .empty-hints span {
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--line);
+    color: var(--text-mute);
+  }
 
-  /* ===== Right Inspector Panel ===== */
+  /* ===== Right Studio Inspector Panel ===== */
   #inspector {
-    flex: 0 0 316px;
+    flex: 0 0 326px;
     display: flex;
     flex-direction: column;
     background: var(--bg-panel);
     border-left: 1px solid var(--line);
+    box-shadow: inset 1px 0 0 rgba(255,255,255,0.025);
     min-height: 0;
   }
   .insp-section {
-    padding: 10px 14px;
+    padding: 12px 14px;
     border-bottom: 1px solid var(--line);
   }
-  .preset-row {
-    display: flex; align-items: center; gap: 6px;
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
   }
-  .preset-row select {
-    flex: 1 1 auto; min-width: 0;
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: var(--text-mute);
+  }
+  .section-actions { display: flex; gap: 4px; }
+
+  /* 1-click preset chips grid */
+  #presetChips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .p-chip {
+    position: relative;
     height: 28px;
-    padding: 0 8px;
+    padding: 0 7px;
     border-radius: 7px;
     border: 1px solid var(--line);
     background: var(--bg-elev);
-    color: var(--text);
-    font-size: 12px;
-    outline: none;
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: all 140ms var(--ease);
   }
+  .p-chip:hover { background: var(--bg-hover); color: #fff; border-color: var(--line-strong); }
+  .p-chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text);
+    font-weight: 600;
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+  .p-chip.custom { padding-right: 18px; }
+  .p-chip .p-del {
+    position: absolute; right: 3px; top: 50%; transform: translateY(-50%);
+    width: 14px; height: 14px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--text-mute);
+  }
+  .p-chip .p-del:hover { background: var(--err-soft); color: var(--err); }
+
   .sync-row {
-    display: flex; gap: 6px; margin-top: 8px;
+    display: flex; gap: 6px; margin-top: 9px;
   }
   .sync-row .btn { flex: 1 1 0; }
 
+  /* Segmented category tabs */
+  #catWrap { padding: 10px 14px 8px; border-bottom: 1px solid var(--line); }
   #catTabs {
-    display: flex;
-    padding: 8px 14px 0;
-    gap: 4px;
-    border-bottom: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--line);
   }
   .cat-tab {
-    flex: 1 1 0;
-    padding: 7px 0 9px;
-    text-align: center;
-    font-size: 12.5px;
+    position: relative;
+    height: 29px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+    font-size: 11.5px; font-weight: 500;
     color: var(--text-dim);
     cursor: pointer;
-    border-bottom: 2px solid transparent;
-    transition: color 0.14s, border-color 0.14s;
+    white-space: nowrap;
+    transition: background 140ms var(--ease), color 140ms var(--ease);
   }
   .cat-tab:hover { color: #fff; }
   .cat-tab.active {
+    background: var(--bg-hover);
     color: #fff;
     font-weight: 600;
-    border-bottom-color: var(--accent);
+    box-shadow: var(--sheen);
   }
+  .cat-tab .mod-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent-glow);
+    display: none;
+  }
+  .cat-tab.has-mod .mod-dot { display: inline-block; }
 
   #sliderList {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding: 12px 14px 18px;
+    padding: 12px 14px 16px;
     display: flex;
     flex-direction: column;
     gap: 13px;
   }
-  #sliderList::-webkit-scrollbar { width: 6px; }
-  #sliderList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 3px; }
+  #sliderList::-webkit-scrollbar { width: 5px; }
+  #sliderList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 99px; }
 
-  .sl-item { display: flex; flex-direction: column; gap: 5px; }
+  .sl-item { display: flex; flex-direction: column; gap: 6px; }
   .sl-head {
     display: flex; align-items: center; justify-content: space-between;
     font-size: 12px;
   }
-  .sl-label { color: var(--text); cursor: pointer; }
+  .sl-label {
+    color: var(--text);
+    cursor: pointer;
+    transition: color 120ms var(--ease);
+  }
+  .sl-label:hover { color: #fff; }
   .sl-val {
     font-variant-numeric: tabular-nums;
-    font-size: 11.5px;
-    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-mute);
     min-width: 34px;
-    text-align: right;
+    padding: 1px 6px;
+    border-radius: 5px;
+    text-align: center;
+    background: transparent;
+    transition: all 140ms var(--ease);
   }
-  .sl-val.nonzero { color: var(--accent); font-weight: 600; }
+  .sl-val.nonzero {
+    color: var(--accent-text);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+
+  .sl-track-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 16px;
+  }
+  .sl-center-tick {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 2px; height: 8px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.24);
+    pointer-events: none;
+    z-index: 1;
+  }
   .sl-item input[type="range"] {
+    position: relative;
+    z-index: 2;
     -webkit-appearance: none;
     width: 100%;
     height: 4px;
@@ -459,32 +668,79 @@
     border-radius: 50%;
     background: #fff;
     border: 2px solid var(--accent);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(0,0,0,0.2);
     cursor: pointer;
+    transition: transform 110ms var(--ease), box-shadow 110ms var(--ease);
   }
+  .sl-item input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.12);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6), 0 0 0 4px var(--accent-soft);
+  }
+
+  .insp-note {
+    display: flex; align-items: flex-start; gap: 7px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+  }
+  .insp-note.ok { color: #6ee7b7; border-color: var(--ok-border); background: var(--ok-soft); }
+
+  .spot-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    box-shadow: var(--sheen);
+  }
+  .spot-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .spot-row .meta { font-size: 11px; color: var(--text-dim); }
 
   #inspFoot {
     padding: 9px 14px;
     border-top: 1px solid var(--line);
-    font-size: 11px;
+    background: var(--bg-panel-2);
+    font-size: 10.5px;
     color: var(--text-mute);
-    line-height: 1.5;
+    line-height: 1.55;
+  }
+  #inspFoot kbd {
+    display: inline-block;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 10px;
   }
 
-  /* ===== Bottom Batch Filmstrip ===== */
+  /* ===== Bottom Darkroom Batch Filmstrip ===== */
   #filmstrip {
-    flex: 0 0 128px;
+    flex: 0 0 132px;
     display: flex;
     flex-direction: column;
     background: var(--bg-panel);
     border-top: 1px solid var(--line);
   }
   #stripBar {
-    flex: 0 0 32px;
+    flex: 0 0 34px;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     padding: 0 14px;
+    background: var(--bg-panel-2);
     border-bottom: 1px solid var(--line);
     font-size: 11.5px;
     color: var(--text-dim);
@@ -498,151 +754,191 @@
     min-height: 0;
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
     padding: 8px 14px;
     overflow-x: auto;
     overflow-y: hidden;
   }
-  #stripList::-webkit-scrollbar { height: 6px; }
-  #stripList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 3px; }
+  #stripList::-webkit-scrollbar { height: 5px; }
+  #stripList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
 
   .thumb {
     position: relative;
-    flex: 0 0 88px;
-    height: 78px;
-    border-radius: 9px;
+    flex: 0 0 92px;
+    height: 80px;
+    border-radius: 10px;
     overflow: hidden;
-    border: 2px solid transparent;
+    border: 2px solid rgba(255, 255, 255, 0.08);
     background: var(--bg-elev);
     cursor: pointer;
-    transition: border-color 0.12s, transform 0.12s;
+    transition: border-color 140ms var(--ease), transform 140ms var(--ease), box-shadow 140ms var(--ease);
   }
-  .thumb:hover { border-color: rgba(255,255,255,0.32); }
-  .thumb.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .thumb:hover { border-color: rgba(255, 255, 255, 0.30); transform: translateY(-1px); }
+  .thumb.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft), 0 6px 18px rgba(0, 0, 0, 0.5);
+  }
   .thumb img {
     width: 100%; height: 100%;
     object-fit: cover;
     display: block;
   }
   .thumb-chk {
-    position: absolute; top: 4px; left: 4px;
-    width: 16px; height: 16px;
-    border-radius: 4px;
-    background: rgba(12, 14, 18, 0.78);
-    border: 1.5px solid rgba(255,255,255,0.65);
+    position: absolute; top: 5px; left: 5px;
+    width: 17px; height: 17px;
+    border-radius: 5px;
+    background: rgba(11, 14, 20, 0.78);
+    backdrop-filter: blur(6px);
+    border: 1.5px solid rgba(255, 255, 255, 0.6);
     display: flex; align-items: center; justify-content: center;
-    font-size: 11px; color: #fff; font-weight: 700;
+    color: var(--accent-on);
+    transition: all 120ms var(--ease);
   }
   .thumb-chk.on { background: var(--accent); border-color: var(--accent); }
   .thumb-badge {
-    position: absolute; top: 4px; right: 4px;
-    padding: 1px 4px; border-radius: 4px;
+    position: absolute; top: 5px; right: 5px;
+    padding: 1px 5px; border-radius: 4px;
     font-size: 9.5px; font-weight: 600;
-    background: rgba(12, 14, 18, 0.80);
+    background: rgba(11, 14, 20, 0.80);
+    backdrop-filter: blur(6px);
     color: #fff;
   }
-  .thumb-badge.none { color: #f6a0a0; }
-  .thumb-badge.ok { color: #8de6b0; }
+  .thumb-badge.none { color: #fca5a5; }
+  .thumb-badge.ok { color: #6ee7b7; }
   .thumb-dot {
-    position: absolute; bottom: 20px; right: 5px;
+    position: absolute; bottom: 22px; right: 5px;
     width: 7px; height: 7px; border-radius: 50%;
     background: var(--accent);
-    box-shadow: 0 0 0 1.5px rgba(12,14,18,0.85);
+    box-shadow: 0 0 0 1.5px rgba(11,14,20,0.9), 0 0 8px var(--accent-glow);
     display: none;
   }
   .thumb.modified .thumb-dot { display: block; }
   .thumb-name {
     position: absolute; left: 0; right: 0; bottom: 0;
-    padding: 2px 5px;
+    padding: 3px 5px;
     font-size: 10px;
-    color: #eef1f6;
-    background: linear-gradient(transparent, rgba(0,0,0,0.86));
+    color: #eef2f8;
+    background: linear-gradient(transparent, rgba(7, 9, 13, 0.90));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* ===== Progress / Confirm Overlay & Toast ===== */
+  /* ===== Overlays & Modal ===== */
   #busyOverlay {
     display: none;
     position: fixed; inset: 0;
-    background: rgba(10, 12, 16, 0.78);
+    background: rgba(8, 10, 14, 0.78);
+    backdrop-filter: blur(6px);
     z-index: 90;
     align-items: center; justify-content: center;
   }
   #busyOverlay.on { display: flex; }
   .busy-card {
     width: 360px; max-width: 90vw;
-    padding: 22px 24px;
+    padding: 24px;
     border-radius: 14px;
     background: var(--bg-panel);
     border: 1px solid var(--line-strong);
-    box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    box-shadow: 0 28px 72px rgba(0,0,0,0.62), var(--sheen);
     display: flex; flex-direction: column; gap: 12px;
     text-align: center;
   }
-  .busy-card h3 { font-size: 15px; color: #fff; }
+  .busy-card h3 { font-size: 15px; color: #fff; font-weight: 600; }
   .busy-card p { font-size: 12px; color: var(--text-dim); }
   .bar-track {
-    height: 7px; border-radius: 999px;
-    background: rgba(255,255,255,0.1);
+    height: 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.09);
     overflow: hidden;
   }
   .bar-fill {
     height: 100%; width: 0%;
     background: var(--accent);
-    transition: width 0.16s ease;
+    box-shadow: 0 0 12px var(--accent-glow);
+    transition: width 180ms var(--ease);
   }
 
   #toast {
     position: fixed;
-    bottom: 144px; left: 50%;
+    bottom: 146px; left: 50%;
     transform: translateX(-50%) translateY(8px);
-    padding: 7px 14px;
-    border-radius: 8px;
-    background: rgba(22, 25, 34, 0.96);
+    padding: 7px 15px;
+    border-radius: 999px;
+    background: rgba(16, 20, 29, 0.90);
+    backdrop-filter: blur(14px);
     border: 1px solid var(--line-strong);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     color: #fff;
     font-size: 12px;
+    font-weight: 500;
     z-index: 100;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.18s, transform 0.18s;
+    transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+    white-space: nowrap;
   }
   #toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
-  #toast.err { border-color: rgba(239,91,91,0.55); color: #ffb3b3; }
-  #toast.ok { border-color: rgba(56,193,114,0.55); color: #aef0c7; }
+  #toast.err { border-color: var(--err-border); color: #fecaca; }
+  #toast.ok { border-color: var(--ok-border); color: #a7f3d0; }
 
   #presetModal {
     display: none;
     position: fixed; inset: 0;
-    background: rgba(10, 12, 16, 0.72);
+    background: rgba(8, 10, 14, 0.72);
+    backdrop-filter: blur(6px);
     z-index: 95;
     align-items: center; justify-content: center;
   }
   #presetModal.on { display: flex; }
   .modal-card {
-    width: 320px; max-width: 90vw;
-    padding: 18px 20px;
-    border-radius: 12px;
+    width: 330px; max-width: 90vw;
+    padding: 20px;
+    border-radius: 14px;
     background: var(--bg-panel);
     border: 1px solid var(--line-strong);
+    box-shadow: 0 28px 64px rgba(0,0,0,0.6), var(--sheen);
     display: flex; flex-direction: column; gap: 12px;
   }
-  .modal-card h3 { font-size: 14px; color: #fff; }
+  .modal-card h3 { font-size: 14.5px; color: #fff; font-weight: 600; }
   .modal-card input {
-    height: 32px; padding: 0 10px;
-    border-radius: 7px;
+    height: 34px; padding: 0 11px;
+    border-radius: 8px;
     border: 1px solid var(--line-strong);
     background: var(--bg-elev);
-    color: #fff; font-size: 13px; outline: none;
+    color: #fff; font-family: inherit; font-size: 13px; outline: none;
     user-select: text;
+    transition: border-color 140ms var(--ease);
   }
+  .modal-card input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-  @media (max-width: 1120px) {
+  /* ===== Progressive Responsive Breakpoints (100%–175% DPI Safe) ===== */
+  @media (max-width: 1560px) {
+    .hide-lg { display: none !important; }
+  }
+  @media (max-width: 1320px) {
+    .hide-md { display: none !important; }
+    #topbar { gap: 6px; padding: 0 10px; }
+    .btn { padding: 0 9px; font-size: 11.5px; }
+    #inspector { flex: 0 0 302px; }
+  }
+  @media (max-width: 1160px) {
+    .hide-sm { display: none !important; }
+    .ver-badge { display: none; }
+    .btn { padding: 0 8px; font-size: 11px; gap: 4px; }
     #inspector { flex: 0 0 278px; }
-    .pill.hide-sm { display: none; }
+    .t-sep { margin: 0; }
+  }
+  @media (max-width: 1050px) {
+    .hide-xs { display: none !important; }
+    #inspector { flex: 0 0 256px; }
+    #presetChips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .btn svg.ico { display: none; }
+    .btn.primary svg.ico { display: inline-block; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   }
 </style>
 </head>
@@ -653,46 +949,68 @@
     <div class="brand">
       <img src="../yunjing-mark.png" alt="云景" />
       <span>云景 · 人像精修</span>
+      <span class="ver-badge">v1.0.6</span>
     </div>
-    <span class="pill hide-sm">纯本地算力 · 不动原片色彩</span>
-    <span id="psStatusPill" class="pill off">PS 未连接</span>
-    <span id="enginePill" class="pill">识脸模型准备中…</span>
+    <span class="pill hide-lg">纯本地 · 不动色彩</span>
+    <span id="psStatusPill" class="pill off"><span class="dot"></span>PS 未连接</span>
+    <span id="enginePill" class="pill hide-md" title="本地离线模型状态"><span class="dot"></span>模型准备中</span>
 
-    <div class="t-sep"></div>
+    <div class="t-sep hide-xs"></div>
 
-    <button id="btnLoadPs" class="btn" title="读取 Photoshop 当前打开的全部文档">读取 PS 全部图</button>
-    <button id="btnAddLocal" class="btn" title="添加本地照片到批量精修队列（也支持直接拖入窗口）">添加本地图</button>
-    <button id="btnDetectAll" class="btn" title="用本地离线模型批量识别队列中所有人脸">一键识脸</button>
+    <button id="btnLoadPs" class="btn" title="读取 Photoshop 当前打开的全部文档">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>读 PS 全部</span>
+    </button>
+    <button id="btnAddLocal" class="btn" title="添加本地照片到批量精修队列（支持直接拖入窗口）">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      <span>加本地图</span>
+    </button>
+    <button id="btnDetectAll" class="btn" title="使用本地离线模型批量识别队列中所有人脸、骨骼与痘斑">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="11" r="3"/><path d="M7 17c1.4-2 8.6-2 10 0"/></svg>
+      <span>一键识别</span>
+    </button>
 
     <div class="seg" title="切换画面预览模式">
-      <button id="modeEdit" class="active">精修效果</button>
+      <button id="modeEdit" class="active">精修</button>
       <button id="modeSplit">分屏对比</button>
     </div>
-    <button id="btnHoldOrig" class="btn sm" title="按住查看原图（快捷键 Space）">按住看原图</button>
-
-    <div class="t-sep"></div>
-
-    <button id="btnZoomOut" class="btn sm icon" title="缩小">−</button>
-    <span id="zoomLabel" style="font-size:11.5px;color:var(--text-dim);min-width:40px;text-align:center;">100%</span>
-    <button id="btnZoomIn" class="btn sm icon" title="放大">+</button>
-    <button id="btnZoomFit" class="btn sm" title="适应窗口">自适应</button>
+    <button id="btnHoldOrig" class="btn sm hide-sm" title="按住查看原图（快捷键 Space）">
+      <svg class="ico sm" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>按住原图</span>
+    </button>
 
     <div class="t-sp"></div>
 
     <button id="btnExportLocal" class="btn" style="display:none;" title="将已勾选且已微调的本地照片导出到文件夹">导出本地 (0)</button>
     <button id="btnCancel" class="btn ghost" title="放弃并关闭工作台，返回 PS（快捷键 Esc）">取消</button>
-    <button id="btnConfirm" class="btn primary" disabled title="为已勾选且已修改的 PS 文档新建「云景人像微调」图层与人脸羽化蒙版">确认并回贴 PS (0)</button>
+    <button id="btnConfirm" class="btn primary" disabled title="为已勾选且已修改的 PS 文档新建「云景人像微调」智能对象与羽化蒙版">
+      <svg class="ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      <span id="btnConfirmLabel">确认并回贴 PS (0)</span>
+    </button>
   </header>
 
   <!-- ===== Main ===== -->
   <div id="main">
     <div id="viewport">
       <div id="emptyState">
+        <div class="empty-icon"><img src="../yunjing-mark.png" alt="云景" /></div>
         <h2>云景 · 人像批量微调工作台</h2>
-        <p>在 Photoshop 中打开一批照片后点击「读取 PS 全部图」，或直接将照片拖入此窗口。<br />全程使用本机算力离线识脸与 GPU 实时微调，不改动原片色彩与背景。</p>
+        <p>在 Photoshop 中打开一批照片后点击「读 PS 全部」，或直接将照片拖入此窗口。<br />100% 本机算力离线识脸、骨骼美体与保毛孔微调，绝不改动原片色彩与背景。</p>
         <div class="actions">
-          <button id="emptyLoadPs" class="btn primary">读取 PS 全部图</button>
-          <button id="emptyAddLocal" class="btn">添加本地图</button>
+          <button id="emptyLoadPs" class="btn primary">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>读取 PS 全部图</span>
+          </button>
+          <button id="emptyAddLocal" class="btn">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            <span>添加本地图</span>
+          </button>
+        </div>
+        <div class="empty-hints">
+          <span>Space 按住看原图</span>
+          <span>← / → 快速切图</span>
+          <span>双击滑杆归零</span>
+          <span>Esc 取消返回</span>
         </div>
       </div>
 
@@ -708,27 +1026,43 @@
       <div id="tagAfter" class="split-tag">精修</div>
       <div id="faceBar"></div>
       <div id="origBadge">正在查看原图</div>
+      <div class="zoom-group" title="缩放画布（也可直接使用鼠标滚轮）">
+        <button id="btnZoomOut" class="btn sm icon" title="缩小">−</button>
+        <span id="zoomLabel">100%</span>
+        <button id="btnZoomIn" class="btn sm icon" title="放大">+</button>
+        <button id="btnZoomFit" class="btn sm" title="适应窗口">自适应</button>
+      </div>
     </div>
 
     <aside id="inspector">
       <div class="insp-section">
-        <div class="preset-row">
-          <select id="presetSel" title="选择人像微调预设"></select>
-          <button id="btnPresetSave" class="btn sm" title="将当前参数保存为自定义预设">存预设</button>
-          <button id="btnPresetDel" class="btn sm" title="删除当前选中的自定义预设">删</button>
+        <div class="section-head">
+          <span class="section-title">微调预设</span>
+          <div class="section-actions">
+            <button id="btnPresetSave" class="btn sm" title="将当前参数保存为自定义预设">+ 存预设</button>
+            <button id="btnPresetDel" class="btn sm" title="删除当前选中的自定义预设" style="display:none;">删除</button>
+          </div>
         </div>
+        <select id="presetSel" style="display:none;" title="选择人像微调预设"></select>
+        <div id="presetChips"></div>
         <div class="sync-row">
-          <button id="btnSyncChecked" class="btn sm" title="将当前这张照片的参数批量同步到所有已勾选照片">同步到已勾选</button>
-          <button id="btnResetCur" class="btn sm" title="重置当前选中人脸/照片的所有参数">重置当前</button>
+          <button id="btnSyncChecked" class="btn sm" title="将当前这张照片的参数批量同步到所有已勾选照片">
+            <svg class="ico sm" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            <span>同步到已勾选</span>
+          </button>
+          <button id="btnResetCur" class="btn sm" title="重置当前选中人脸/照片的所有参数">
+            <svg class="ico sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>重置当前</span>
+          </button>
         </div>
       </div>
 
-      <div id="catTabs"></div>
+      <div id="catWrap"><div id="catTabs"></div></div>
       <div id="sliderList"></div>
 
       <div id="inspFoot">
-        提示：双击任意滑杆可归零；按住 Space 对比原图；方向键 ← / → 切换照片；Esc 取消返回 PS。<br />
-        确认回贴时，将在每张原图顶层新建「云景人像微调」智能对象 + 人脸羽化蒙版。
+        双击滑杆归零 · <kbd>Space</kbd> 原图 · <kbd>←</kbd><kbd>→</kbd> 切图 · <kbd>Esc</kbd> 取消<br />
+        确认后新建「云景人像微调」智能对象 + 羽化蒙版
       </div>
     </aside>
   </div>
@@ -776,16 +1110,19 @@
   'use strict';
   const PE = window.PortraitEngine;
 
+  const CHECK_SVG = '<svg class="ico xs" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+
   // ===== State =====
   const state = {
     assetBaseUrl: '',
     psConnected: false,
     presets: [],
-    items: [],          // { uid, source: 'ps'|'local', docId, filePath, name, dataUrl, selection, imgEl, naturalW, naturalH, faces, masks, detected, checked, faceParams: { [idx]: params }, globalParams, dirty }
+    activePresetId: '',
+    items: [],
     activeIdx: -1,
-    activeFace: -1,     // -1 = all faces, >=0 = specific face
+    activeFace: -1,
     activeCat: 'shape',
-    viewMode: 'edit',   // 'edit' | 'split'
+    viewMode: 'edit',
     splitPos: 0.5,
     holdOrig: false,
     showBoxes: false,
@@ -817,12 +1154,15 @@
   const faceBar = el('faceBar');
   const origBadge = el('origBadge');
   const presetSel = el('presetSel');
+  const presetChips = el('presetChips');
+  const btnPresetDel = el('btnPresetDel');
   const catTabs = el('catTabs');
   const sliderList = el('sliderList');
   const stripList = el('stripList');
   const stripSummary = el('stripSummary');
   const curInfo = el('curInfo');
   const btnConfirm = el('btnConfirm');
+  const btnConfirmLabel = el('btnConfirmLabel');
   const btnExportLocal = el('btnExportLocal');
   const zoomLabel = el('zoomLabel');
   const busyOverlay = el('busyOverlay');
@@ -830,6 +1170,11 @@
   const busyMsg = el('busyMsg');
   const busyBar = el('busyBar');
   const toastEl = el('toast');
+
+  function setPill(node, cls, text) {
+    node.className = 'pill ' + cls;
+    node.innerHTML = '<span class="dot"></span>' + text;
+  }
 
   let toastTimer = null;
   function toast(msg, kind) {
@@ -851,12 +1196,17 @@
 
   function setAccent(hex) {
     if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return;
-    document.documentElement.style.setProperty('--accent', hex);
     const r = parseInt(hex.slice(1, 3), 16);
     const g = parseInt(hex.slice(3, 5), 16);
     const b = parseInt(hex.slice(5, 7), 16);
-    document.documentElement.style.setProperty('--accent-soft', `rgba(${r},${g},${b},0.16)`);
-    document.documentElement.style.setProperty('--accent-border', `rgba(${r},${g},${b},0.48)`);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const root = document.documentElement.style;
+    root.setProperty('--accent', hex);
+    root.setProperty('--accent-on', lum > 0.58 ? '#0b0e14' : '#ffffff');
+    root.setProperty('--accent-text', `color-mix(in srgb, ${hex} 72%, #ffffff)`);
+    root.setProperty('--accent-soft', `rgba(${r},${g},${b},0.16)`);
+    root.setProperty('--accent-border', `rgba(${r},${g},${b},0.48)`);
+    root.setProperty('--accent-glow', `rgba(${r},${g},${b},0.28)`);
   }
 
   // ===== Helpers =====
@@ -893,6 +1243,17 @@
     return false;
   }
 
+  function groupHasMod(group, item) {
+    if (!item) return false;
+    const p = getEditableParams(item);
+    for (const it of group.items) {
+      if (it.key === 'textureKeep') continue;
+      if (Math.abs(Number(p[it.key] || 0)) > 0.001) return true;
+    }
+    if (group.id === 'skin' && item.blemishes && item.blemishes.some((s) => s.manual && s.enabled)) return true;
+    return false;
+  }
+
   function updateItemDirty(item) {
     item.dirty = isItemModified(item);
   }
@@ -903,7 +1264,7 @@
     const psReady = state.items.filter((x) => x.source === 'ps' && x.checked && x.dirty).length;
     const localReady = state.items.filter((x) => x.source === 'local' && x.checked && x.dirty).length;
     stripSummary.textContent = `共 ${total} 张 · 已勾选 ${checked} 张`;
-    btnConfirm.textContent = `确认并回贴 PS (${psReady})`;
+    btnConfirmLabel.textContent = `确认并回贴 PS (${psReady})`;
     btnConfirm.disabled = !psReady || state.busy;
     if (localReady > 0 || state.items.some((x) => x.source === 'local')) {
       btnExportLocal.style.display = 'inline-flex';
@@ -914,9 +1275,33 @@
     }
   }
 
-  // ===== Presets =====
+  // ===== Presets (Hidden select synced + 1-click Chips) =====
+  function applyPresetById(id) {
+    if (!id) return;
+    const p = state.presets.find((x) => x.id === id);
+    if (!p) return;
+    const item = currentItem();
+    if (!item) { toast('请先加载一张照片', 'err'); return; }
+    state.activePresetId = id;
+    presetSel.value = id;
+    const next = PE.normParams(p.params);
+    if (state.activeFace >= 0 && item.faces && state.activeFace < item.faces.length) {
+      item.faceParams[state.activeFace] = Object.assign({}, next);
+    } else {
+      item.globalParams = Object.assign({}, next);
+      item.faceParams = {};
+    }
+    updateItemDirty(item);
+    renderPresets();
+    renderCatTabs();
+    renderSliders();
+    scheduleRender();
+    renderFilmstrip();
+    updateCounts();
+    toast('已套用预设「' + p.name + '」', 'ok');
+  }
+
   function renderPresets() {
-    const prev = presetSel.value;
     presetSel.innerHTML = '';
     const optCustom = document.createElement('option');
     optCustom.value = '';
@@ -928,30 +1313,48 @@
       o.textContent = (p.factory ? '[默认] ' : '[自定] ') + p.name;
       presetSel.appendChild(o);
     }
-    if (prev && state.presets.some((x) => x.id === prev)) presetSel.value = prev;
+    if (state.activePresetId && state.presets.some((x) => x.id === state.activePresetId)) {
+      presetSel.value = state.activePresetId;
+    } else {
+      state.activePresetId = '';
+      presetSel.value = '';
+    }
+
+    const activePreset = state.presets.find((x) => x.id === state.activePresetId);
+    btnPresetDel.style.display = (activePreset && !activePreset.factory) ? 'inline-flex' : 'none';
+
+    presetChips.innerHTML = '';
+    for (const p of state.presets) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'p-chip' + (p.id === state.activePresetId ? ' active' : '') + (p.factory ? '' : ' custom');
+      chip.title = (p.factory ? '默认预设：' : '自定义预设：') + p.name;
+      chip.textContent = p.name;
+      chip.addEventListener('click', () => applyPresetById(p.id));
+      if (!p.factory) {
+        const del = document.createElement('span');
+        del.className = 'p-del';
+        del.textContent = '×';
+        del.title = '删除预设';
+        del.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const r = await window.yunjing.portrait('preset-delete', { id: p.id });
+          if (r && r.ok) {
+            state.presets = r.presets || [];
+            if (state.activePresetId === p.id) state.activePresetId = '';
+            renderPresets();
+            toast('已删除预设「' + p.name + '」', 'ok');
+          } else {
+            toast((r && r.error) || '删除预设失败', 'err');
+          }
+        });
+        chip.appendChild(del);
+      }
+      presetChips.appendChild(chip);
+    }
   }
 
-  presetSel.addEventListener('change', () => {
-    const id = presetSel.value;
-    if (!id) return;
-    const p = state.presets.find((x) => x.id === id);
-    if (!p) return;
-    const item = currentItem();
-    if (!item) return;
-    const next = PE.normParams(p.params);
-    if (state.activeFace >= 0 && item.faces && state.activeFace < item.faces.length) {
-      item.faceParams[state.activeFace] = Object.assign({}, next);
-    } else {
-      item.globalParams = Object.assign({}, next);
-      item.faceParams = {};
-    }
-    updateItemDirty(item);
-    renderSliders();
-    scheduleRender();
-    renderFilmstrip();
-    updateCounts();
-    toast('已套用预设「' + p.name + '」', 'ok');
-  });
+  presetSel.addEventListener('change', () => applyPresetById(presetSel.value));
 
   el('btnPresetSave').addEventListener('click', () => {
     const item = currentItem();
@@ -969,8 +1372,8 @@
     const r = await window.yunjing.portrait('preset-save', { name, params });
     if (r && r.ok) {
       state.presets = r.presets || state.presets;
+      state.activePresetId = r.id;
       renderPresets();
-      presetSel.value = r.id;
       el('presetModal').classList.remove('on');
       toast('预设「' + name + '」已保存', 'ok');
     } else {
@@ -981,13 +1384,13 @@
     if (e.key === 'Enter') el('presetModalOk').click();
     if (e.key === 'Escape') el('presetModal').classList.remove('on');
   });
-  el('btnPresetDel').addEventListener('click', async () => {
-    const id = presetSel.value;
-    if (!id) { toast('请先选择要删除的自定义预设', 'err'); return; }
+  btnPresetDel.addEventListener('click', async () => {
+    const id = state.activePresetId;
+    if (!id) return;
     const r = await window.yunjing.portrait('preset-delete', { id });
     if (r && r.ok) {
       state.presets = r.presets || [];
-      presetSel.value = '';
+      state.activePresetId = '';
       renderPresets();
       toast('已删除预设', 'ok');
     } else {
@@ -995,13 +1398,14 @@
     }
   });
 
-  // ===== Category tabs & sliders =====
+  // ===== Category tabs & Precision Filled Sliders =====
   function renderCatTabs() {
+    const item = currentItem();
     catTabs.innerHTML = '';
     for (const g of PE.PARAM_GROUPS) {
       const d = document.createElement('div');
-      d.className = 'cat-tab' + (g.id === state.activeCat ? ' active' : '');
-      d.textContent = g.label;
+      d.className = 'cat-tab' + (g.id === state.activeCat ? ' active' : '') + (groupHasMod(g, item) ? ' has-mod' : '');
+      d.innerHTML = `<span>${g.label}</span><span class="mod-dot"></span>`;
       d.addEventListener('click', () => {
         state.activeCat = g.id;
         renderCatTabs();
@@ -1011,13 +1415,26 @@
     }
   }
 
+  function updateSliderTrackFill(input, min, max, val) {
+    const span = Math.max(1, max - min);
+    const pct = ((val - min) / span) * 100;
+    const baseCol = 'rgba(255,255,255,0.13)';
+    if (min < 0 && max > 0) {
+      const zPct = ((0 - min) / span) * 100;
+      const a = Math.min(zPct, pct);
+      const b = Math.max(zPct, pct);
+      input.style.background = `linear-gradient(to right, ${baseCol} 0%, ${baseCol} ${a}%, var(--accent) ${a}%, var(--accent) ${b}%, ${baseCol} ${b}%, ${baseCol} 100%)`;
+    } else {
+      input.style.background = `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, ${baseCol} ${pct}%, ${baseCol} 100%)`;
+    }
+  }
+
   function renderSliders() {
     const g = PE.PARAM_GROUPS.find((x) => x.id === state.activeCat) || PE.PARAM_GROUPS[0];
     const item = currentItem();
     const params = getEditableParams(item);
     sliderList.innerHTML = '';
 
-    // 肤质细节顶部：点祛画笔与检出瑕疵统计
     if (g.id === 'skin') {
       const box = document.createElement('div');
       box.className = 'spot-panel';
@@ -1031,10 +1448,11 @@
       const btnBrush = document.createElement('button');
       btnBrush.className = 'btn sm' + (state.spotBrush ? ' active' : '');
       btnBrush.textContent = state.spotBrush ? '退出点祛画笔' : '点祛画笔';
-      btnBrush.title = '开启后：在画面上点击可手动点祛痘斑；点绿圈可跳过/保留痣；右键橙圈删除手动点';
+      btnBrush.title = '开启后：左键空处手动点祛痘斑；点绿圈跳过/保留痣；右键橙圈删除手动点';
       btnBrush.addEventListener('click', () => {
         state.spotBrush = !state.spotBrush;
         viewport.classList.toggle('spot-brush', state.spotBrush);
+        renderFaceUI();
         renderSpotOverlay();
         renderSliders();
       });
@@ -1048,6 +1466,7 @@
         cur.blemishes = (cur.blemishes || []).filter((s) => !s.manual);
         updateItemDirty(cur);
         renderSpotOverlay();
+        renderCatTabs();
         renderSliders();
         renderFilmstrip();
         scheduleRender();
@@ -1070,17 +1489,22 @@
       szLab.className = 'sl-label';
       szLab.textContent = '手动点祛大小';
       const szVal = document.createElement('span');
-      szVal.className = 'sl-val';
+      szVal.className = 'sl-val nonzero';
       szVal.textContent = state.spotSize;
+      const szTrack = document.createElement('div');
+      szTrack.className = 'sl-track-wrap';
       const szInput = document.createElement('input');
       szInput.type = 'range';
       szInput.min = 5; szInput.max = 35; szInput.step = 1; szInput.value = state.spotSize;
+      updateSliderTrackFill(szInput, 5, 35, state.spotSize);
       szInput.addEventListener('input', () => {
         state.spotSize = Number(szInput.value);
         szVal.textContent = state.spotSize;
+        updateSliderTrackFill(szInput, 5, 35, state.spotSize);
       });
       szHead.appendChild(szLab); szHead.appendChild(szVal);
-      szWrap.appendChild(szHead); szWrap.appendChild(szInput);
+      szTrack.appendChild(szInput);
+      szWrap.appendChild(szHead); szWrap.appendChild(szTrack);
 
       box.appendChild(r1);
       box.appendChild(meta);
@@ -1088,7 +1512,6 @@
       sliderList.appendChild(box);
     }
 
-    // 美体顶部：骨骼识别与背景保护提示
     if (g.id === 'body') {
       const note = document.createElement('div');
       const hasTorso = !!(item && item.poses && item.poses.some((p) => p.hasTorso));
@@ -1121,26 +1544,40 @@
       valEl.className = 'sl-val' + (isNeutral ? '' : ' nonzero');
       valEl.textContent = (v > 0 && it.min < 0 ? '+' : '') + v;
 
+      const trackWrap = document.createElement('div');
+      trackWrap.className = 'sl-track-wrap';
+      if (it.min < 0 && it.max > 0) {
+        const tick = document.createElement('span');
+        tick.className = 'sl-center-tick';
+        trackWrap.appendChild(tick);
+      }
+
       const input = document.createElement('input');
       input.type = 'range';
       input.min = it.min;
       input.max = it.max;
       input.step = it.step || 1;
       input.value = v;
+      updateSliderTrackFill(input, it.min, it.max, v);
 
       const applyVal = (nv) => {
         const cur = currentItem();
         if (!cur) return;
         const target = getEditableParams(cur);
         target[it.key] = nv;
+        state.activePresetId = '';
         const neu = it.key === 'textureKeep' ? nv === 70 : nv === 0;
         valEl.textContent = (nv > 0 && it.min < 0 ? '+' : '') + nv;
         valEl.className = 'sl-val' + (neu ? '' : ' nonzero');
+        updateSliderTrackFill(input, it.min, it.max, nv);
         updateItemDirty(cur);
+        renderCatTabs();
         scheduleRender();
         const activeThumb = stripList.querySelector('.thumb.active');
         if (activeThumb) activeThumb.classList.toggle('modified', !!cur.dirty);
         updateCounts();
+        presetChips.querySelectorAll('.p-chip.active').forEach((c) => c.classList.remove('active'));
+        btnPresetDel.style.display = 'none';
       };
 
       input.addEventListener('input', () => applyVal(Number(input.value)));
@@ -1154,8 +1591,9 @@
 
       head.appendChild(lab);
       head.appendChild(valEl);
+      trackWrap.appendChild(input);
       wrap.appendChild(head);
-      wrap.appendChild(input);
+      wrap.appendChild(trackWrap);
       sliderList.appendChild(wrap);
     }
   }
@@ -1174,8 +1612,7 @@
     stage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${z})`;
     origImg.style.width = item.naturalW + 'px';
     origImg.style.height = item.naturalH + 'px';
-    const pct = Math.round(z * 100);
-    zoomLabel.textContent = pct + '%';
+    zoomLabel.textContent = Math.round(z * 100) + '%';
     applyCompareClip();
   }
 
@@ -1213,7 +1650,7 @@
     updateStageTransform();
   }
 
-  // ===== Face Overlay & Chips =====
+  // ===== Face & Spot Overlays =====
   function renderFaceUI() {
     const item = currentItem();
     faceBar.innerHTML = '';
@@ -1230,6 +1667,7 @@
       b.addEventListener('click', () => {
         state.activeFace = idx;
         renderFaceUI();
+        renderCatTabs();
         renderSliders();
       });
       return b;
@@ -1273,6 +1711,7 @@
           e.stopPropagation();
           state.activeFace = idx;
           renderFaceUI();
+          renderCatTabs();
           renderSliders();
         });
         faceOverlay.appendChild(box);
@@ -1305,6 +1744,7 @@
         sp.enabled = !sp.enabled;
         updateItemDirty(item);
         renderSpotOverlay();
+        renderCatTabs();
         if (state.activeCat === 'skin') renderSliders();
         renderFilmstrip();
         scheduleRender();
@@ -1316,6 +1756,7 @@
           item.blemishes.splice(idx, 1);
           updateItemDirty(item);
           renderSpotOverlay();
+          renderCatTabs();
           if (state.activeCat === 'skin') renderSliders();
           renderFilmstrip();
           scheduleRender();
@@ -1361,7 +1802,7 @@
     }
   }
 
-  // ===== Filmstrip & Selection =====
+  // ===== Filmstrip =====
   function renderFilmstrip() {
     stripList.innerHTML = '';
     state.items.forEach((item, idx) => {
@@ -1374,12 +1815,12 @@
 
       const chk = document.createElement('div');
       chk.className = 'thumb-chk' + (item.checked ? ' on' : '');
-      chk.textContent = item.checked ? '✓' : '';
+      chk.innerHTML = item.checked ? CHECK_SVG : '';
       chk.addEventListener('click', (e) => {
         e.stopPropagation();
         item.checked = !item.checked;
         chk.classList.toggle('on', item.checked);
-        chk.textContent = item.checked ? '✓' : '';
+        chk.innerHTML = item.checked ? CHECK_SVG : '';
         updateCounts();
       });
       card.appendChild(chk);
@@ -1387,8 +1828,9 @@
       if (item.detected) {
         const badge = document.createElement('div');
         const cnt = item.faces ? item.faces.length : 0;
-        badge.className = 'thumb-badge ' + (cnt > 0 ? 'ok' : 'none');
-        badge.textContent = cnt > 0 ? `${cnt}脸` : '无脸';
+        const hasLegs = item.poses && item.poses.some((p) => p.hasLegs);
+        badge.className = 'thumb-badge ' + (cnt > 0 || hasLegs ? 'ok' : 'none');
+        badge.textContent = cnt > 0 ? `${cnt}脸` : (hasLegs ? '全身' : '无脸');
         card.appendChild(badge);
       }
 
@@ -1411,7 +1853,7 @@
     const item = currentItem();
     if (!item) { curInfo.textContent = ''; return; }
     const srcTag = item.source === 'ps' ? 'PS文档' : '本地图';
-    const fc = item.detected ? `${item.faces.length}脸` : '待识脸';
+    const fc = item.detected ? `${item.faces.length}脸` : '待识别';
     const poseTag = item.detected ? (item.poses && item.poses.some((p) => p.hasLegs) ? ' · 全身骨骼' : (item.poses && item.poses.some((p) => p.hasTorso) ? ' · 半身骨骼' : '')) : '';
     const spCnt = item.blemishes ? item.blemishes.filter((s) => s.enabled).length : 0;
     const spTag = item.detected && spCnt > 0 ? ` · ${spCnt}处瑕疵` : '';
@@ -1438,13 +1880,14 @@
     fitZoom();
     renderFaceUI();
     renderSpotOverlay();
+    renderCatTabs();
     renderSliders();
     renderFilmstrip();
     scheduleRender();
     updateCurInfo();
   }
 
-  // ===== Image Loading & Face Detection =====
+  // ===== Image Loading & Detection =====
   function loadImageEl(dataUrl) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -1456,19 +1899,17 @@
 
   async function ensureDetector() {
     if (PE.isReady()) return true;
-    enginePill.textContent = '正在加载离线识脸模型…';
-    enginePill.className = 'pill busy';
+    setPill(enginePill, 'busy hide-md', '加载模型…');
     try {
       const info = await PE.initDetector(state.assetBaseUrl);
       const extras = [];
       if (info.poseReady) extras.push('骨骼');
       if (info.segReady) extras.push('分割');
-      enginePill.textContent = `本地模型就绪 (${info.delegate === 'GPU' ? 'GPU' : 'CPU'}${extras.length ? '+' + extras.join('/') : ''})`;
-      enginePill.className = 'pill live';
+      enginePill.title = `本地离线模型：${info.delegate === 'GPU' ? 'GPU 加速' : 'CPU 模式'} · 识脸${extras.length ? ' + ' + extras.join(' + ') : ''}`;
+      setPill(enginePill, 'live hide-md', info.delegate === 'GPU' ? 'GPU 就绪' : 'CPU 就绪');
       return true;
     } catch (e) {
-      enginePill.textContent = '识脸模型加载失败';
-      enginePill.className = 'pill off';
+      setPill(enginePill, 'off hide-md', '模型失败');
       toast('离线识脸模型加载失败：' + (e && e.message || e), 'err');
       return false;
     }
@@ -1512,11 +1953,12 @@
       }
       renderFaceUI();
       renderSpotOverlay();
+      renderCatTabs();
       renderSliders();
       renderFilmstrip();
       updateCurInfo();
       scheduleRender();
-      toast(`识别完成：${items.length} 张图 · ${foundTotal} 张人脸 · ${spotTotal} 处痘斑瑕疵`, 'ok');
+      toast(`识别完成：${items.length} 张图 · ${foundTotal} 张人脸 · ${spotTotal} 处瑕疵`, 'ok');
     } finally {
       setBusy(false);
     }
@@ -1529,14 +1971,12 @@
       const lr = await window.yunjing.portrait('list-ps-docs');
       if (!lr || !lr.ok) {
         state.psConnected = false;
-        psStatusPill.textContent = 'PS 未连接';
-        psStatusPill.className = 'pill off';
+        setPill(psStatusPill, 'off', 'PS 未连接');
         toast((lr && lr.error) || 'PS 未连接', 'err');
         return;
       }
       state.psConnected = true;
-      psStatusPill.textContent = `PS 已连接 (${lr.docs.length} 张)`;
-      psStatusPill.className = 'pill live';
+      setPill(psStatusPill, 'live', `PS 已连 (${lr.docs.length})`);
       if (!lr.docs.length) {
         toast('PS 里当前没有打开任何图片文档');
         return;
@@ -1564,6 +2004,9 @@
           naturalW: imgEl.naturalWidth,
           naturalH: imgEl.naturalHeight,
           faces: [],
+          poses: [],
+          seg: null,
+          blemishes: [],
           masks: null,
           detected: false,
           checked: true,
@@ -1572,7 +2015,6 @@
           dirty: false,
         });
       }
-      // Keep any local files already loaded, replace PS entries cleanly
       const locals = state.items.filter((x) => x.source === 'local');
       state.items = newItems.concat(locals);
       renderFilmstrip();
@@ -1602,6 +2044,9 @@
           naturalW: imgEl.naturalWidth,
           naturalH: imgEl.naturalHeight,
           faces: [],
+          poses: [],
+          seg: null,
+          blemishes: [],
           masks: null,
           detected: false,
           checked: true,
@@ -1673,7 +2118,6 @@
           toast(`回贴「${it.name}」出错：${e && e.message || e}`, 'err');
         }
       }
-      // Switch back to currently viewed PS doc if possible
       const cur = currentItem();
       if (cur && cur.source === 'ps' && cur.docId) {
         try { await window.yunjing.portrait('switch-ps-doc', { docId: cur.docId }); } catch (e) {}
@@ -1720,7 +2164,7 @@
     }
   }
 
-  // ===== Event Wiring =====
+  // ===== Events =====
   el('btnLoadPs').addEventListener('click', loadAllFromPs);
   el('emptyLoadPs').addEventListener('click', loadAllFromPs);
 
@@ -1742,7 +2186,6 @@
     el('modeSplit').classList.remove('active');
     applyCompareClip();
   });
-  // ===== Render Split-line auto-center on active face if user enters split mode =====
   el('modeSplit').addEventListener('click', () => {
     state.viewMode = 'split';
     el('modeSplit').classList.add('active');
@@ -1775,7 +2218,6 @@
   el('btnZoomOut').addEventListener('click', () => { state.zoom = Math.max(0.1, state.zoom / 1.25); updateStageTransform(); });
   el('btnZoomFit').addEventListener('click', fitZoom);
 
-  // Sync params to checked photos
   el('btnSyncChecked').addEventListener('click', () => {
     const cur = currentItem();
     if (!cur) return;
@@ -1795,6 +2237,7 @@
   el('btnResetCur').addEventListener('click', () => {
     const cur = currentItem();
     if (!cur) return;
+    state.activePresetId = '';
     if (state.activeFace >= 0 && cur.faces && state.activeFace < cur.faces.length) {
       cur.faceParams[state.activeFace] = Object.assign({}, PE.DEFAULT_PARAMS);
     } else {
@@ -1802,6 +2245,8 @@
       cur.faceParams = {};
     }
     updateItemDirty(cur);
+    renderPresets();
+    renderCatTabs();
     renderSliders();
     renderFilmstrip();
     scheduleRender();
@@ -1815,18 +2260,20 @@
     renderFilmstrip();
   });
   el('btnResetAll').addEventListener('click', () => {
+    state.activePresetId = '';
     state.items.forEach((x) => {
       x.globalParams = Object.assign({}, PE.DEFAULT_PARAMS);
       x.faceParams = {};
       x.dirty = false;
     });
+    renderPresets();
+    renderCatTabs();
     renderSliders();
     renderFilmstrip();
     scheduleRender();
     toast('已重置全部照片参数');
   });
 
-  // Wheel zoom & drag pan
   viewport.addEventListener('wheel', (e) => {
     if (!currentItem()) return;
     e.preventDefault();
@@ -1840,7 +2287,6 @@
     if (e.target.closest('#splitLine') || e.target.closest('#faceBar') || e.target.closest('.face-box') || e.target.closest('.spot-dot') || e.target.closest('#emptyState')) return;
     const cur = currentItem();
     if (!cur) return;
-    // Spot-brush left-click adds a manual heal spot on the photo
     if (state.spotBrush && e.button === 0) {
       const r = stage.getBoundingClientRect();
       const nx = (e.clientX - r.left) / Math.max(1, r.width);
@@ -1849,15 +2295,13 @@
         if (!cur.blemishes) cur.blemishes = [];
         cur.blemishes.push({
           id: 'man_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          x: nx,
-          y: ny,
+          x: nx, y: ny,
           r: Math.max(0.003, state.spotSize / 1200),
-          score: 100,
-          enabled: true,
-          manual: true,
+          score: 100, enabled: true, manual: true,
         });
         updateItemDirty(cur);
         renderSpotOverlay();
+        renderCatTabs();
         if (state.activeCat === 'skin') renderSliders();
         renderFilmstrip();
         scheduleRender();
@@ -1873,7 +2317,6 @@
     if (currentItem()) fitZoom();
   });
 
-  // Split line drag
   let draggingSplit = false;
   splitLine.addEventListener('mousedown', (e) => {
     e.stopPropagation();
@@ -1898,7 +2341,6 @@
     if (pan) { pan = null; stage.classList.remove('panning'); }
   });
 
-  // Drag & drop local files
   viewport.addEventListener('dragover', (e) => { e.preventDefault(); viewport.classList.add('dragover'); });
   viewport.addEventListener('dragleave', () => viewport.classList.remove('dragover'));
   viewport.addEventListener('drop', async (e) => {
@@ -1915,7 +2357,6 @@
     if (loaded.length) await addLocalFilesList(loaded);
   });
 
-  // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     if (e.key === 'Escape') {
@@ -1938,7 +2379,7 @@
     if (currentItem()) updateStageTransform();
   });
 
-  // ===== Boot & Open Lifecycle =====
+  // ===== Boot =====
   let initialized = false;
   async function boot(autoSyncPs) {
     renderCatTabs();
@@ -1950,8 +2391,7 @@
         state.presets = info.presets || [];
         state.psConnected = !!info.psConnected;
         if (info.accent) setAccent(info.accent);
-        psStatusPill.textContent = info.psConnected ? `PS 已连接 (${(info.docs || []).length} 张)` : 'PS 未连接';
-        psStatusPill.className = 'pill ' + (info.psConnected ? 'live' : 'off');
+        setPill(psStatusPill, info.psConnected ? 'live' : 'off', info.psConnected ? `PS 已连 (${(info.docs || []).length})` : 'PS 未连接');
         renderPresets();
       }
       initialized = true;
@@ -1968,8 +2408,7 @@
     else if (d && d.autoSyncPs) {
       const lr = await window.yunjing.portrait('list-ps-docs');
       state.psConnected = !!(lr && lr.ok);
-      psStatusPill.textContent = state.psConnected ? `PS 已连接 (${lr.docs.length} 张)` : 'PS 未连接';
-      psStatusPill.className = 'pill ' + (state.psConnected ? 'live' : 'off');
+      setPill(psStatusPill, state.psConnected ? 'live' : 'off', state.psConnected ? `PS 已连 (${lr.docs.length})` : 'PS 未连接');
       if (state.psConnected && lr.docs.length && !state.items.length) {
         await loadAllFromPs();
       }
