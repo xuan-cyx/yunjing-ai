@@ -1581,7 +1581,10 @@
   setTimeout(() => { try { updateLayoutMode(); scrollBottom(true); } catch (_) {} }, 900);
   $('btnOpenSite').addEventListener('click', () => { try { api.siteLibOpenSite && api.siteLibOpenSite(); } catch (_) {} });
   $('btnLib').addEventListener('click', () => {
-    try { api.armModule && api.armModule('prompts'); api.showCard && api.showCard('prompts'); } catch (_) {}
+    try {
+      if (api.focusCard) api.focusCard('prompts');
+      else if (api.showCard) api.showCard('prompts');
+    } catch (_) {}
   });
 
   // 清空当前对话（二段确认）

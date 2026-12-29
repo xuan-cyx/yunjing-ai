@@ -1516,6 +1516,33 @@ ipcMain.on('prompt-lib-fill', () => {
   if (w && !w.isDestroyed() && w.isVisible()) raiseCard(w);
 });
 ipcMain.on('open-hub', () => toggleHub(true));
+// 用户显式点击跳转/打开卡片：无视 cardClosedByUser，确保可见并置顶，若已在眼前则闪一下光环给清晰反馈
+function focusOrOpenCard(id) {
+  if (!id) return;
+  if (id === 'portrait') { if (ctx.portraitOpen) ctx.portraitOpen({ autoSyncPs: true }); return; }
+  if (config.cardClosedByUser && config.cardClosedByUser[id]) { delete config.cardClosedByUser[id]; saveConfig(); }
+  cancelReap(id);
+  const st0 = stackOf(id);
+  if (st0) {
+    stackShow(st0, id);
+    const sw = cardWins[id];
+    if (sw && !sw.isDestroyed()) { try { sw.webContents.send('glow-all'); } catch {} }
+    broadcastOpenStates();
+    return;
+  }
+  const w = cardWins[id];
+  ungather(id);
+  if (w && !w.isDestroyed()) {
+    if (!w.isVisible()) w.showInactive();
+    raiseCard(w);
+    if (config.cards[id]) { config.cards[id].open = true; saveConfig(); }
+    try { w.webContents.send('glow-all'); } catch {}
+  } else {
+    openCard(id, null, true);
+  }
+  broadcastOpenStates();
+}
+ipcMain.on('focus-card', (_e, id) => focusOrOpenCard(id));
 // 程序化确保打开（不toggle）：生图弹进度卡等场景用
 ipcMain.on('show-card', (_e, id) => {
   if (id === 'portrait') { if (ctx.portraitOpen) ctx.portraitOpen({ autoSyncPs: true }); return; }
@@ -3290,6 +3317,7 @@ ctx.getBallWin = () => ballWin;
 ctx.createBallWindow = createBallWindow;
 ctx.toggleHub = toggleHub;
 ctx.openCard = openCard;
+ctx.focusOrOpenCard = focusOrOpenCard;
 ctx.broadcastOpenStates = broadcastOpenStates;
 ctx.captureLayout = captureLayout;
 ctx.restoreStacks = restoreStacks;

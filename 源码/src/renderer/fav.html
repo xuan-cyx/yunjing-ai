@@ -90,6 +90,20 @@
     border: 1px solid var(--accent-border);
     color: var(--accent-text);
   }
+  .row .cbadge {
+    flex-shrink: 0;
+    height: 16px; padding: 0 4px; border-radius: 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 9.5px; font-weight: 600;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #bae6fd;
+  }
+  .row .cbadge.priv {
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.42);
+    color: #fde68a;
+  }
 
   #empty { text-align: center; font-size: 11.5px; color: var(--text-dim); padding: 30px 10px; }
 
@@ -112,7 +126,7 @@
     <span class="title"><span id="ico"></span>甄选</span>
     <input id="search" type="text" data-nodrag placeholder="搜提示词" title="搜索全部提示词" />
   </div>
-  <div id="list"></div>
+  <div id="list" data-pass></div>
 </div>
 
 <script>
@@ -121,18 +135,48 @@
 
   const I_HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
 
+  const normText = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   let lib = { groups: [], prompts: [] };
+  let cloudCache = null;
+  let cloudFavSet = new Set();
   let selId = null;   // 最近点击填入的一条，高亮反馈
   let kw = '';        // 搜索关键词
 
   const save = () => window.yunjing.plibSet(lib);
 
-  // 甄选排序：手动顺序(favOrder)优先，没排过的按收藏时间倒序垫底
+  function mergedAllPrompts() {
+    const locals = (lib && lib.prompts) || [];
+    const localTexts = new Set(locals.map((p) => normText(p && p.text)).filter(Boolean));
+    const cPrompts = (cloudCache && Array.isArray(cloudCache.prompts)) ? cloudCache.prompts : [];
+    const out = locals.slice();
+    for (const cp of cPrompts) {
+      if (!cp || !cp.id || !cp.body) continue;
+      const nt = normText(cp.body);
+      if (!nt || localTexts.has(nt)) continue;
+      localTexts.add(nt);
+      const cid = String(cp.id);
+      out.push({
+        id: 'cloud_' + cid,
+        _cloudOnly: true,
+        _cloudId: cid,
+        private: !!cp.private,
+        name: String(cp.name || '未命名').trim() || '未命名',
+        text: String(cp.body),
+        fav: cloudFavSet.has(cid),
+        ts: 0,
+      });
+    }
+    return out;
+  }
+
+  // 甄选排序：手动顺序(favOrder)优先，没排过的按收藏时间倒序垫底（含云端甄选）
   function favSorted() {
-    return lib.prompts.filter((p) => p.fav).sort((a, b) => {
+    return mergedAllPrompts().filter((p) => p.fav).sort((a, b) => {
       const ao = (a.favOrder != null) ? a.favOrder : 1e9;
       const bo = (b.favOrder != null) ? b.favOrder : 1e9;
       if (ao !== bo) return ao - bo;
+      const cd = (a._cloudOnly ? 1 : 0) - (b._cloudOnly ? 1 : 0);
+      if (cd) return cd;
       return (b.ts || 0) - (a.ts || 0);
     });
   }
@@ -142,10 +186,9 @@
     list.innerHTML = '';
     let arr;
     if (kw) {
-      // 0910用户裁定：搜索时在整个提示词库里找（不只甄选），只搜标题，按匹配位置排（与提示词库卡同口径）；
-      // 未甄选的命中项爱心空心，点一下即加入甄选
+      // 0910用户裁定：搜索时在整个提示词库里找（含云端去重词条），只搜标题，按匹配位置排
       const k = kw.toLowerCase();
-      arr = lib.prompts
+      arr = mergedAllPrompts()
         .map((p) => ({ p, at: (p.name || '').toLowerCase().indexOf(k) }))
         .filter((x) => x.at >= 0)
         .sort((a, b) => (a.at - b.at) || ((b.p.fav ? 1 : 0) - (a.p.fav ? 1 : 0)) || ((b.p.ts || 0) - (a.p.ts || 0)))
@@ -162,14 +205,26 @@
       row.className = 'row' + (p.id === selId ? ' sel' : '');
       row.title = (p.text || '').slice(0, 300);
       row.dataset.pid = p.id;
-      bindReorder(row);
+      if (p._cloudOnly) row.dataset.cloudOnly = '1';
+      else bindReorder(row);
 
       const heart = document.createElement('span');
       heart.className = 'heart' + (p.fav ? '' : ' off');
       heart.innerHTML = I_HEART;
       heart.title = p.fav ? '移出甄选' : '加入甄选';
-      heart.addEventListener('click', (e) => {
+      heart.addEventListener('click', async (e) => {
         e.stopPropagation();
+        if (p._cloudOnly && p._cloudId && window.yunjing.siteLibToggleFav) {
+          const r = await window.yunjing.siteLibToggleFav(p._cloudId);
+          if (r && r.ok) {
+            if (Array.isArray(r.cloudFavs)) cloudFavSet = new Set(r.cloudFavs.map(String));
+            else if (r.fav) cloudFavSet.add(p._cloudId);
+            else cloudFavSet.delete(p._cloudId);
+            if (!r.fav && selId === p.id) selId = null;
+            renderList();
+          }
+          return;
+        }
         p.fav = !p.fav;
         if (!p.fav && selId === p.id) selId = null;
         save();
@@ -198,15 +253,21 @@
         renderList();
       });
 
-      row.append(heart, name);
-      // F词条标识：爱心右侧的F方框
+      row.append(heart);
       if (p.forge) {
         const fb = document.createElement('span');
         fb.className = 'fbadge';
         fb.textContent = 'F';
         fb.title = 'Forge 预设提示词';
-        row.insertBefore(fb, name);
+        row.append(fb);
+      } else if (p._cloudOnly) {
+        const cb = document.createElement('span');
+        cb.className = 'cbadge' + (p.private ? ' priv' : '');
+        cb.textContent = p.private ? '私' : '云';
+        cb.title = p.private ? '云端私有词条' : '云端扩展词条';
+        row.append(cb);
       }
+      row.append(name);
       list.appendChild(row);
     });
   }
@@ -309,12 +370,25 @@
     });
   }
 
+  async function refreshCloud() {
+    if (!window.yunjing.siteLibGet) return;
+    try {
+      cloudCache = await window.yunjing.siteLibGet();
+      cloudFavSet = new Set(((cloudCache && cloudCache.cloudFavs) || []).map(String).filter(Boolean));
+    } catch (_) {}
+  }
   (async () => {
     lib = await window.yunjing.plibGet();
+    await refreshCloud();
     renderList();
   })();
   if (window.yunjing.onPlibChanged) {
     window.yunjing.onPlibChanged((l) => { lib = l; renderList(); });
+  }
+  if (window.yunjing.onSiteLibProgress) {
+    window.yunjing.onSiteLibProgress((p) => {
+      if (p && p.phase === 'done') refreshCloud().then(renderList);
+    });
   }
 </script>
 <script src="glass.js"></script>

@@ -1003,10 +1003,73 @@
 
   // ---------- 初始化 ----------
   const mapPrompt = (p) => ({ id: p.id, name: p.name, text: p.text, group: p.group, fav: !!p.fav, favOrder: p.favOrder, ts: p.ts });
+  const normPickText = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  let lastPlibRaw = null;
+  let lastCloudRaw = null;
+  function cloudPickIcon(name, rawGroup, isPriv) {
+    if (isPriv) return 'cloud';
+    const nm = String(name || '');
+    if (/成品/.test(nm)) return 'star';
+    if (/身体|部位|腰|腿|胸|全身/.test(nm)) return 'body';
+    if (/面部|五官|脸/.test(nm)) return 'face';
+    if (/头发|发型|发丝/.test(nm)) return 'hair';
+    if (/特效|光影|氛围/.test(nm)) return 'gfx';
+    if (/摄影|修图|场照/.test(nm)) return 'scene';
+    if (/整体/.test(nm)) return 'star';
+    return 'cloud';
+  }
+  function mergeCloudIntoPicker(lib, cloud) {
+    const basePrompts = ((lib && lib.prompts) || []).filter((p) => !p.forge).map(mapPrompt);
+    const baseGroups = ((lib && lib.groups) || []).filter((g) => g.id !== 'forge').map((g) => Object.assign({}, g));
+    const localTexts = new Set(basePrompts.map((p) => normPickText(p.text)).filter(Boolean));
+    const groupByName = new Map(baseGroups.map((g) => [String(g.name || '').trim().toLowerCase(), g.id]));
+    const extraGroups = new Map();
+    const favSet = new Set(((cloud && cloud.cloudFavs) || []).map(String).filter(Boolean));
+    const cPrompts = (cloud && Array.isArray(cloud.prompts)) ? cloud.prompts : [];
+    for (const cp of cPrompts) {
+      if (!cp || !cp.id || !cp.body) continue;
+      const nt = normPickText(cp.body);
+      if (!nt || localTexts.has(nt)) continue;
+      localTexts.add(nt);
+      const cat = String(cp.category || '云端词库').trim() || '云端词库';
+      const keyLower = cat.toLowerCase();
+      let gid = groupByName.get(keyLower);
+      if (!gid) {
+        gid = 'ccat::' + cat;
+        if (!extraGroups.has(gid)) {
+          extraGroups.set(gid, { id: gid, name: cat, icon: cloudPickIcon(cat, cp.group, !!cp.private), isCloud: true, rawGroup: String(cp.group || '') });
+        }
+      }
+      basePrompts.push({
+        id: 'cloud_' + cp.id,
+        name: String(cp.name || '未命名').trim() || '未命名',
+        text: String(cp.body),
+        group: gid,
+        fav: favSet.has(String(cp.id)),
+        favOrder: null,
+        ts: 0,
+      });
+    }
+    const sortedExtra = Array.from(extraGroups.values()).sort((a, b) => {
+      const pa = /成品/.test(a.rawGroup || a.name) ? 0 : 1;
+      const pb = /成品/.test(b.rawGroup || b.name) ? 0 : 1;
+      return pa - pb;
+    });
+    plibPrompts = basePrompts;
+    plibGroups = baseGroups.concat(sortedExtra);
+  }
+  async function refreshCloudPicker() {
+    if (!window.yunjing.siteLibGet) return;
+    try {
+      lastCloudRaw = await window.yunjing.siteLibGet();
+      mergeCloudIntoPicker(lastPlibRaw, lastCloudRaw);
+      if ($('pick').classList.contains('on')) renderPicker();
+    } catch (e) {}
+  }
   (async () => {
-    const lib = await window.yunjing.plibGet();
-    plibPrompts = (lib.prompts || []).filter((p) => !p.forge).map(mapPrompt);
-    plibGroups = (lib.groups || []).filter((g) => g.id !== 'forge');
+    lastPlibRaw = await window.yunjing.plibGet();
+    mergeCloudIntoPicker(lastPlibRaw, lastCloudRaw);
+    void refreshCloudPicker();
     // 渠道表在meta里（顶层的current/meta/conf是接口包装字段，不是渠道！）；momo已休眠不列
     await refreshProviders();
     try { FORGE_PRESETS = (await window.yunjing.forgePresets()) || []; } catch (e) { FORGE_PRESETS = []; }
@@ -1025,12 +1088,17 @@
     applyRecipe(cfg.autofix && cfg.autofix.last);
     if (!steps.length) { steps = [defStep()]; renderSteps(); }
   })();
-  // 提示词库/甄选实时同步（别的卡里增删改、点亮爱心，这边弹层立刻跟上）
+  // 提示词库/甄选/云端实时同步（别的卡里增删改、点亮爱心、云端更新，这边弹层立刻跟上）
   if (window.yunjing.onPlibChanged) {
     window.yunjing.onPlibChanged((l) => {
-      plibPrompts = ((l && l.prompts) || []).filter((p) => !p.forge).map(mapPrompt);
-      plibGroups = ((l && l.groups) || []).filter((g) => g.id !== 'forge');
+      lastPlibRaw = l;
+      mergeCloudIntoPicker(lastPlibRaw, lastCloudRaw);
       if ($('pick').classList.contains('on')) renderPicker();
+    });
+  }
+  if (window.yunjing.onSiteLibProgress) {
+    window.yunjing.onSiteLibProgress((p) => {
+      if (p && p.phase === 'done') void refreshCloudPicker();
     });
   }
 </script>

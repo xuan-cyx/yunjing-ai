@@ -65,6 +65,8 @@ function ensureCfg() {
   if (typeof s.plibDirection !== 'string') s.plibDirection = '';
   s.plibDirty = !!s.plibDirty;
   if (typeof s.plibError !== 'string') s.plibError = '';
+  // 自动清理 v1.0.6 遗留的旧报错文案
+  if (s.plibError === '请求格式不对') { s.plibError = ''; s.plibDirty = false; }
   if (!s.plibStats || typeof s.plibStats !== 'object') s.plibStats = null;
   if (!Array.isArray(s.cloudFavs)) s.cloudFavs = [];
   if (!Array.isArray(s.plibSyncedFavs)) s.plibSyncedFavs = [];
@@ -98,7 +100,7 @@ function httpJson(urlStr, opts = {}, redirects = 0) {
     const mod = u.protocol === 'https:' ? https : http;
     const headers = Object.assign({
       'Accept': 'application/json',
-      'User-Agent': 'YunjingAI-Plugin/1.0.7',
+      'User-Agent': 'YunjingAI-Plugin/1.0.8',
     }, opts.headers || {});
     let bodyBuf = null;
     if (opts.body !== undefined) {
@@ -405,6 +407,7 @@ async function syncLocalPlibTwoWay(reason) {
   if (!ctx.plibLoad || !ctx.plibReplaceFromSync) return { ok: false, error: '本地词库尚未就绪' };
   if (plibSyncRunning) return { ok: true, running: true };
   plibSyncRunning = true;
+  s.plibError = '';
   const uidAtStart = s.uid || '';
   const tokenAtStart = s.token;
   try {
@@ -1043,8 +1046,8 @@ ipcMain.handle('site-lib-open-site', async () => {
 ipcMain.handle('site-lib-open-panel', () => {
   // 统一收口到「提示词库」卡（已融合本地与云端）
   try {
-    if (ctx.showCard) ctx.showCard('prompts');
-    else if (ctx.openCard) ctx.openCard('prompts');
+    if (ctx.focusOrOpenCard) ctx.focusOrOpenCard('prompts');
+    else if (ctx.openCard) ctx.openCard('prompts', null, true);
   } catch {}
   return { ok: true };
 });

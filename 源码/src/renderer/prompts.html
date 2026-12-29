@@ -465,11 +465,11 @@
       <div id="foot">
         <button class="fbtn accent" id="btnSaveCat" data-pass style="display:none;height:26px;padding:0 10px;font-size:11px" title="把当前分类里尚未保存到本地的云端词条一键存入本地">整类存本地</button>
         <span class="sp"></span>
-        <button class="fbtn icon" id="btnUpload" title="上传选中词条（未选中则上传当前组未同步的自建词条）到云景「我的词库」"></button>
-        <button class="fbtn icon" id="btnDel" title="删除选中的提示词（二次确认；可在设置里整体恢复）" disabled></button>
-        <button class="fbtn icon" id="btnExport" title="导出整库为json文件"></button>
-        <button class="fbtn icon" id="btnImport" title="导入 json 库 / txt 文本"></button>
-        <button class="fbtn icon" id="btnSave" title="保存当前提示词（点logo选分组）"></button>
+        <button class="fbtn icon" id="btnUpload" data-pass title="上传选中词条（未选中则上传当前组未同步的自建词条）到云景「我的词库」"></button>
+        <button class="fbtn icon" id="btnDel" data-pass title="删除选中的提示词（二次确认；可在「批量导入 → 恢复系统提示词」找回）" disabled></button>
+        <button class="fbtn icon" id="btnExport" data-pass title="导出整库为json文件"></button>
+        <button class="fbtn icon" id="btnImport" data-pass title="导入 json 库 / txt 文本"></button>
+        <button class="fbtn icon" id="btnSave" data-pass title="保存当前提示词（点logo选分组）"></button>
       </div>
     </div>
     <div id="faceC">
@@ -479,9 +479,9 @@
       <div class="dlgGrid" id="dlgGroups"></div>
       <textarea id="dlgText" data-nodrag placeholder="提示词内容"></textarea>
       <div id="dlgBtns">
-        <button class="fbtn" id="dlgDanger" style="display:none">删除</button>
-        <button class="fbtn" id="dlgCancel">取消</button>
-        <button class="fbtn accent" id="dlgOk">确定</button>
+        <button class="fbtn" id="dlgDanger" data-pass style="display:none">删除</button>
+        <button class="fbtn" id="dlgCancel" data-pass>取消</button>
+        <button class="fbtn accent" id="dlgOk" data-pass>确定</button>
       </div>
     </div>
     <div id="faceD">
@@ -511,7 +511,7 @@
   </div>
   <div id="siteDlg" data-pass>
     <div class="sd">
-      <div class="sdHead"><span>云景提示词站 · 融合同步</span><span class="sp"></span><button id="sdCloseX" title="关闭">✕</button></div>
+      <div class="sdHead"><span>云景提示词站 · 融合同步</span><span class="sp"></span><button id="sdCloseX" data-pass title="关闭">✕</button></div>
       <div class="sdAcc">
         <div id="sdName">未登录</div>
         <div id="sdMeta"></div>

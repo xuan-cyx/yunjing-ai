@@ -159,15 +159,6 @@
   .svbtn:hover { background: var(--btn-bg-hover); }
   .svbtn.accent { background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border); }
   .svbtn.accent:hover { background: var(--accent); color: #fff; }
-
-  /* ---------- 统一提示词库快捷入口（本地与云端已融合至「提示词库」卡） ---------- */
-  #btnLib { position: relative; }
-  #btnLib svg { width: 14px; height: 14px; }
-  #btnLib.syncing::after {
-    content: ''; position: absolute; right: 4px; top: 4px; width: 5px; height: 5px;
-    border-radius: 50%; background: var(--accent); animation: libPulse 1.1s ease-in-out infinite;
-  }
-  @keyframes libPulse { 0%,100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
 </style>
 </head>
 <body data-arm-id="prompt-box">
@@ -179,7 +170,6 @@
     <div class="sp"></div>
     <div class="hbtn" id="btnCopy" data-pass tabindex="-1" title="一键复制当前提示词"></div>
     <div class="hbtn" id="btnSave" data-pass tabindex="-1" title="保存提示词：翻面命名+选分组，存进提示词库"></div>
-    <div class="hbtn" id="btnLib" data-pass tabindex="-1" title="打开云景提示词库（本地与云端融合同步）"></div>
     <div class="hbtn" id="btnFlip" data-pass title="翻牌：提示词 ⇄ 滑块控件"></div>
   </div>
   <div id="body">
@@ -254,7 +244,6 @@
     pcSaveTimer = setTimeout(() => window.yunjing.setConfig({ gen: { ctl: pcCtl } }), 300);
   }
   let flipped = false;
-  const btnLib = $('btnLib');
   function setFlipped(on) {
     on = !!on && pcCount > 0;
     if (on === flipped && !svOpen) return;
@@ -552,26 +541,6 @@
         }, 300);
       }
     });
-  }
-
-  // ================= 统一提示词库入口（已融合本地与云端，不再重复维护第二个云端列表） =================
-  btnLib.innerHTML = window.YUNJING_ICONS.prompts;
-  function openUnifiedPromptsCard() {
-    try {
-      if (window.yunjing.armModule) window.yunjing.armModule('prompts');
-      if (window.yunjing.showCard) window.yunjing.showCard('prompts');
-      else if (window.yunjing.openCard) window.yunjing.openCard('prompts');
-    } catch (_) {}
-  }
-  btnLib.addEventListener('click', openUnifiedPromptsCard);
-  if (window.yunjing.onSiteLibProgress) {
-    window.yunjing.onSiteLibProgress((p) => {
-      const active = !!(p && (p.phase === 'checking' || p.phase === 'fetching'));
-      btnLib.classList.toggle('syncing', active);
-    });
-  }
-  if (window.yunjing.onSiteLibOpenPanel) {
-    window.yunjing.onSiteLibOpenPanel(openUnifiedPromptsCard);
   }
 </script>
 <script src="glass.js"></script>

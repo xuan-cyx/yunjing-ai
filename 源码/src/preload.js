@@ -28,6 +28,7 @@ const API = {
   getModules: () => ipcRenderer.invoke('get-modules'),
   openCard: (id) => ipcRenderer.send('open-card', id),
   showCard: (id) => ipcRenderer.send('show-card', id),
+  focusCard: (id) => ipcRenderer.send('focus-card', id),
   sendPromptForceFill: (txt) => ipcRenderer.send('prompt-force-fill-request', txt),   // 进度卡等"点击填入"向主进程发起，主进程广播给所有窗口（0919）
   closeSelf: () => ipcRenderer.send('close-self'),
   getCardStates: () => ipcRenderer.invoke('get-card-states'),
