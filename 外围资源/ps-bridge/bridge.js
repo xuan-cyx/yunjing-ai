@@ -441,7 +441,13 @@ const handlers = {
         await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: doc.id }] }], {});
       }
       if (!doc) { note = note || '没有打开的文档'; return; }
-      sel = await readSelection();
+      if (params && params.ignoreSelection) {
+        sel = { left: 0, top: 0, right: Math.round(doc.width), bottom: Math.round(doc.height) };
+        fullMode = true;
+        note = '忽略选区，按全图输入';
+      } else {
+        sel = await readSelection();
+      }
       // 全图比例兜底（0911 用户裁定）：没框选区就按**整幅画布的比例**跑（防蠢设计）——
       // 原来只把选区当全图、比例仍走 Auto（交给渠道自定），横版画布常被网关出成竖版或者反过来，
       // 贴回端是"非等比拉伸填满全图"，回来就是变形。这里直接带上整幅画布的宽高，软件端按它吸附到受支持比例。
@@ -541,6 +547,42 @@ const handlers = {
                 }
               }
               encBuf = buf; encW = w; encH = h; encComp = comp; encColor = src.colorSpace || 'RGB';
+            } else if (px.imageData && px.sourceBounds && (px.imageData.width < (scale < 1 ? Math.round(sw * scale) : Math.round(sw)) || px.imageData.height < (scale < 1 ? Math.round(sh * scale) : Math.round(sh)))) {
+              // PS UXP getPixels 会裁掉文档透明外边导致尺寸缩小（常见于无背景锁定的图层），这里按 sourceBounds 补齐回白底完整画布
+              const expW = scale < 1 ? Math.round(sw * scale) : Math.round(sw);
+              const expH = scale < 1 ? Math.round(sh * scale) : Math.round(sh);
+              const src = px.imageData;
+              const rw = src.width, rh = src.height, rc = src.components;
+              const sbuf = await src.getData({});
+              const rgb = new Uint8Array(expW * expH * 3);
+              rgb.fill(255);
+              const ox = Math.max(0, Math.round((px.sourceBounds.left - sel.left) * scale));
+              const oy = Math.max(0, Math.round((px.sourceBounds.top - sel.top) * scale));
+              const copyW = Math.min(rw, Math.max(0, expW - ox));
+              const copyH = Math.min(rh, Math.max(0, expH - oy));
+              for (let y = 0; y < copyH; y++) {
+                const dstRow = (oy + y) * expW * 3;
+                const srcRow = y * rw * rc;
+                for (let x = 0; x < copyW; x++) {
+                  const so = srcRow + x * rc;
+                  const doff = dstRow + (ox + x) * 3;
+                  if (rc === 4) {
+                    const a = sbuf[so + 3] / 255;
+                    rgb[doff]     = Math.round(sbuf[so]     * a + 255 * (1 - a));
+                    rgb[doff + 1] = Math.round(sbuf[so + 1] * a + 255 * (1 - a));
+                    rgb[doff + 2] = Math.round(sbuf[so + 2] * a + 255 * (1 - a));
+                  } else if (rc >= 3) {
+                    rgb[doff]     = sbuf[so];
+                    rgb[doff + 1] = sbuf[so + 1];
+                    rgb[doff + 2] = sbuf[so + 2];
+                  } else {
+                    const v = sbuf[so];
+                    rgb[doff] = v; rgb[doff + 1] = v; rgb[doff + 2] = v;
+                  }
+                }
+              }
+              encBuf = rgb; encW = expW; encH = expH; encComp = 3; encColor = 'RGB';
+              note = (note ? note + ' · ' : '') + '已补齐透明边(' + rw + '×' + rh + '→' + expW + '×' + expH + ')';
             } else if (px.imageData.components === 4) {
               encBuf = await px.imageData.getData({});
               encW = px.imageData.width; encH = px.imageData.height; encComp = 4;
@@ -1194,7 +1236,7 @@ function connect() {
     // 版本握手：软件端据此判断桥接件是否为旧版（提醒Reload）
     try {
       ws.send(JSON.stringify({
-        hello: true, version: 68,
+        hello: true, version: 69,
         presetImport: presetImportState,
         colorcal: Object.keys(hostRegistry).join(','),
         hostErr: hostLoadErr || undefined,

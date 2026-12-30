@@ -222,7 +222,7 @@ ctx.startBridgeServer = startBridgeServer;
 ctx.sendToPSAwait = sendToPSAwait;
 ctx.psConnected = () => !!(psSocket && psSocket.readyState === 1);   // COM兜底探测据此让位
 ctx.bridgeVer = () => psBridgeVer;
-ctx.curBridgeVer = 68;   // 期望的桥接件版本（与 ps-bridge/bridge.js 的 hello version 同步；68=不规则选区保形回贴/自动回图后处理/多选回贴配套）
+ctx.curBridgeVer = 69;   // 期望的桥接件版本（与 ps-bridge/bridge.js 的 hello version 同步；69=人像精修忽略活动选区+透明边补齐）
 // v56 是致命版：captureInput 必抛 "fullMode is not defined"（有没有选区都采不到）。握手撞见它要用最响的话说清楚——
 // 用户在 v5.18.39~42 安装包上重启过 PS 才会加载到它，"重启也没用"就是这个
 ctx.bridgeFatalVers = { 56: 'v56 采集选区必失败（fullMode 作用域错误）' };

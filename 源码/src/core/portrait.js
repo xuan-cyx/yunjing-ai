@@ -584,7 +584,7 @@ ipcMain.handle('portrait', async (_e, msg) => {
         const maxEdge = Math.max(512, Math.min(16384, Number(payload.maxEdge) || 12000));
         const r = await ctx.sendToPSAwait({
           action: 'captureInput',
-          params: { docId, antiMode: 0, fullIfNoSel: true, maxEdge },
+          params: { docId, antiMode: 0, fullIfNoSel: true, ignoreSelection: true, maxEdge },
         }, 90000);
         if (!r || !r.ok) return { ok: false, error: (r && r.error) || '读取 PS 文档失败' };
         const res = r.result || {};

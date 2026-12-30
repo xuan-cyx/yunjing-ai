@@ -81,14 +81,15 @@ function jsxListDocs() {
     + "s.push(d.id+'" + SEP1 + "'+d.name);}return s.join('" + SEP2 + "');");
 }
 
-function jsxCapture(docId, noSelFull, outPath) {
+function jsxCapture(docId, noSelFull, outPath, ignoreSelection) {
   return jsxWrap(JSX_BYID
     + "if(!app.documents.length)return 'NODOC';"
     + 'var d=byId(' + (docId || 'null') + ',true);'
     + "if(!d)return 'NODOCID';"
-    + 'var sel=null;try{var b=d.selection.bounds;'
-    + "sel=[Math.round(b[0].as('px')),Math.round(b[1].as('px')),Math.round(b[2].as('px')),Math.round(b[3].as('px'))];}catch(e){}"
-    + "var img='';var note=sel?'':'未检测到选区';"
+    + 'var sel=null;'
+    + (ignoreSelection ? '' : 'try{var b=d.selection.bounds;'
+      + "sel=[Math.round(b[0].as('px')),Math.round(b[1].as('px')),Math.round(b[2].as('px')),Math.round(b[3].as('px'))];}catch(e){}")
+    + "var img='';var note=" + (ignoreSelection ? "'忽略选区，按全图输入'" : "sel?'':'未检测到选区'") + ';'
     + 'if(sel||' + (noSelFull ? 'true' : 'false') + '){'
     + "var dup=d.duplicate('yunjingtmp',true);"
     + 'if(sel)dup.crop(sel);'
@@ -181,7 +182,7 @@ async function tryCall(cmd, timeoutMs) {
   if (act === 'captureInput') {
     const p = cmd.params || {};
     const outPath = path.join(os.tmpdir(), 'yunjing_cap_' + Date.now() + '.jpg');
-    const r = await runJsx(jsxCapture(p.docId, p.noSelFull !== false, outPath), timeoutMs);
+    const r = await runJsx(jsxCapture(p.docId, p.noSelFull !== false, outPath, !!p.ignoreSelection), timeoutMs);
     if (!r.ok) return r;
     if (r.raw === 'NODOC') return { ok: false, error: '没有打开的文档' };
     if (r.raw === 'NODOCID') return { ok: false, error: '指定的文档已关闭或找不到（id=' + p.docId + '）' };
