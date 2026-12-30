@@ -9,11 +9,9 @@
   button, input, select, textarea { font-family: inherit; }
   button { outline: none; }
 
-  /* 云景统一：聊天卡内部按“实际屏幕像素”排版
-     Electron zoom 已统一等于界面字号比例 G（主进程设置）：--zi = 1/G 只用来保持外框屏幕边距恒定；
-     --read = 卡内独立阅读字号；--u = 设计 px → CSS px 的换算系数（与 G 无关），
-     最终物理像素 = 设计 px × --read × G。缩窗口不会把字缩糊，卡内 Aa 与全局界面字号一起生效且不叠字。 */
-  body { --read: 1; --u: var(--read, 1); --fz: var(--u); }
+  /* 云景统一：聊天卡字号与控件比例严格跟随全局「设置 → 界面字号」（Electron zoom = G）。
+     --zi = 1/G 只用来保持外框屏幕边距恒定；--u = 1，所有元素直接随全局界面字号等比缩放。 */
+  body { --u: 1; --fz: 1; }
 
   #card {
     position: absolute; inset: calc(10px * var(--zi, 1));
@@ -149,7 +147,7 @@
   body.sideoff #side { display: none; }
   body.tiny #sitePill { display: none; }
   body.tiny #chatMeta { display: none; }
-  /* 云景 X1.00：窄卡 + 大字号（如 115/125% 界面字号或 Aa 特大）时顶栏收紧：标题只留图标，
+  /* 云景 X1.00：窄卡 + 大字号（如 115/125% 全局界面字号）时顶栏收紧：标题只留图标，
      模型胶囊可收缩，右侧三个按钮始终完整显示不被裁掉 */
   @media (max-width: 340px) {
     #head { gap: calc(4px * var(--u)); padding-left: calc(9px * var(--u)); padding-right: calc(9px * var(--u)); }
@@ -256,25 +254,6 @@
   #chatTitle { font-size: calc(13px * var(--u)); font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #chatMeta { font-size: calc(10px * var(--u)); color: var(--text-dim); flex: none; }
   #chatTop .sp { flex: 1; min-width: calc(4px * var(--u)); }
-  #btnFont {
-    flex: none; height: calc(26px * var(--u)); padding: 0 calc(8px * var(--u)); border-radius: calc(8px * var(--u));
-    border: calc(1px * var(--u)) solid var(--inset-border); background: var(--btn-bg); color: var(--text);
-    font-size: calc(11.5px * var(--u)); font-weight: 700; letter-spacing: calc(.2px * var(--u)); cursor: pointer; white-space: nowrap;
-  }
-  #btnFont:hover, #btnFont.on { border-color: var(--accent-border); color: var(--accent-text); background: var(--accent-soft); }
-  #fontPop {
-    position: absolute; top: calc(32px * var(--u)); right: calc(2px * var(--u)); z-index: 35;
-    display: none; align-items: center; gap: calc(5px * var(--u)); padding: calc(7px * var(--u));
-    background: #151a26; border: calc(1px * var(--u)) solid var(--inset-border); border-radius: calc(12px * var(--u));
-    box-shadow: 0 calc(12px * var(--u)) calc(36px * var(--u)) rgba(0,0,0,.55);
-  }
-  #fontPop.on { display: flex; }
-  #fontPop .flbl { font-size: calc(10.5px * var(--u)); color: var(--text-dim); padding: 0 calc(2px * var(--u)); white-space: nowrap; }
-  #fontPop button {
-    height: calc(27px * var(--u)); padding: 0 calc(8px * var(--u)); border-radius: calc(8px * var(--u)); border: calc(1px * var(--u)) solid var(--inset-border);
-    background: var(--btn-bg); color: var(--text); font-size: calc(11.5px * var(--u)); cursor: pointer; white-space: nowrap;
-  }
-  #fontPop button.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); font-weight: 600; }
 
   #messagesWrap { flex: 1; min-height: 0; position: relative; display: flex; }
   #messages {
@@ -634,14 +613,6 @@
           <span id="chatTitle">新对话</span>
           <span id="chatMeta"></span>
           <div class="sp"></div>
-          <button id="btnFont" data-pass title="调整对话字号（窗口大小不变，只放大文字和控件）">Aa</button>
-        </div>
-        <div id="fontPop" data-pass>
-          <span class="flbl">字号</span>
-          <button type="button" data-read="0.9">小</button>
-          <button type="button" data-read="1">标准</button>
-          <button type="button" data-read="1.15">大</button>
-          <button type="button" data-read="1.3">特大</button>
         </div>
         <div id="messagesWrap">
           <div id="messages">
@@ -838,8 +809,7 @@
   }
   function cleanText(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
 
-  // ---------- 阅读字号 + 窄卡自适应（只动卡内排版，不改窗口大小） ----------
-  const READ_KEY = 'yj_chat_read_scale';
+  // ---------- 窄卡自适应（字号与全局「设置 → 界面字号」保持一致） ----------
   function updateSideToggle() {
     const narrow = document.body.classList.contains('narrow');
     const open = narrow ? document.body.classList.contains('sideopen') : !document.body.classList.contains('sideoff');
@@ -872,26 +842,6 @@
     } else if (narrow) b.classList.toggle('sideopen');
     else b.classList.toggle('sideoff');
     updateSideToggle();
-  }
-  function applyReadScale(v, persist) {
-    let n = Number(v); if (!Number.isFinite(n)) n = 1;
-    n = Math.max(0.85, Math.min(1.4, Math.round(n * 100) / 100));
-    document.body.style.setProperty('--read', String(n));
-    document.querySelectorAll('#fontPop [data-read]').forEach((b) => {
-      b.classList.toggle('active', Math.abs(Number(b.dataset.read) - n) < 0.011);
-    });
-    if (persist) { try { localStorage.setItem(READ_KEY, String(n)); } catch (_) {} }
-    requestAnimationFrame(() => { try { updateLayoutMode(); scrollBottom(true); } catch (_) {} });
-  }
-  let initRead = 1;
-  try { initRead = parseFloat(localStorage.getItem(READ_KEY)) || 1; } catch (_) {}
-  applyReadScale(initRead, false);
-  function toggleFontPop(force) {
-    const el = $('fontPop'); if (!el) return;
-    const on = force == null ? !el.classList.contains('on') : !!force;
-    el.classList.toggle('on', on);
-    $('btnFont').classList.toggle('on', on);
-    if (on) { try { closeChanPop && closeChanPop(); } catch (_) {} }
   }
 
   function extractPrompt(text) {
@@ -1559,18 +1509,8 @@
   $('btnSideToggle').addEventListener('click', () => toggleSidebar());
   $('btnSideHide').addEventListener('click', () => toggleSidebar(true));
   $('sideMask').addEventListener('click', () => toggleSidebar(true));
-  $('btnFont').addEventListener('click', (e) => { e.stopPropagation(); toggleFontPop(); });
-  $('fontPop').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const b = e.target.closest('button[data-read]');
-    if (b) applyReadScale(b.dataset.read, true);
-  });
-  document.addEventListener('click', () => {
-    if ($('fontPop').classList.contains('on')) toggleFontPop(false);
-  });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if ($('fontPop').classList.contains('on')) { toggleFontPop(false); return; }
     if (document.body.classList.contains('narrow') && document.body.classList.contains('sideopen')) toggleSidebar(true);
   });
   window.addEventListener('resize', () => updateLayoutMode());
