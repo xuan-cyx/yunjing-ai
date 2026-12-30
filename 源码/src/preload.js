@@ -18,9 +18,13 @@ const API = {
 
   // --- 退出软件 ---
   quitApp: () => ipcRenderer.send('app-quit'),
-  // --- 在线版本检查 ---
+  // --- 在线版本检查与自动更新（官网直链预留） ---
   appUpdateState: () => ipcRenderer.invoke('app-update-state'),
   appCheckUpdate: () => ipcRenderer.invoke('app-check-update'),
+  appDownloadUpdate: () => ipcRenderer.invoke('app-download-update'),
+  appCancelUpdate: () => ipcRenderer.invoke('app-cancel-update'),
+  appUpdatePreflight: () => ipcRenderer.invoke('app-update-preflight'),
+  appInstallUpdate: (opts) => ipcRenderer.invoke('app-install-update', opts || {}),
   appOpenRelease: () => ipcRenderer.invoke('app-open-release'),
   onUpdateState: (cb) => ipcRenderer.on('update-state', (_e, s) => cb(s)),
   // --- 拉回最前（面板沉到PS后面时的逃生口） ---

@@ -262,13 +262,27 @@
           </div>
           <div class="featCard">
             <div class="featTitle">在线更新与精简</div>
-            <div class="featDesc">内置 GitHub 在线版本检查（绿点提示新版），清理退役冗余文件，稳定不卡系统截图与切窗。</div>
+            <div class="featDesc">预留云景官网直链自动更新（含下载校验、运行中检测、退出覆盖清冗余），清理退役冗余文件。</div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)">
-          <span id="updInfo" style="flex:1;min-width:0;font-size:11px;color:var(--text-dim)">当前版本 v1.1.0 · 可在线检查更新</span>
-          <button type="button" id="btnCheckUpd" class="copyBtn" data-pass>检查更新</button>
-          <button type="button" id="btnOpenRel" class="copyBtn" data-pass style="display:none;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">下载新版 ↗</button>
+        <div id="updBox" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span id="updInfo" style="flex:1;min-width:120px;font-size:11px;color:var(--text-dim)">当前 v1.1.0 · 官网更新源已预留</span>
+            <button type="button" id="btnCheckUpd" class="copyBtn" data-pass>检查更新</button>
+            <button type="button" id="btnDlUpd" class="copyBtn" data-pass style="display:none;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">下载更新</button>
+            <button type="button" id="btnCancelUpd" class="copyBtn" data-pass style="display:none">取消</button>
+            <button type="button" id="btnInstUpd" class="copyBtn" data-pass style="display:none;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">退出并安装</button>
+            <button type="button" id="btnOpenRel" class="copyBtn" data-pass style="display:none">官网 ↗</button>
+          </div>
+          <div id="updProg" style="display:none;height:3px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden"><i id="updProgFill" style="display:block;height:100%;width:0%;background:var(--accent)"></i></div>
+          <div id="updWarn" style="display:none;font-size:10.5px;line-height:1.5;color:#fde68a;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);border-radius:8px;padding:6px 8px"></div>
+          <div id="updConfirm" style="display:none;font-size:10.5px;line-height:1.5;color:var(--text);background:rgba(255,255,255,0.04);border:1px solid var(--accent-border);border-radius:8px;padding:7px 8px">
+            <div>将自动退出插件、镜像替换并删除旧版冗余（保留全部配置与词库），完成后自动重启。</div>
+            <div style="display:flex;gap:6px;margin-top:6px">
+              <button type="button" id="btnUpdGo" class="copyBtn" data-pass style="background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">确认退出并安装</button>
+              <button type="button" id="btnUpdLater" class="copyBtn" data-pass>稍后再说</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -406,27 +420,81 @@
     });
   });
 
-  // 在线版本检查
+  // 在线更新（官网直链专用 · 预留空位 + 运行中检测 + 退出确认）
   const updInfo = document.getElementById('updInfo');
   const btnCheckUpd = document.getElementById('btnCheckUpd');
+  const btnDlUpd = document.getElementById('btnDlUpd');
+  const btnCancelUpd = document.getElementById('btnCancelUpd');
+  const btnInstUpd = document.getElementById('btnInstUpd');
   const btnOpenRel = document.getElementById('btnOpenRel');
+  const updProg = document.getElementById('updProg');
+  const updProgFill = document.getElementById('updProgFill');
+  const updWarn = document.getElementById('updWarn');
+  const updConfirm = document.getElementById('updConfirm');
   function renderUpd(st) {
     if (!st || !updInfo) return;
-    if (st.checking) {
-      btnCheckUpd.disabled = true; btnCheckUpd.textContent = '检查中…';
-      updInfo.textContent = '正在检查最新版本…';
-      return;
-    }
-    btnCheckUpd.disabled = false; btnCheckUpd.textContent = '检查更新';
-    btnOpenRel.style.display = st.hasUpdate ? '' : 'none';
-    if (st.hasUpdate) updInfo.textContent = '发现新版本 v' + st.latest + '（当前 v' + st.current + '）';
+    const phase = st.phase || 'idle';
+    const cur = st.current || '1.1.0';
+    btnCheckUpd.style.display = (phase === 'downloading' || phase === 'installing') ? 'none' : '';
+    btnCheckUpd.disabled = !!st.checking;
+    btnCheckUpd.textContent = st.checking ? '检查中…' : '检查更新';
+    btnDlUpd.style.display = (phase === 'available' && st.hasUpdate) ? '' : 'none';
+    if (st.hasUpdate && st.latest) btnDlUpd.textContent = '下载 v' + st.latest;
+    btnCancelUpd.style.display = phase === 'downloading' ? '' : 'none';
+    btnInstUpd.style.display = phase === 'downloaded' ? '' : 'none';
+    btnOpenRel.style.display = (st.configured && st.hasUpdate && phase !== 'downloading') ? '' : 'none';
+    updProg.style.display = phase === 'downloading' ? 'block' : 'none';
+    if (phase === 'downloading') updProgFill.style.width = Math.max(4, Math.min(100, Number(st.percent) || 0)) + '%';
+
+    if (st.checking) updInfo.textContent = '正在连接云景官网检查更新…';
+    else if (phase === 'reserved' || !st.configured) updInfo.textContent = '当前 v' + cur + ' · ' + (st.message || '官网更新源已预留');
+    else if (phase === 'downloading') updInfo.textContent = st.message || ('正在下载 ' + (st.percent || 0) + '%');
+    else if (phase === 'downloaded') updInfo.textContent = 'v' + st.latest + ' 已就绪，可退出并安装';
+    else if (phase === 'installing') updInfo.textContent = '正在退出并安装更新…';
     else if (st.error) updInfo.textContent = st.error;
-    else if (st.latest) updInfo.textContent = '当前 v' + st.current + ' · 已是最新版本';
+    else if (st.hasUpdate) updInfo.textContent = '发现新版本 v' + st.latest + '（当前 v' + cur + '）';
+    else if (phase === 'up-to-date') updInfo.textContent = '当前 v' + cur + ' · 已是最新版本';
+  }
+  async function preflightInstall() {
+    if (!window.yunjing || !window.yunjing.appUpdatePreflight) return;
+    updWarn.style.display = 'none'; updConfirm.style.display = 'none';
+    const pf = await window.yunjing.appUpdatePreflight();
+    if (pf && pf.busy && Array.isArray(pf.reasons) && pf.reasons.length) {
+      updWarn.innerHTML = '请先处理以下正在进行的任务：<br/>' + pf.reasons.map((x) => '· ' + String(x).replace(/</g, '&lt;')).join('<br/>');
+      updWarn.style.display = 'block';
+    } else {
+      updConfirm.style.display = 'block';
+    }
   }
   if (btnCheckUpd) btnCheckUpd.addEventListener('click', async () => {
     if (!window.yunjing || !window.yunjing.appCheckUpdate) return;
-    renderUpd({ checking: true });
+    updWarn.style.display = 'none'; updConfirm.style.display = 'none';
+    renderUpd({ checking: true, configured: true, phase: 'checking' });
     renderUpd(await window.yunjing.appCheckUpdate());
+  });
+  if (btnDlUpd) btnDlUpd.addEventListener('click', async () => {
+    if (!window.yunjing || !window.yunjing.appDownloadUpdate) return;
+    const r = await window.yunjing.appDownloadUpdate();
+    if (r && r.state) renderUpd(r.state);
+  });
+  if (btnCancelUpd) btnCancelUpd.addEventListener('click', async () => {
+    if (!window.yunjing || !window.yunjing.appCancelUpdate) return;
+    const r = await window.yunjing.appCancelUpdate();
+    if (r && r.state) renderUpd(r.state);
+  });
+  if (btnInstUpd) btnInstUpd.addEventListener('click', preflightInstall);
+  document.getElementById('btnUpdLater').addEventListener('click', () => { updConfirm.style.display = 'none'; });
+  document.getElementById('btnUpdGo').addEventListener('click', async () => {
+    if (!window.yunjing || !window.yunjing.appInstallUpdate) return;
+    const r = await window.yunjing.appInstallUpdate({ force: false });
+    if (r && r.busy) {
+      updConfirm.style.display = 'none';
+      updWarn.innerHTML = '请先处理以下正在进行的任务：<br/>' + (r.reasons || []).map((x) => '· ' + String(x).replace(/</g, '&lt;')).join('<br/>');
+      updWarn.style.display = 'block';
+    } else if (r && !r.ok) {
+      updConfirm.style.display = 'none';
+      updInfo.textContent = r.error || '启动更新失败';
+    }
   });
   if (btnOpenRel) btnOpenRel.addEventListener('click', () => {
     try { window.yunjing && window.yunjing.appOpenRelease && window.yunjing.appOpenRelease(); } catch (_) {}

@@ -1086,6 +1086,7 @@ ctx.siteLibAutoStart = () => {
 };
 
 ctx.siteLibSyncNow = () => requestSync({ manual: true });
+ctx.siteLibIsBusy = () => !!(syncRunning || plibSyncRunning);
 ctx.siteLibSchedulePush = schedulePlibPush;
 ctx.mergeFavsThreeWay = mergeFavsThreeWay;
 ctx.collectUnsyncedCustomPrompts = collectUnsyncedCustomPrompts;

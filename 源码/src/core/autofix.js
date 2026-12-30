@@ -14,6 +14,7 @@ const olog = (m, t) => ctx.olog(m, t);
 const broadcast = (c, p) => ctx.broadcast(c, p);
 
 let running = false;
+ctx.autofixIsRunning = () => !!running;
 let stopFlag = false;
 let stopResolve = null;   // 停止即时响应：唤醒所有卡在Promise.race里的等待，不等在途请求跑完
 
