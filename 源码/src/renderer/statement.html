@@ -262,17 +262,17 @@
           </div>
           <div class="featCard">
             <div class="featTitle">在线更新与精简</div>
-            <div class="featDesc">预留云景官网直链自动更新（含下载校验、运行中检测、退出覆盖清冗余），清理退役冗余文件。</div>
+            <div class="featDesc">官网直链优先（已预留）+ GitHub 自动兜底（含下载校验、运行中检测、退出覆盖清冗余），清理退役冗余文件。</div>
           </div>
         </div>
         <div id="updBox" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <span id="updInfo" style="flex:1;min-width:120px;font-size:11px;color:var(--text-dim)">当前 v1.1.0 · 官网更新源已预留</span>
+            <span id="updInfo" style="flex:1;min-width:120px;font-size:11px;color:var(--text-dim)">当前 v1.1.0 · 官网直链优先（GitHub 兜底）</span>
             <button type="button" id="btnCheckUpd" class="copyBtn" data-pass>检查更新</button>
             <button type="button" id="btnDlUpd" class="copyBtn" data-pass style="display:none;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">下载更新</button>
             <button type="button" id="btnCancelUpd" class="copyBtn" data-pass style="display:none">取消</button>
             <button type="button" id="btnInstUpd" class="copyBtn" data-pass style="display:none;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">退出并安装</button>
-            <button type="button" id="btnOpenRel" class="copyBtn" data-pass style="display:none">官网 ↗</button>
+            <button type="button" id="btnOpenRel" class="copyBtn" data-pass style="display:none">前往下载 ↗</button>
           </div>
           <div id="updProg" style="display:none;height:3px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden"><i id="updProgFill" style="display:block;height:100%;width:0%;background:var(--accent)"></i></div>
           <div id="updWarn" style="display:none;font-size:10.5px;line-height:1.5;color:#fde68a;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);border-radius:8px;padding:6px 8px"></div>
@@ -420,7 +420,7 @@
     });
   });
 
-  // 在线更新（官网直链专用 · 预留空位 + 运行中检测 + 退出确认）
+  // 在线更新（官网直链优先 · 已预留空位 + GitHub 自动兜底 + 运行中检测 + 退出确认）
   const updInfo = document.getElementById('updInfo');
   const btnCheckUpd = document.getElementById('btnCheckUpd');
   const btnDlUpd = document.getElementById('btnDlUpd');
@@ -435,25 +435,29 @@
     if (!st || !updInfo) return;
     const phase = st.phase || 'idle';
     const cur = st.current || '1.1.0';
+    const srcTag = st.source === 'official'
+      ? '官网直链'
+      : (st.source === 'github-release' ? 'GitHub 兜底' : (st.source === 'github-main' ? 'GitHub 主分支兜底' : ''));
     btnCheckUpd.style.display = (phase === 'downloading' || phase === 'installing') ? 'none' : '';
     btnCheckUpd.disabled = !!st.checking;
     btnCheckUpd.textContent = st.checking ? '检查中…' : '检查更新';
-    btnDlUpd.style.display = (phase === 'available' && st.hasUpdate) ? '' : 'none';
+    btnDlUpd.style.display = (phase === 'available' && st.hasUpdate && st.downloadUrl) ? '' : 'none';
     if (st.hasUpdate && st.latest) btnDlUpd.textContent = '下载 v' + st.latest;
     btnCancelUpd.style.display = phase === 'downloading' ? '' : 'none';
     btnInstUpd.style.display = phase === 'downloaded' ? '' : 'none';
-    btnOpenRel.style.display = (st.configured && st.hasUpdate && phase !== 'downloading') ? '' : 'none';
+    btnOpenRel.style.display = (st.hasUpdate && phase !== 'downloading') ? '' : 'none';
+    btnOpenRel.textContent = st.source === 'official' ? '官网 ↗' : '前往下载 ↗';
     updProg.style.display = phase === 'downloading' ? 'block' : 'none';
     if (phase === 'downloading') updProgFill.style.width = Math.max(4, Math.min(100, Number(st.percent) || 0)) + '%';
 
-    if (st.checking) updInfo.textContent = '正在连接云景官网检查更新…';
-    else if (phase === 'reserved' || !st.configured) updInfo.textContent = '当前 v' + cur + ' · ' + (st.message || '官网更新源已预留');
+    if (st.checking) updInfo.textContent = '正在检查更新（官网优先，GitHub 兜底）…';
     else if (phase === 'downloading') updInfo.textContent = st.message || ('正在下载 ' + (st.percent || 0) + '%');
     else if (phase === 'downloaded') updInfo.textContent = 'v' + st.latest + ' 已就绪，可退出并安装';
     else if (phase === 'installing') updInfo.textContent = '正在退出并安装更新…';
     else if (st.error) updInfo.textContent = st.error;
-    else if (st.hasUpdate) updInfo.textContent = '发现新版本 v' + st.latest + '（当前 v' + cur + '）';
-    else if (phase === 'up-to-date') updInfo.textContent = '当前 v' + cur + ' · 已是最新版本';
+    else if (st.hasUpdate) updInfo.textContent = '发现新版本 v' + st.latest + '（当前 v' + cur + (srcTag ? (' · ' + srcTag) : '') + '）';
+    else if (phase === 'up-to-date') updInfo.textContent = '当前 v' + cur + ' · 已是最新版本' + (srcTag ? ('（' + srcTag + '）') : '');
+    else updInfo.textContent = '当前 v' + cur + ' · ' + (st.message || '官网直链优先（GitHub 兜底）');
   }
   async function preflightInstall() {
     if (!window.yunjing || !window.yunjing.appUpdatePreflight) return;

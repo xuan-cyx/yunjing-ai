@@ -327,12 +327,12 @@
         <button class="mbtn" id="btnDlUpd" data-pass style="display:none;flex:1;height:32px;min-width:96px;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">下载更新</button>
         <button class="mbtn" id="btnCancelUpd" data-pass style="display:none;height:32px;padding:0 12px">取消</button>
         <button class="mbtn" id="btnInstUpd" data-pass style="display:none;flex:1;height:32px;min-width:110px;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">退出并安装</button>
-        <button class="mbtn" id="btnOpenRel" data-pass style="display:none;height:32px;padding:0 10px">官网 ↗</button>
+        <button class="mbtn" id="btnOpenRel" data-pass style="display:none;height:32px;padding:0 10px">前往下载 ↗</button>
       </div>
       <div id="updProg" style="display:none;height:4px;margin-top:6px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden">
         <i id="updProgFill" style="display:block;height:100%;width:0%;background:var(--accent);transition:width .16s ease"></i>
       </div>
-      <div class="modeDesc" id="updStat">当前版本 v1.1.0 · 官网更新源已预留（待官网正式部署后自动启用）</div>
+      <div class="modeDesc" id="updStat">当前版本 v1.1.0 · 官网直链优先（已预留），当前由 GitHub 兜底检查</div>
       <div id="updWarn" style="display:none;margin-top:6px;padding:8px 10px;border-radius:9px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.38);font-size:11px;line-height:1.5;color:#fde68a">
         <div id="updWarnList"></div>
         <div class="row" style="margin-top:6px;gap:6px">
@@ -710,33 +710,36 @@
     btnBridge.textContent = '重新安装PS插件';
   });
 
-  // ---------- 在线更新（官网直链专用 · 预留空位 + 运行中检测 + 退出确认） ----------
+  // ---------- 在线更新（官网直链优先 + GitHub 兜底 + 运行中检测 + 退出确认） ----------
   function renderUpdState(st) {
     if (!st) return;
     const btnCheck = $('btnCheckUpd'), btnDl = $('btnDlUpd'), btnCancel = $('btnCancelUpd');
     const btnInst = $('btnInstUpd'), btnRel = $('btnOpenRel'), prog = $('updProg'), fill = $('updProgFill'), stat = $('updStat');
     const cur = st.current || '1.1.0';
     const phase = st.phase || 'idle';
+    const srcTag = st.source === 'official'
+      ? '官网直链'
+      : (st.source === 'github-release' ? 'GitHub 兜底' : (st.source === 'github-main' ? 'GitHub 主分支兜底' : ''));
     btnCheck.style.display = (phase === 'downloading' || phase === 'installing') ? 'none' : '';
     btnCheck.disabled = !!st.checking;
     btnCheck.textContent = st.checking ? '检查中…' : '检查更新';
-    btnDl.style.display = (phase === 'available' && st.hasUpdate) ? '' : 'none';
+    btnDl.style.display = (phase === 'available' && st.hasUpdate && st.downloadUrl) ? '' : 'none';
     if (st.hasUpdate && st.latest) btnDl.textContent = '下载更新 v' + st.latest;
     btnCancel.style.display = phase === 'downloading' ? '' : 'none';
     btnInst.style.display = phase === 'downloaded' ? '' : 'none';
-    btnRel.style.display = (st.configured && st.hasUpdate && phase !== 'downloading') ? '' : 'none';
+    btnRel.style.display = (st.hasUpdate && phase !== 'downloading') ? '' : 'none';
+    btnRel.textContent = st.source === 'official' ? '官网 ↗' : '前往下载 ↗';
     prog.style.display = phase === 'downloading' ? 'block' : 'none';
     if (phase === 'downloading') fill.style.width = Math.max(4, Math.min(100, Number(st.percent) || 0)) + '%';
 
-    if (st.checking) stat.textContent = '当前 v' + cur + ' · 正在连接云景官网检查更新…';
-    else if (phase === 'reserved' || !st.configured) stat.textContent = '当前 v' + cur + ' · ' + (st.message || '官网更新源已预留（待官网正式部署后自动启用）');
+    if (st.checking) stat.textContent = '当前 v' + cur + ' · 正在检查更新（官网直链优先，GitHub 自动兜底）…';
     else if (phase === 'downloading') stat.textContent = st.message || ('正在下载更新包 ' + (st.percent || 0) + '%');
     else if (phase === 'downloaded') stat.textContent = 'v' + st.latest + ' 已下载并校验完成，点击「退出并安装」开始更新';
     else if (phase === 'installing') stat.textContent = '正在安全退出并替换旧版文件…';
     else if (st.error) stat.textContent = '当前 v' + cur + ' · ' + st.error;
-    else if (st.hasUpdate) stat.textContent = '发现新版本 v' + st.latest + '（当前 v' + cur + '），可下载更新包自动覆盖并清理旧冗余';
-    else if (phase === 'up-to-date') stat.textContent = '当前 v' + cur + ' · 已是最新版本';
-    else stat.textContent = '当前 v' + cur + ' · ' + (st.message || '官网更新源已就绪');
+    else if (st.hasUpdate) stat.textContent = '发现新版本 v' + st.latest + '（当前 v' + cur + (srcTag ? (' · ' + srcTag) : '') + '）' + (st.downloadUrl ? '，可下载更新包自动覆盖并清理旧冗余' : '，请点击「前往下载」获取安装包');
+    else if (phase === 'up-to-date') stat.textContent = '当前 v' + cur + ' · 已是最新版本' + (srcTag ? ('（' + srcTag + '）') : '');
+    else stat.textContent = '当前 v' + cur + ' · ' + (st.message || '官网直链优先（已预留），当前由 GitHub 兜底检查');
   }
   async function runPreflightAndPrompt() {
     if (!window.yunjing.appUpdatePreflight) return;

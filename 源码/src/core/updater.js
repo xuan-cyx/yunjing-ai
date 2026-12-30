@@ -1,5 +1,6 @@
-// 在线更新（官网直链专用 · 预留空位版，无 GitHub 兜底）
-// 流程：读取云景官网 latest.json → 本地流式下载（支持取消 + SHA256 校验）
+// 在线更新（官网直链优先 · 已预留空位 + GitHub Release 自动兜底）
+// 流程：优先读取云景官网 latest.json（未配置或不可达时自动回退 GitHub Release API / main package.json）
+//       → 本地流式下载（支持取消 + SHA256 校验；无资产直链时可跳转发布页）
 //       → 更新前检测运行中任务/弹窗并提示先退出 → 独立 PowerShell 脚本安全退出
 //       → robocopy /MIR 镜像替换并自动删除旧版冗余文件（保留 %APPDATA% 与 文档\云景AI 全部用户数据）
 //       → 失败自动回滚 → 成功后自动清理临时包并重启云景AI插件。
@@ -15,10 +16,21 @@ const ctx = require('./ctx');
 
 // 官网更新清单预留位：正式部署云景官网下载源后，填入例如：
 // 'https://yunjing0810.xyz/downloads/yunjing-ai/latest.json'
+// 留空或不可达时会自动兜底到 GitHub Releases / main package.json，确保至少有一条可用更新通道。
 const OFFICIAL_MANIFEST_URL = '';
 const DEFAULT_SITE_PAGE = 'https://yunjing0810.xyz';
+const REPO_SLUG = 'xuan-cyx/yunjing-ai';
+const GITHUB_RELEASE_API = `https://api.github.com/repos/${REPO_SLUG}/releases/latest`;
+const GITHUB_RAW_PKG_URL = `https://raw.githubusercontent.com/${REPO_SLUG}/main/%E6%BA%90%E7%A0%81/package.json`;
+const GITHUB_RELEASE_PAGE = `https://github.com/${REPO_SLUG}/releases`;
+const ALLOWED_GITHUB_HOSTS = new Set([
+  'api.github.com',
+  'github.com',
+  'raw.githubusercontent.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+]);
 const MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024;
-const RESERVED_MSG = '官网更新源已预留（待官网正式部署后自动启用）';
 
 function currentVer() {
   try { return String(app.getVersion() || '1.1.0').replace(/^v/i, '').trim(); }
@@ -39,7 +51,9 @@ function isAllowedUpdateUrl(urlStr) {
     return true;
   }
   if (u.protocol !== 'https:') return false;
-  return /(^|\.)yunjing0810\.xyz$/i.test(u.hostname);
+  const host = String(u.hostname || '').toLowerCase();
+  if (/(^|\.)yunjing0810\.xyz$/.test(host)) return true;
+  return ALLOWED_GITHUB_HOSTS.has(host);
 }
 
 function parseVer(v) {
@@ -70,8 +84,10 @@ function safeVerTag(v) {
 }
 
 let state = {
-  configured: !!resolveManifestUrl(),
-  phase: 'idle', // idle | reserved | checking | up-to-date | available | downloading | downloaded | installing | error
+  configured: true,
+  officialConfigured: !!resolveManifestUrl(),
+  source: '', // '' | 'official' | 'github-release' | 'github-main'
+  phase: 'idle', // idle | checking | up-to-date | available | downloading | downloaded | installing | error
   checking: false,
   current: currentVer(),
   latest: '',
@@ -98,8 +114,8 @@ let activeDlPart = '';
 let dlCanceled = false;
 
 function pubState() {
-  const configured = !!resolveManifestUrl();
-  return Object.assign({}, state, { configured, current: currentVer() });
+  const officialConfigured = !!resolveManifestUrl();
+  return Object.assign({}, state, { configured: true, officialConfigured, current: currentVer() });
 }
 
 function emitState() {
@@ -110,17 +126,17 @@ function httpGetJson(urlStr, timeoutMs = 8000, redirects = 0) {
   return new Promise((resolve, reject) => {
     let u;
     try { u = new URL(urlStr); } catch { return reject(new Error('更新地址无效')); }
-    if (!isAllowedUpdateUrl(urlStr)) return reject(new Error('仅允许连接云景官网更新源'));
+    if (!isAllowedUpdateUrl(urlStr)) return reject(new Error('仅允许连接云景官网或 GitHub 更新源'));
     const mod = u.protocol === 'https:' ? https : http;
     const req = mod.get(u, {
       timeout: timeoutMs,
       headers: {
-        'Accept': 'application/json',
+        'Accept': 'application/vnd.github+json, application/json',
         'User-Agent': 'YunjingAI-Plugin/' + currentVer(),
       },
     }, (res) => {
       const code = res.statusCode || 0;
-      if ([301, 302, 303, 307, 308].includes(code) && res.headers.location && redirects < 2) {
+      if ([301, 302, 303, 307, 308].includes(code) && res.headers.location && redirects < 3) {
         const nextUrl = new URL(res.headers.location, u).toString();
         try { res.resume(); } catch {}
         if (!isAllowedUpdateUrl(nextUrl)) return reject(new Error('更新跳转地址不在允许范围内'));
@@ -141,45 +157,125 @@ function httpGetJson(urlStr, timeoutMs = 8000, redirects = 0) {
       });
       res.on('error', reject);
     });
-    req.on('timeout', () => { try { req.destroy(new Error('连接官网超时')); } catch {} });
+    req.on('timeout', () => { try { req.destroy(new Error('连接更新源超时')); } catch {} });
     req.on('error', reject);
   });
 }
 
+function pickGithubAsset(assets) {
+  if (!Array.isArray(assets)) return { zip: null, pkgType: '', manifest: null };
+  const manifest = assets.find((a) => a && typeof a.name === 'string' && /^latest\.json$/i.test(a.name.trim())) || null;
+  const zips = assets.filter((a) => a && typeof a.name === 'string' && /\.zip$/i.test(a.name.trim()) && a.browser_download_url);
+  if (!zips.length) return { zip: null, pkgType: '', manifest };
+  const hotfix = zips.find((a) => /热更|hotfix/i.test(a.name));
+  if (hotfix) return { zip: hotfix, pkgType: 'hotfix', manifest };
+  const full = zips.find((a) => /全套|full/i.test(a.name));
+  if (full) return { zip: full, pkgType: 'full', manifest };
+  return { zip: zips[0], pkgType: 'hotfix', manifest };
+}
+
+async function fetchOfficialManifest(manifestUrl) {
+  if (!isAllowedUpdateUrl(manifestUrl)) {
+    throw new Error('官网更新地址配置无效（仅支持 https://*.yunjing0810.xyz）');
+  }
+  const r = await httpGetJson(manifestUrl, 8000);
+  if (r.status !== 200 || !r.data || typeof r.data !== 'object') {
+    throw new Error(r.status ? ('官网返回 HTTP ' + r.status) : '无法读取官网版本清单');
+  }
+  const d = r.data;
+  const latest = String(d.version || '').trim().replace(/^v/i, '');
+  if (!latest) throw new Error('官网版本清单缺少 version 字段');
+  const dlRaw = String(d.url || d.fullUrl || '').trim();
+  const dlUrl = (dlRaw && isAllowedUpdateUrl(dlRaw)) ? dlRaw : '';
+  const sha = String(d.url ? (d.sha256 || '') : (d.fullSha256 || '')).trim().toLowerCase();
+  const size = Number(d.url ? (d.size || 0) : (d.fullSize || 0)) || 0;
+  const pkgType = d.url ? String(d.packageType || 'hotfix') : (dlUrl ? 'full' : '');
+  const pageUrl = (d.pageUrl && isAllowedUpdateUrl(d.pageUrl)) ? String(d.pageUrl) : DEFAULT_SITE_PAGE;
+  return {
+    source: 'official',
+    latest,
+    downloadUrl: dlUrl,
+    expectedSha256: dlUrl ? sha : '',
+    expectedSize: dlUrl ? size : 0,
+    packageType: dlUrl ? pkgType : '',
+    releaseUrl: pageUrl,
+    notes: String(d.notes || '').trim().slice(0, 600),
+  };
+}
+
+async function fetchGithubFallback() {
+  let relErr = '';
+  try {
+    const r = await httpGetJson(GITHUB_RELEASE_API, 8000);
+    if (r.status === 200 && r.data && r.data.tag_name) {
+      const d = r.data;
+      const latest = String(d.tag_name || '').trim().replace(/^v/i, '');
+      if (latest) {
+        const picked = pickGithubAsset(d.assets);
+        let dlUrl = '';
+        let size = 0;
+        let pkgType = '';
+        let sha = '';
+        if (picked.zip && isAllowedUpdateUrl(picked.zip.browser_download_url)) {
+          dlUrl = String(picked.zip.browser_download_url).trim();
+          size = Number(picked.zip.size || 0) || 0;
+          pkgType = picked.pkgType || 'hotfix';
+        }
+        if (dlUrl && picked.manifest && isAllowedUpdateUrl(picked.manifest.browser_download_url)) {
+          try {
+            const mr = await httpGetJson(picked.manifest.browser_download_url, 5000);
+            if (mr.status === 200 && mr.data && typeof mr.data === 'object') {
+              const mVer = String(mr.data.version || '').trim().replace(/^v/i, '');
+              if (!mVer || compareVer(mVer, latest) === 0) {
+                const rawSha = pkgType === 'full' ? (mr.data.fullSha256 || '') : (mr.data.sha256 || '');
+                if (/^[0-9a-f]{64}$/i.test(String(rawSha).trim())) sha = String(rawSha).trim().toLowerCase();
+              }
+            }
+          } catch {}
+        }
+        const pageUrl = (d.html_url && isAllowedUpdateUrl(d.html_url)) ? String(d.html_url) : GITHUB_RELEASE_PAGE;
+        return {
+          source: 'github-release',
+          latest,
+          downloadUrl: dlUrl,
+          expectedSha256: sha,
+          expectedSize: size,
+          packageType: pkgType,
+          releaseUrl: pageUrl,
+          notes: String(d.body || '').trim().slice(0, 600),
+        };
+      }
+    } else if (r.status) {
+      relErr = 'Release HTTP ' + r.status;
+    }
+  } catch (e) {
+    relErr = (e && e.message) ? String(e.message) : 'Release 请求失败';
+  }
+
+  const pkg = await httpGetJson(GITHUB_RAW_PKG_URL, 8000);
+  if (pkg.status === 200 && pkg.data && typeof pkg.data === 'object' && pkg.data.version) {
+    return {
+      source: 'github-main',
+      latest: String(pkg.data.version || '').trim().replace(/^v/i, ''),
+      downloadUrl: '',
+      expectedSha256: '',
+      expectedSize: 0,
+      packageType: '',
+      releaseUrl: GITHUB_RELEASE_PAGE,
+      notes: '',
+    };
+  }
+  const pkgErr = pkg.status ? ('package.json HTTP ' + pkg.status) : '无法读取版本信息';
+  throw new Error(relErr ? (relErr + ' / ' + pkgErr) : pkgErr);
+}
+
 async function checkUpdate(opts = {}) {
   const manual = !!(opts && opts.manual);
-  const manifestUrl = resolveManifestUrl();
-  if (!manifestUrl) {
-    state = Object.assign({}, state, {
-      configured: false,
-      phase: 'reserved',
-      checking: false,
-      current: currentVer(),
-      hasUpdate: false,
-      checkedAt: Date.now(),
-      message: RESERVED_MSG,
-      error: '',
-    });
-    emitState();
-    return pubState();
-  }
-  if (!isAllowedUpdateUrl(manifestUrl)) {
-    state = Object.assign({}, state, {
-      configured: true,
-      phase: 'error',
-      checking: false,
-      current: currentVer(),
-      hasUpdate: false,
-      checkedAt: Date.now(),
-      message: '',
-      error: '官网更新地址配置无效（仅支持 https://*.yunjing0810.xyz）',
-    });
-    emitState();
-    return pubState();
-  }
   if (inflightCheck) return inflightCheck;
 
+  const manifestUrl = resolveManifestUrl();
   state.configured = true;
+  state.officialConfigured = !!manifestUrl;
   state.checking = true;
   state.phase = 'checking';
   if (manual) state.error = '';
@@ -187,42 +283,58 @@ async function checkUpdate(opts = {}) {
 
   inflightCheck = (async () => {
     try {
-      const r = await httpGetJson(manifestUrl, 8000);
-      if (r.status !== 200 || !r.data || typeof r.data !== 'object') {
-        throw new Error(r.status ? ('官网返回 HTTP ' + r.status) : '无法读取官网版本清单');
+      let info = null;
+      let officialErr = '';
+      if (manifestUrl) {
+        try {
+          info = await fetchOfficialManifest(manifestUrl);
+        } catch (e) {
+          officialErr = (e && e.message) ? String(e.message) : '官网检查失败';
+        }
       }
-      const d = r.data;
-      const latest = String(d.version || '').trim().replace(/^v/i, '');
-      if (!latest) throw new Error('官网版本清单缺少 version 字段');
-      const dlUrl = String(d.url || d.fullUrl || '').trim();
-      const sha = String(d.url ? (d.sha256 || '') : (d.fullSha256 || '')).trim().toLowerCase();
-      const size = Number(d.url ? (d.size || 0) : (d.fullSize || 0)) || 0;
-      const pkgType = d.url ? String(d.packageType || 'hotfix') : 'full';
-      const pageUrl = (d.pageUrl && isAllowedUpdateUrl(d.pageUrl)) ? String(d.pageUrl) : DEFAULT_SITE_PAGE;
+      if (!info) {
+        try {
+          info = await fetchGithubFallback();
+        } catch (e) {
+          const ghErr = (e && e.message) ? String(e.message) : 'GitHub 兜底检查失败';
+          throw new Error(officialErr ? ('官网：' + officialErr + '；GitHub：' + ghErr) : ghErr);
+        }
+      }
+
       const cur = currentVer();
-      const hasUpdate = compareVer(latest, cur) > 0;
-      if (hasUpdate && (!dlUrl || !isAllowedUpdateUrl(dlUrl))) {
-        throw new Error('官网清单中的下载地址无效');
-      }
-      const cachedZip = path.join(updateTempDir(), 'update_v' + safeVerTag(latest) + '.zip');
-      const alreadyDownloaded = hasUpdate && fs.existsSync(cachedZip);
+      const hasUpdate = compareVer(info.latest, cur) > 0;
+      const cachedZip = path.join(updateTempDir(), 'update_v' + safeVerTag(info.latest) + '.zip');
+      const alreadyDownloaded = hasUpdate && !!info.downloadUrl && fs.existsSync(cachedZip);
+      const srcLabel = info.source === 'official'
+        ? '官网直链'
+        : (info.source === 'github-release' ? 'GitHub 兜底' : 'GitHub 主分支兜底');
+      const msg = hasUpdate
+        ? (alreadyDownloaded
+          ? '安装包已就绪，可退出并安装'
+          : (info.downloadUrl
+            ? ('发现新版本 v' + info.latest + '（' + srcLabel + '）')
+            : ('发现新版本 v' + info.latest + '（' + srcLabel + '，请前往下载页）')))
+        : ('已是最新版本（' + srcLabel + '）');
+
       state = Object.assign({}, state, {
         configured: true,
+        officialConfigured: !!manifestUrl,
+        source: info.source,
         phase: hasUpdate ? (alreadyDownloaded ? 'downloaded' : 'available') : 'up-to-date',
         checking: false,
         current: cur,
-        latest,
+        latest: info.latest,
         hasUpdate,
-        packageType: hasUpdate ? pkgType : '',
-        downloadUrl: hasUpdate ? dlUrl : '',
-        expectedSha256: hasUpdate ? sha : '',
-        expectedSize: hasUpdate ? size : 0,
+        packageType: hasUpdate ? info.packageType : '',
+        downloadUrl: hasUpdate ? info.downloadUrl : '',
+        expectedSha256: hasUpdate ? info.expectedSha256 : '',
+        expectedSize: hasUpdate ? info.expectedSize : 0,
         downloadedFile: alreadyDownloaded ? cachedZip : '',
         percent: alreadyDownloaded ? 100 : 0,
-        releaseUrl: pageUrl,
-        notes: String(d.notes || '').trim().slice(0, 600),
+        releaseUrl: info.releaseUrl,
+        notes: info.notes,
         checkedAt: Date.now(),
-        message: hasUpdate ? (alreadyDownloaded ? '安装包已就绪，可退出并安装' : ('发现新版本 v' + latest)) : '已是最新版本',
+        message: msg,
         error: '',
       });
       emitState();
@@ -275,14 +387,14 @@ function downloadStream(urlStr, destPart, expectedSize, redirects = 0) {
     if (dlCanceled) return reject(new Error('CANCELED'));
     let u;
     try { u = new URL(urlStr); } catch { return reject(new Error('下载地址无效')); }
-    if (!isAllowedUpdateUrl(urlStr)) return reject(new Error('仅允许从云景官网下载更新包'));
+    if (!isAllowedUpdateUrl(urlStr)) return reject(new Error('仅允许从云景官网或 GitHub 下载更新包'));
     const mod = u.protocol === 'https:' ? https : http;
     const req = mod.get(u, {
       timeout: 30000,
       headers: { 'User-Agent': 'YunjingAI-Plugin/' + currentVer() },
     }, (res) => {
       const code = res.statusCode || 0;
-      if ([301, 302, 303, 307, 308].includes(code) && res.headers.location && redirects < 3) {
+      if ([301, 302, 303, 307, 308].includes(code) && res.headers.location && redirects < 4) {
         const nextUrl = new URL(res.headers.location, u).toString();
         try { res.resume(); } catch {}
         if (!isAllowedUpdateUrl(nextUrl)) return reject(new Error('下载跳转地址不在允许范围内'));
@@ -337,10 +449,9 @@ function downloadStream(urlStr, destPart, expectedSize, redirects = 0) {
 }
 
 async function downloadUpdate() {
-  if (!resolveManifestUrl()) return { ok: false, error: RESERVED_MSG, state: pubState() };
   if (state.phase === 'downloading') return { ok: true, running: true, state: pubState() };
-  if (!state.hasUpdate || !state.downloadUrl) {
-    return { ok: false, error: '当前没有可下载的新版本', state: pubState() };
+  if (!state.hasUpdate || !state.downloadUrl || !isAllowedUpdateUrl(state.downloadUrl)) {
+    return { ok: false, error: '当前版本暂无可直链下载的安装包，请点击前往下载页获取', state: pubState() };
   }
   dlCanceled = false;
   const dir = updateTempDir();
@@ -355,7 +466,7 @@ async function downloadUpdate() {
     downloadedBytes: 0,
     totalBytes: state.expectedSize || 0,
     percent: 0,
-    message: '正在连接官网下载更新包…',
+    message: state.source === 'official' ? '正在从云景官网下载更新包…' : '正在从 GitHub 兜底源下载更新包…',
     error: '',
   });
   emitState();
@@ -596,7 +707,7 @@ ipcMain.handle('app-update-preflight', () => checkBusyBeforeUpdate());
 ipcMain.handle('app-install-update', (_e, opts) => installUpdate(opts || {}));
 ipcMain.handle('app-open-release', async () => {
   const url = String(state.releaseUrl || DEFAULT_SITE_PAGE);
-  if (!isAllowedUpdateUrl(url)) return { ok: false, error: '仅允许打开云景官网链接' };
+  if (!isAllowedUpdateUrl(url)) return { ok: false, error: '仅允许打开云景官网或 GitHub 发布页链接' };
   try { await shell.openExternal(url); return { ok: true }; }
   catch { return { ok: false, error: '打不开浏览器' }; }
 });
@@ -606,7 +717,6 @@ ctx.isAllowedUpdateUrl = isAllowedUpdateUrl;
 ctx.checkBusyBeforeUpdate = checkBusyBeforeUpdate;
 ctx.buildUpdaterScript = buildUpdaterScript;
 ctx.updaterAutoStart = () => {
-  if (!resolveManifestUrl()) return; // 预留空位态：零请求、零报错、静默待命
   const t = setTimeout(() => { void checkUpdate({ manual: false }); }, 5000);
   if (t.unref) t.unref();
 };
