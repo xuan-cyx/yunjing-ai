@@ -1,4 +1,4 @@
-# 云景 AI（Yunjing AI v1.1.0）
+# 云景 AI（Yunjing AI）
 
 面向摄影摄像与后期修图工作流的桌面悬浮 AI 插件与 Photoshop UXP 桥接工具，与 **云景提示词站**（`https://tool.yunjing0810.xyz`）及 **云景统一工作台**（`yunjing-app`）账号与词库深度互通。
 
