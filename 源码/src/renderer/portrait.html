@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>云景 · 人像精修 v1.0.9</title>
+<title>云景 · 人像精修 v1.1.0</title>
 <style>
   :root {
     /* ===== Refined Neutral Studio Gray (Achromatic — accurate exposure & skin tone judgment) ===== */
@@ -481,6 +481,31 @@
     background: #fff; border: 2px solid var(--accent);
     box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45); cursor: pointer;
   }
+
+  /* Multi-face per-person role bar */
+  #faceRoleBar {
+    display: none; flex-direction: column; gap: 6px;
+    padding: 8px 14px; border-bottom: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.025);
+  }
+  #faceRoleBar.on { display: flex; }
+  .fr-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .fr-label { font-size: 11.5px; font-weight: 600; color: var(--accent-text); white-space: nowrap; }
+  .fr-acts { display: inline-flex; align-items: center; gap: 4px; }
+  .fr-acts .btn.sm { height: 22px; padding: 0 7px; font-size: 11px; }
+  .fr-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .fr-chip {
+    height: 24px; padding: 0 4px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--bg-elev);
+    color: var(--text-dim); font-family: inherit; font-size: 11px;
+    cursor: pointer; white-space: nowrap; transition: all 120ms var(--ease);
+  }
+  .fr-chip:hover { background: var(--bg-hover); color: #fff; }
+  .fr-chip.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); font-weight: 600; }
+  .face-chip-dot {
+    display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent); margin-left: 4px; vertical-align: middle;
+  }
   #catTabs {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
     padding: 3px; border-radius: 10px;
@@ -796,7 +821,7 @@
     <div class="brand">
       <img src="../yunjing-mark.png" alt="云景" />
       <span>云景 · 人像精修</span>
-      <span class="ver-badge">v1.0.9</span>
+      <span class="ver-badge">v1.1.0</span>
     </div>
     <span id="psStatusPill" class="pill off"><span class="dot"></span>PS 未连接</span>
     <span id="enginePill" class="pill hide-md" title="本地离线模型状态"><span class="dot"></span>模型准备中</span>
@@ -933,7 +958,9 @@
             <button id="btnRedo" class="btn sm icon" title="重做 (Ctrl+Y / Ctrl+Shift+Z)" disabled>
               <svg class="ico sm" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
             </button>
-            <button id="btnPresetSave" class="btn sm" title="将当前参数保存为自定义预设">+ 存预设</button>
+            <button id="btnPresetSave" class="btn sm" title="将当前参数保存为自定义预设">+ 存</button>
+            <button id="btnPresetImport" class="btn sm" title="从 JSON 文件导入人像预设包">导入</button>
+            <button id="btnPresetExport" class="btn sm" title="导出当前或全部自建预设为 JSON 文件">导出</button>
             <button id="btnPresetDel" class="btn sm" title="删除当前选中的自定义预设" style="display:none;">删除</button>
           </div>
         </div>
@@ -960,6 +987,16 @@
           <span id="masterVal" class="m-val" title="双击复位 100%">100%</span>
         </div>
         <input id="masterRange" type="range" min="0" max="100" step="1" value="100" />
+      </div>
+      <div id="faceRoleBar">
+        <div class="fr-top">
+          <span id="faceRoleTitle" class="fr-label">当前：人脸 1</span>
+          <div class="fr-acts">
+            <button id="btnFaceSyncOthers" type="button" class="btn sm" title="将当前人脸的参数同步到本图其他所有人脸">同步他脸</button>
+            <button id="btnFaceResetOne" type="button" class="btn sm" title="仅重置当前选中人脸的参数">单脸重置</button>
+          </div>
+        </div>
+        <div class="fr-roles" id="faceRoleChips"></div>
       </div>
 
       <div id="catWrap"><div id="catTabs"></div></div>
@@ -1173,6 +1210,7 @@
     return {
       globalParams: Object.assign({}, item.globalParams),
       faceParams: fp,
+      faceRoles: Object.assign({}, item.faceRoles || {}),
       blemishes: (item.blemishes || []).map((s) => Object.assign({}, s)),
       manualWarps: (item.manualWarps || []).map((w) => Object.assign({}, w)),
       restoreDabs: (item.restoreDabs || []).map((d) => Object.assign({}, d)),
@@ -1194,6 +1232,7 @@
       for (const k of Object.keys(snap.faceParams)) fp[k] = Object.assign({}, PE.DEFAULT_PARAMS, snap.faceParams[k]);
     }
     item.faceParams = fp;
+    item.faceRoles = Object.assign({}, snap.faceRoles || {});
     item.blemishes = (snap.blemishes || []).map((s) => Object.assign({}, s));
     item.manualWarps = (snap.manualWarps || []).map((w) => Object.assign({}, w));
     item.restoreDabs = (snap.restoreDabs || []).map((d) => Object.assign({}, d));
@@ -1535,6 +1574,22 @@
     el('presetNameInput').value = '';
     el('presetModal').classList.add('on');
     setTimeout(() => el('presetNameInput').focus(), 30);
+  });
+  el('btnPresetImport').addEventListener('click', async () => {
+    const r = await window.yunjing.portrait('preset-import');
+    if (r && r.canceled) return;
+    if (r && r.ok) {
+      state.presets = r.presets || state.presets;
+      if (r.lastId) state.activePresetId = r.lastId;
+      renderPresets();
+      toast('已导入 ' + (r.imported || 0) + ' 套预设', 'ok');
+    } else toast((r && r.error) || '导入预设失败', 'err');
+  });
+  el('btnPresetExport').addEventListener('click', async () => {
+    const r = await window.yunjing.portrait('preset-export', { id: state.activePresetId || '' });
+    if (r && r.canceled) return;
+    if (r && r.ok) toast('已导出 ' + (r.count || 0) + ' 套预设', 'ok');
+    else toast((r && r.error) || '导出预设失败', 'err');
   });
   el('presetModalCancel').addEventListener('click', () => el('presetModal').classList.remove('on'));
   el('presetModalOk').addEventListener('click', async () => {
@@ -2007,6 +2062,106 @@
     toast(`已移除误检脸框（剩余 ${item.faces.length} 张人脸）`);
   }
 
+  // ===== Multi-Face Role Profiles & Per-Person Sync =====
+  const ROLE_PROFILES = [
+    { id: 'global', label: '跟随全局', short: '', params: null },
+    {
+      id: 'female', label: '女性自然', short: '女',
+      params: {
+        masterStrength: 100, slimFace: 26, jawline: 22, eyeSize: 18,
+        blemishHeal: 48, blemishSens: 52, skinSmooth: 34, textureKeep: 76, neutralGray: 26,
+        darkCircles: 30, nasolabial: 24, deShine: 24, eyeBrighten: 20, redEyeClean: 24,
+      },
+    },
+    {
+      id: 'male', label: '男性硬朗', short: '男',
+      params: {
+        masterStrength: 100, slimFace: 8, jawline: 6,
+        blemishHeal: 52, blemishSens: 50, skinSmooth: 18, textureKeep: 86, neutralGray: 20,
+        darkCircles: 28, nasolabial: 14, deShine: 36, eyeBrighten: 10, redEyeClean: 22,
+      },
+    },
+    {
+      id: 'child', label: '儿童轻修', short: '童',
+      params: {
+        masterStrength: 100, blemishHeal: 30, blemishSens: 45, skinSmooth: 12,
+        textureKeep: 90, darkCircles: 12, deShine: 16, redEyeClean: 18,
+      },
+    },
+  ];
+  const ROLE_SHORT = Object.fromEntries(ROLE_PROFILES.map((r) => [r.id, r.short]));
+  const faceRoleBar = el('faceRoleBar');
+  const faceRoleTitle = el('faceRoleTitle');
+  const faceRoleChips = el('faceRoleChips');
+
+  function renderFaceRoleBar() {
+    const item = currentItem();
+    const show = !!(item && item.faces && item.faces.length && state.activeFace >= 0 && state.activeFace < item.faces.length);
+    faceRoleBar.classList.toggle('on', show);
+    if (!show) return;
+    const fi = state.activeFace;
+    faceRoleTitle.textContent = `当前：人脸 ${fi + 1}`;
+    el('btnFaceSyncOthers').disabled = item.faces.length < 2;
+    const curRole = (item.faceRoles && item.faceRoles[fi]) || 'global';
+    faceRoleChips.innerHTML = '';
+    for (const prof of ROLE_PROFILES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fr-chip' + (curRole === prof.id ? ' active' : '');
+      b.textContent = prof.label;
+      b.addEventListener('click', () => {
+        const cur = currentItem();
+        if (!cur || state.activeFace < 0) return;
+        pushHistory(cur);
+        if (!cur.faceParams) cur.faceParams = {};
+        if (!cur.faceRoles) cur.faceRoles = {};
+        if (prof.id === 'global') {
+          delete cur.faceParams[state.activeFace];
+          delete cur.faceRoles[state.activeFace];
+        } else {
+          cur.faceParams[state.activeFace] = Object.assign({}, PE.DEFAULT_PARAMS, prof.params);
+          cur.faceRoles[state.activeFace] = prof.id;
+        }
+        state.activePresetId = '';
+        updateItemDirty(cur);
+        syncMasterBar();
+        renderFaceUI(); renderCatTabs(); renderSliders(); renderFilmstrip(); scheduleRender();
+        toast(`人脸 ${state.activeFace + 1} 已设为「${prof.label}」`, 'ok');
+      });
+      faceRoleChips.appendChild(b);
+    }
+  }
+  el('btnFaceSyncOthers').addEventListener('click', () => {
+    const cur = currentItem();
+    if (!cur || !cur.faces || cur.faces.length < 2 || state.activeFace < 0) return;
+    pushHistory(cur);
+    const src = Object.assign({}, getEditableParams(cur));
+    const role = (cur.faceRoles && cur.faceRoles[state.activeFace]) || '';
+    if (!cur.faceParams) cur.faceParams = {};
+    if (!cur.faceRoles) cur.faceRoles = {};
+    for (let i = 0; i < cur.faces.length; i++) {
+      if (i === state.activeFace) continue;
+      cur.faceParams[i] = Object.assign({}, src);
+      if (role) cur.faceRoles[i] = role;
+      else delete cur.faceRoles[i];
+    }
+    updateItemDirty(cur);
+    renderFaceUI(); renderFilmstrip(); scheduleRender();
+    toast(`已同步至其他 ${cur.faces.length - 1} 张人脸`, 'ok');
+  });
+  el('btnFaceResetOne').addEventListener('click', () => {
+    const cur = currentItem();
+    if (!cur || state.activeFace < 0) return;
+    pushHistory(cur);
+    if (!cur.faceParams) cur.faceParams = {};
+    cur.faceParams[state.activeFace] = Object.assign({}, PE.DEFAULT_PARAMS);
+    if (cur.faceRoles) delete cur.faceRoles[state.activeFace];
+    updateItemDirty(cur);
+    syncMasterBar();
+    renderFaceUI(); renderCatTabs(); renderSliders(); renderFilmstrip(); scheduleRender();
+    toast(`已重置人脸 ${state.activeFace + 1}`, 'ok');
+  });
+
   // ===== Face, Spot & Mask Overlays =====
   function renderFaceUI() {
     const item = currentItem();
@@ -2014,23 +2169,34 @@
     faceOverlay.innerHTML = '';
     if (!item) {
       faceBar.classList.remove('on');
+      renderFaceRoleBar();
       return;
     }
     faceBar.classList.add('on');
     const hasFaces = !!(item.faces && item.faces.length);
     if (hasFaces) {
-      const mkChip = (label, idx) => {
+      const mkChip = (label, idx, mod) => {
         const b = document.createElement('button');
         b.className = 'btn sm' + (state.activeFace === idx ? ' active' : '');
         b.textContent = label;
+        if (mod) {
+          const dot = document.createElement('span');
+          dot.className = 'face-chip-dot';
+          b.appendChild(dot);
+        }
         b.addEventListener('click', () => {
           state.activeFace = idx;
+          syncMasterBar();
           renderFaceUI(); renderCatTabs(); renderSliders();
         });
         return b;
       };
-      faceBar.appendChild(mkChip(`全部 (${item.faces.length})`, -1));
-      item.faces.forEach((_f, idx) => faceBar.appendChild(mkChip(`人脸 ${idx + 1}`, idx)));
+      faceBar.appendChild(mkChip(`全部 (${item.faces.length})`, -1, false));
+      item.faces.forEach((_f, idx) => {
+        const rTag = (item.faceRoles && ROLE_SHORT[item.faceRoles[idx]]) ? ('·' + ROLE_SHORT[item.faceRoles[idx]]) : '';
+        const mod = !!(item.faceParams && item.faceParams[idx] && PE.isParamsModified(item.faceParams[idx]));
+        faceBar.appendChild(mkChip(`人脸 ${idx + 1}${rTag}`, idx, mod));
+      });
 
       const tgl = document.createElement('button');
       tgl.className = 'btn sm' + (state.showBoxes ? ' active' : '');
@@ -2097,6 +2263,7 @@
         box.addEventListener('click', (e) => {
           e.stopPropagation();
           state.activeFace = idx;
+          syncMasterBar();
           renderFaceUI(); renderCatTabs(); renderSliders();
         });
         box.addEventListener('contextmenu', (e) => {
@@ -2106,6 +2273,7 @@
         faceOverlay.appendChild(box);
       });
     }
+    renderFaceRoleBar();
   }
 
   function renderSpotOverlay() {

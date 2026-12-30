@@ -320,6 +320,15 @@
       <div class="modeDesc" id="bridgeStat">软件启动时会自动把桥接插件装进PS（重启PS生效）；装了新版PS或连不上时点上面重装</div>
     </div>
 
+    <div>
+      <div class="label">版本与更新</div>
+      <div class="row">
+        <button class="mbtn" id="btnCheckUpd" data-pass style="flex:1;height:32px">检查更新</button>
+        <button class="mbtn" id="btnOpenRel" data-pass style="display:none;flex:1;height:32px;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">前往下载 ↗</button>
+      </div>
+      <div class="modeDesc" id="updStat">当前版本 v1.1.0 · 启动后自动静默检查最新版本</div>
+    </div>
+
     <button id="btnReset" title="改动实时应用到所有窗口并自动保存；不透明度决定玻璃底色浓淡">恢复默认</button>
   </div>
 </div>
@@ -681,6 +690,36 @@
     btnBridge.textContent = '重新安装PS插件';
   });
 
+  // ---------- 在线版本检查 ----------
+  function renderUpdState(st) {
+    if (!st) return;
+    const btn = $('btnCheckUpd'), rel = $('btnOpenRel'), stat = $('updStat');
+    if (st.checking) {
+      btn.disabled = true; btn.textContent = '检查中…';
+      stat.textContent = '当前 v' + (st.current || '1.1.0') + ' · 正在连接 GitHub 检查最新版本…';
+      return;
+    }
+    btn.disabled = false; btn.textContent = '检查更新';
+    rel.style.display = st.hasUpdate ? '' : 'none';
+    if (st.hasUpdate) {
+      stat.textContent = '发现新版本 v' + st.latest + '（当前 v' + st.current + '），点击「前往下载 ↗」获取安装包';
+    } else if (st.error) {
+      stat.textContent = '当前 v' + (st.current || '1.1.0') + ' · ' + st.error;
+    } else if (st.latest) {
+      stat.textContent = '当前 v' + st.current + ' · 已是最新版本';
+    } else {
+      stat.textContent = '当前 v' + (st.current || '1.1.0') + ' · 启动后自动静默检查最新版本';
+    }
+  }
+  $('btnCheckUpd').addEventListener('click', async () => {
+    if (!window.yunjing.appCheckUpdate) return;
+    renderUpdState({ checking: true, current: '1.1.0' });
+    const r = await window.yunjing.appCheckUpdate();
+    renderUpdState(r);
+  });
+  $('btnOpenRel').addEventListener('click', () => { try { window.yunjing.appOpenRelease && window.yunjing.appOpenRelease(); } catch (_) {} });
+  if (window.yunjing.onUpdateState) window.yunjing.onUpdateState(renderUpdState);
+
   // ---------- 初始化 ----------
   (async () => {
     const cfg = await window.yunjing.getConfig();
@@ -712,6 +751,9 @@
     $('preview').style.background = ui.accent;
     syncTint(ui.tint);
     syncFont(Number(ui.fontScale) || 100);
+    if (window.yunjing.appUpdateState) {
+      window.yunjing.appUpdateState().then(renderUpdState).catch(() => {});
+    }
   })();
 </script>
 <script src="glass.js"></script>

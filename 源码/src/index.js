@@ -85,6 +85,7 @@ require('./core/portrait');   // 人像精修（一期）：类像素蛋糕全�
 require('./core/autofix');   // 自动修图：文件夹批量工序流水线→分层PSD（0905）
 require('./core/qpresets');   // 快捷预设：修图师标准动作一键执行，预设=文档夹里的 JSON（0912）
 require('./core/misc');
+require('./core/updater');   // 在线版本检查（GitHub Release + package.json 兜底）
 require('./core/tray');   // 系统托盘：任务栏右下角常驻入口（0909用户要求"做到任务栏里"）
 
 // ---------- 系统关机/注销：立即落盘并退出（0909用户实拍"正在关闭 21 个应用"每张卡一行阻止关机）----------
@@ -119,6 +120,7 @@ app.whenReady().then(() => {
   try { if (ctx.siteLibAutoStart) ctx.siteLibAutoStart(); } catch (e) {}
   try { if (ctx.chatSiteAutoStart) ctx.chatSiteAutoStart(); } catch (e) {}
   try { if (ctx.siteVaultAutoStart) ctx.siteVaultAutoStart(); } catch (e) {}
+  try { if (ctx.updaterAutoStart) ctx.updaterAutoStart(); } catch (e) {}
   ctx.startBridgeServer();
   ctx.createBallWindow();
   const config = ctx.config;

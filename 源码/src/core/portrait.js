@@ -192,6 +192,81 @@ function deletePreset(id) {
   return { ok: true, presets: listPresets() };
 }
 
+function sanitizePresetParams(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const n = Number(v);
+    if (Number.isFinite(n)) out[k] = n;
+  }
+  return out;
+}
+
+async function exportPresets(payload) {
+  const all = listPresets();
+  const pickId = payload && payload.id ? String(payload.id) : '';
+  let items = [];
+  if (pickId) {
+    const hit = all.find((x) => x.id === pickId);
+    if (hit) items = [hit];
+  }
+  if (!items.length) {
+    const customs = all.filter((x) => !x.factory);
+    items = customs.length ? customs : all;
+  }
+  const parent = (win && !win.isDestroyed()) ? win : undefined;
+  const defName = items.length === 1 ? (safeName(items[0].name) + '_预设.json') : '云景人像预设包.json';
+  const r = await dialog.showSaveDialog(parent, {
+    title: items.length === 1 ? '导出当前人像预设' : '导出云景人像预设包',
+    defaultPath: defName,
+    filters: [{ name: 'JSON 预设文件', extensions: ['json'] }],
+  });
+  if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+  const doc = {
+    format: 'yunjing-portrait-presets',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    presets: items.map((p) => ({ name: p.name, params: sanitizePresetParams(p.params) })),
+  };
+  fs.writeFileSync(r.filePath, JSON.stringify(doc, null, 2), 'utf8');
+  return { ok: true, count: items.length, path: r.filePath };
+}
+
+async function importPresets() {
+  const parent = (win && !win.isDestroyed()) ? win : undefined;
+  const r = await dialog.showOpenDialog(parent, {
+    title: '导入云景人像预设 (.json)',
+    properties: ['openFile'],
+    filters: [{ name: 'JSON 预设文件', extensions: ['json'] }],
+  });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
+  } catch (e) {
+    return { ok: false, error: '预设文件解析失败：' + ((e && e.message) || '格式无效') };
+  }
+  const list = Array.isArray(raw && raw.presets)
+    ? raw.presets
+    : (Array.isArray(raw) ? raw : (raw && raw.name && raw.params ? [raw] : []));
+  if (!list.length) return { ok: false, error: '文件中未找到有效的人像预设' };
+  const dir = presetDir();
+  fs.mkdirSync(dir, { recursive: true });
+  let imported = 0;
+  let lastId = '';
+  for (const item of list.slice(0, 100)) {
+    if (!item || !item.name || !item.params || typeof item.params !== 'object') continue;
+    const name = safeName(item.name);
+    if (!name) continue;
+    const params = sanitizePresetParams(item.params);
+    fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify({ name, params }, null, 2), 'utf8');
+    imported++;
+    lastId = 'u_' + name;
+  }
+  if (!imported) return { ok: false, error: '文件中没有可导入的有效预设项' };
+  return { ok: true, imported, lastId, presets: listPresets() };
+}
+
 // ---------- 3. 普通可缩放工作台窗口（不强占 screen-saver 置顶，不阻挡截图/切窗） ----------
 let win = null;
 let idleTimer = null;
@@ -547,6 +622,10 @@ ipcMain.handle('portrait', async (_e, msg) => {
         return savePreset(payload);
       case 'preset-delete':
         return deletePreset(payload.id);
+      case 'preset-export':
+        return await exportPresets(payload);
+      case 'preset-import':
+        return await importPresets();
       case 'open-presets-folder': {
         const d = presetDir();
         fs.mkdirSync(d, { recursive: true });

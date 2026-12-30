@@ -1299,14 +1299,23 @@ async function runBatchAllDocs(params, count, docs) {
   const antiMode = Number(params.antiMode) || 0;
   olog('📚 批处理开始：共' + docs.length + '张图 —— 先逐张采集，再全部同时进队跑图；期间请勿操作PS', 'ok');
   if (ctx.warnIfBridgeDown) ctx.warnIfBridgeDown('批处理');   // 0908：桥接没连上每批都要在日志里说
-  if (params.chartOn) olog('[色卡] 批处理模式暂不支持色卡校准，本批按普通模式跑', 'err');
+  const CHART_PROMPT = '\n(注意:图像最底部有一条彩色校准色卡条,它是色彩测量工具。请在输出图像中严格原样保留这条色卡:每个色块的颜色、位置、边界都不得修改、模糊、移除或美化)';
+  const chartOn = !!params.chartOn;
+  if (chartOn) olog('[色卡] 批处理已启用逐图色卡校准：采集前自动贴卡，回贴后自动测偏结算');
   if (antiMode > 0) olog('[抗截断] 模式' + antiMode + '（' + (antiMode === 1 ? '翻转' : antiMode === 2 ? '色相' : '色相+翻转') + '）已启用');
 
-  // ---- 阶段1：逐张采集输入（激活文档→读选区→截图） ----
+  // ---- 阶段1：逐张采集输入（激活文档→可选贴色卡→读选区→截图） ----
   const jobs = [];
   for (let i = 0; i < docs.length; i++) {
     if (config.gen.batchAll !== '1') { olog('📚 批处理开关已关闭，停止采集'); break; }
     const d = docs[i];
+    let docChartStamped = false;
+    if (chartOn) {
+      await sendToPSAwait({ action: 'switchDocument', params: { docId: d.id } }, 15000).catch(() => ({ ok: false }));
+      const st = await sendToPSAwait({ action: 'chartStamp', params: {} }, 60000).catch(() => ({ ok: false, error: '贴卡异常' }));
+      if (st && st.ok) { docChartStamped = true; olog('[色卡] [' + d.name + '] 已贴卡'); }
+      else olog('[色卡] [' + d.name + '] 贴卡失败(' + ((st && st.error) || '') + ')，该图按普通模式跑', 'err');
+    }
     const cap = await sendToPSAwait({ action: 'captureInput', params: {
         antiMode, fullIfNoSel: !!config.gen.noSelFull, docId: d.id,
         smartSel: config.gen.smartSel !== false,
@@ -1332,7 +1341,8 @@ async function runBatchAllDocs(params, count, docs) {
     savePsMask(psCtx);
     const full = !!(psCtx.selection && psCtx.fullMode);
     const rr = effRatio(params.ratio, psCtx.selection, full);   // 每张图各自的选区/画布→各自吸附（无选区那张跟它自己的原图）
-    jobs.push({ doc: d, psCtx, tasks: [], params: Object.assign({}, params, { inputImage: psCtx.image, inputMime: psCtx.mime || 'image/jpeg', ratio: rr }) });
+    const docPrompt = docChartStamped ? ((params.prompt || '') + CHART_PROMPT) : (params.prompt || '');
+    jobs.push({ doc: d, psCtx, chartStamped: docChartStamped, tasks: [], params: Object.assign({}, params, { prompt: docPrompt, inputImage: psCtx.image, inputMime: psCtx.mime || 'image/jpeg', ratio: rr }) });
     olog('📚 采集 ' + (i + 1) + '/' + docs.length + '：' + d.name + ' ✓' + (rr !== (params.ratio || 'Auto') ? ' · 比例' + (params.ratio || 'Auto') + '→' + rr + (full ? '(无选区·跟原图)' : '') : ''));
   }
   if (!jobs.length) { olog('[批处理] 没有可跑的图（全部跳过）', 'err'); return { ok: false, error: '无可跑文档' }; }
@@ -1405,6 +1415,11 @@ async function runBatchAllDocs(params, count, docs) {
       const note = pr.result && pr.result.note;
       if (note) { try { ctx.dlog('[place] ' + j.doc.name + ' ' + note); } catch (e) {} }   // 0905：note落盘（智能对象冤案=note只进内存没人看见）
       olog((pr.ok ? '⬇ [' + j.doc.name + '] 回图 ' + dts.length + '张 完成' : '⬇ [' + j.doc.name + '] 回图失败: ' + (pr.error || '') + '（图已保留在进度卡，点图可手动贴回）') + (note ? ' · ' + note : ''), pr.ok ? 'ok' : 'err');
+      if (j.chartStamped && pr.ok) {
+        await new Promise((r) => setTimeout(r, 700));
+        const fin = await sendToPSAwait({ action: 'chartFinish', params: { docId: j.psCtx.docId } }, 120000).catch((e) => ({ ok: false, error: (e && e.message) || '结算异常' }));
+        olog(fin && fin.ok ? ('[色卡] [' + j.doc.name + '] 结算完成：已测偏并生成校正层') : ('[色卡] [' + j.doc.name + '] 结算失败: ' + ((fin && fin.error) || '')), fin && fin.ok ? 'ok' : 'err');
+      }
     }
   } finally { placingBatches.delete(batchId); }
   olog('📚 批处理完成：' + okDocs + '/' + jobs.length + ' 张图已回贴，生成 ' + done + ' 成 ' + fail + ' 败', okDocs ? 'ok' : 'err');

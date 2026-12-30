@@ -18,6 +18,11 @@ const API = {
 
   // --- 退出软件 ---
   quitApp: () => ipcRenderer.send('app-quit'),
+  // --- 在线版本检查 ---
+  appUpdateState: () => ipcRenderer.invoke('app-update-state'),
+  appCheckUpdate: () => ipcRenderer.invoke('app-check-update'),
+  appOpenRelease: () => ipcRenderer.invoke('app-open-release'),
+  onUpdateState: (cb) => ipcRenderer.on('update-state', (_e, s) => cb(s)),
   // --- 拉回最前（面板沉到PS后面时的逃生口） ---
   reassertTop: () => ipcRenderer.send('reassert-top'),
   fgwatchState: () => ipcRenderer.invoke('fgwatch-state'),

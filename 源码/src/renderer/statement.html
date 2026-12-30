@@ -236,7 +236,7 @@
         <span class="heroMark"><img src="../yunjing-mark.png" alt="云景AI插件"></span>
         <div class="heroTxt">
           <div class="heroTitle">云景 AI 插件</div>
-          <div class="heroSub">YUNJING AI PLUGIN · v1.0.9</div>
+          <div class="heroSub">YUNJING AI PLUGIN · v1.1.0</div>
           <div class="tags">
             <span class="tag">MIT-NC 非商用开源</span>
             <span class="tag soft">基于橙AIper魔改</span>
@@ -245,25 +245,30 @@
       </div>
 
       <section class="sec" id="secAbout">
-        <h4>关于这一版 · v1.0.9</h4>
+        <h4>关于这一版 · v1.1.0</h4>
         <p><span class="hl">云景AI插件</span>由<span class="hl">云景工作室</span>基于原插件<span class="hl">橙AIper</span>魔改，专为云景系列工作流适配。原版<span class="hl">橙AIper</span>由<span class="hl">橙子是oranG（橙子）</span>开发并完全开源免费；本魔改版同样<span class="hl">完全开源、免费、非商用（MIT-NC）</span>。如遇收费、倒卖、付费入群，请及时举报——原版的功劳与光芒永远属于橙子。</p>
         <div class="featGrid">
           <div class="featCard">
             <div class="featTitle">本地人像精修</div>
-            <div class="featDesc">原图 1:1 预览、52 项细调、16 点双边磨皮、手动液化与框选识脸，回贴独立智能对象+羽化蒙版。</div>
+            <div class="featDesc">支持多人合照分人角色预设（女/男/童）与单脸同步，预设支持 JSON 导入/导出，回贴独立智能对象+羽化蒙版。</div>
           </div>
           <div class="featCard">
-            <div class="featTitle">自由玻璃卡片</div>
-            <div class="featDesc">免抢 PS 焦点，靠近边缘/邻卡自动磁吸对齐；防出格布局与一键整理、位置记忆。</div>
+            <div class="featTitle">批处理与画廊</div>
+            <div class="featDesc">批处理支持逐图色卡校准；生图进度卡新增历史成图画廊（筛选/搜词/取词/右键大图）。</div>
           </div>
           <div class="featCard">
-            <div class="featTitle">云景账号同步</div>
-            <div class="featDesc">提示词库、甄选与自动修图统一融合云端分类与收藏，去除重复入口并修复卡片跳转高亮与旧同步状态。</div>
+            <div class="featTitle">云景账号与对话</div>
+            <div class="featDesc">统一融合提示词库与官方双向同步；AI 对话支持重试、换模型重试、一键存本地及全局统一字号。</div>
           </div>
           <div class="featCard">
-            <div class="featTitle">PS 桥接增强</div>
-            <div class="featDesc">控制台 4×4 分组与全新人像精修图标；选区保形回贴、自动对齐、校色与辉光/打光等管线稳定不卡切窗。</div>
+            <div class="featTitle">在线更新与精简</div>
+            <div class="featDesc">内置 GitHub 在线版本检查（绿点提示新版），清理退役冗余文件，稳定不卡系统截图与切窗。</div>
           </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)">
+          <span id="updInfo" style="flex:1;min-width:0;font-size:11px;color:var(--text-dim)">当前版本 v1.1.0 · 可在线检查更新</span>
+          <button type="button" id="btnCheckUpd" class="copyBtn" data-pass>检查更新</button>
+          <button type="button" id="btnOpenRel" class="copyBtn" data-pass style="display:none;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">下载新版 ↗</button>
         </div>
       </section>
 
@@ -344,7 +349,7 @@
           <div class="ctRow"><span class="ctKey">交流群 3</span><span class="ctVal">1106115858</span><button class="copyBtn" data-copy="1106115858">复制</button></div>
         </div>
       </div>
-      <p class="foot">云景AI插件 v1.0.9 · MIT-NC 非商用开源 · 由 橙AIper 魔改而来<br/>感谢所有 · 致歉所有 · 反甲拉满</p>
+      <p class="foot">云景AI插件 v1.1.0 · MIT-NC 非商用开源 · 由 橙AIper 魔改而来<br/>感谢所有 · 致歉所有 · 反甲拉满</p>
     </div>
   </div>
 </div>
@@ -400,6 +405,36 @@
       setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1400);
     });
   });
+
+  // 在线版本检查
+  const updInfo = document.getElementById('updInfo');
+  const btnCheckUpd = document.getElementById('btnCheckUpd');
+  const btnOpenRel = document.getElementById('btnOpenRel');
+  function renderUpd(st) {
+    if (!st || !updInfo) return;
+    if (st.checking) {
+      btnCheckUpd.disabled = true; btnCheckUpd.textContent = '检查中…';
+      updInfo.textContent = '正在检查最新版本…';
+      return;
+    }
+    btnCheckUpd.disabled = false; btnCheckUpd.textContent = '检查更新';
+    btnOpenRel.style.display = st.hasUpdate ? '' : 'none';
+    if (st.hasUpdate) updInfo.textContent = '发现新版本 v' + st.latest + '（当前 v' + st.current + '）';
+    else if (st.error) updInfo.textContent = st.error;
+    else if (st.latest) updInfo.textContent = '当前 v' + st.current + ' · 已是最新版本';
+  }
+  if (btnCheckUpd) btnCheckUpd.addEventListener('click', async () => {
+    if (!window.yunjing || !window.yunjing.appCheckUpdate) return;
+    renderUpd({ checking: true });
+    renderUpd(await window.yunjing.appCheckUpdate());
+  });
+  if (btnOpenRel) btnOpenRel.addEventListener('click', () => {
+    try { window.yunjing && window.yunjing.appOpenRelease && window.yunjing.appOpenRelease(); } catch (_) {}
+  });
+  if (window.yunjing && window.yunjing.appUpdateState) {
+    window.yunjing.appUpdateState().then(renderUpd).catch(() => {});
+  }
+  if (window.yunjing && window.yunjing.onUpdateState) window.yunjing.onUpdateState(renderUpd);
 </script>
 <script src="glass.js"></script>
 </body>

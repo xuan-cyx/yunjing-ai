@@ -273,15 +273,5 @@
     "height": 420,
     "ready": true,
     "hidden": true
-  },
-  {
-    "id": "pee",
-    "icon": "🚽",
-    "label": "尿尿提醒",
-    "file": "pee.html",
-    "width": 280,
-    "height": 122,
-    "ready": true,
-    "retired": true
   }
 ]

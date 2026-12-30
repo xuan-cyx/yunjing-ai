@@ -38,6 +38,13 @@
   #btnClose { font-size: 15px; color: #fff; line-height: 1; }
   #btnTidy, #btnStatement { width: auto; padding: 0 9px; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; color: #fff; white-space: nowrap; }
   #btnStatement.open { background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-text); }
+  #btnStatement { position: relative; }
+  #btnStatement.has-update::after {
+    content: ''; position: absolute; top: -2px; right: -2px;
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #34d399; box-shadow: 0 0 6px rgba(52, 211, 153, 0.85);
+    border: 1px solid rgba(0, 0, 0, 0.45);
+  }
 
 
   /* 网格与气泡全部用vw定尺：窗口拉多窄，图标/文字/间距同步等比缩小，永远一排4个 */
@@ -335,6 +342,17 @@
     }
     window.yunjing.getConfig().then((c) => applyBatchBubble(c.gen && c.gen.batchAll === '1'));
     if (window.yunjing.onGenVars) window.yunjing.onGenVars((g) => { if (g) applyBatchBubble(g.batchAll === '1'); });
+    // 在线版本检查小红点：仅当发现新版本时在「说明」按钮右上角亮绿点
+    function applyUpdateDot(st) {
+      if (!btnStatement) return;
+      const has = !!(st && st.hasUpdate);
+      btnStatement.classList.toggle('has-update', has);
+      btnStatement.title = has
+        ? ('发现新版本 v' + st.latest + '（当前 v' + st.current + '）· 点开查看与下载')
+        : '使用说明、快捷键与授权许可';
+    }
+    if (window.yunjing.appUpdateState) window.yunjing.appUpdateState().then(applyUpdateDot).catch(() => {});
+    if (window.yunjing.onUpdateState) window.yunjing.onUpdateState(applyUpdateDot);
   })();
 </script>
 <script src="glass.js"></script>
