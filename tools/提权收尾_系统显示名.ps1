@@ -17,7 +17,8 @@ try {
   Patch-Name $machUxp
   Patch-Name $machPs
 
-  $appDir = 'C:\Program Files\Adobe\Adobe Photoshop 2026\Plug-ins\云景AI插件'
+  . (Join-Path $PSScriptRoot '_resolve_ps_dir.ps1')
+  $appDir = Resolve-YunjingPluginDir
   $exe = Join-Path $appDir '云景AI插件.exe'
   $un = Join-Path $appDir 'Uninstall 云景AI插件.exe'
   $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\64d07aa3-e03a-5454-9c80-f5863daea2b3'

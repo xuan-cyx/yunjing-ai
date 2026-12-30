@@ -8,7 +8,8 @@ $installDoc  = Join-Path $repoRoot '云景AI插件_安装说明.txt'
 $adaptDoc    = Join-Path $repoRoot '云景适配说明.txt'
 $fullDoc     = Join-Path $repoRoot '云景AI插件说明.md'
 $licenseFile = Join-Path $repoRoot 'LICENSE'
-$installed   = 'C:\Program Files\Adobe\Adobe Photoshop 2026\Plug-ins\云景AI插件'
+. (Join-Path $PSScriptRoot '_resolve_ps_dir.ps1')
+$installed   = Resolve-YunjingPluginDir
 $distRoot    = 'D:\Yunjing\releases\云景AI插件'
 $distApp     = Join-Path $distRoot '程序'
 $distSrc     = Join-Path $distRoot '开发源码'

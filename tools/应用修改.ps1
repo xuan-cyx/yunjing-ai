@@ -5,7 +5,8 @@ $ErrorActionPreference = 'Stop'
 $proj = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $proj '源码'
 $bak = Join-Path $proj '备份原版'
-$appDir = 'C:\Program Files\Adobe\Adobe Photoshop 2026\Plug-ins\云景AI插件'
+. (Join-Path $PSScriptRoot '_resolve_ps_dir.ps1')
+$appDir = Resolve-YunjingPluginDir
 $res = Join-Path $appDir 'resources'
 
 if (-not (Test-Path -LiteralPath $src)) { throw "找不到源码目录：$src" }

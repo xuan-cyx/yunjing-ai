@@ -1,4 +1,4 @@
-# 把「源码\src\yunjing-icon.png」写进 云景AI插件.exe 的 exe 文件图标（资源管理器/快捷方式显示的那个），并同步版本信息
+﻿# 把「源码\src\yunjing-icon.png」写进 云景AI插件.exe 的 exe 文件图标（资源管理器/快捷方式显示的那个），并同步版本信息
 # 用法：pwsh -File tools\设置EXE图标.ps1   （想换图标：先换 png，再跑一次本脚本）
 # 原版 exe 会自动备份到 备份原版\橙AIper.exe（只需备份一次）；一键还原原版.bat 会连它一起还原。
 $ErrorActionPreference = 'Stop'
@@ -6,7 +6,8 @@ $proj = Split-Path -Parent $PSScriptRoot
 $png = Join-Path $proj '源码\src\yunjing-icon.png'
 $bak = Join-Path $proj '备份原版'
 $icoPath = Join-Path $PSScriptRoot 'yunjing-icon.ico'
-$appDir = 'C:\Program Files\Adobe\Adobe Photoshop 2026\Plug-ins\云景AI插件'
+. (Join-Path $PSScriptRoot '_resolve_ps_dir.ps1')
+$appDir = Resolve-YunjingPluginDir
 $exeNew = Join-Path $appDir '云景AI插件.exe'
 $exeOld = Join-Path $appDir '橙AIper.exe'
 $exe = if (Test-Path -LiteralPath $exeNew) { $exeNew } else { $exeOld }

@@ -1,9 +1,9 @@
-# 一次性提权收尾：把云景桥接 1.0.67（com.yunjing.bridge）装到机器级 UXP，清理旧 com.orange.bridge 残留
+﻿# 一次性提权收尾：把云景桥接 1.0.67（com.yunjing.bridge）装到机器级 UXP，清理旧 com.orange.bridge 残留
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $env:TEMP 'yj-bridge67-result.txt'
 try {
   $utf8 = New-Object System.Text.UTF8Encoding $false
-  $src = '.\外围资源\ps-bridge'
+  $src = Join-Path (Split-Path -Parent $PSScriptRoot) '外围资源\ps-bridge'
   $mf = Get-Content -Raw -Encoding UTF8 (Join-Path $src 'manifest.json') | ConvertFrom-Json
   $ver = [string]$mf.version
   $name = [string]$mf.name
