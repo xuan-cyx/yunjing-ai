@@ -33,8 +33,8 @@ const ALLOWED_GITHUB_HOSTS = new Set([
 const MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024;
 
 function currentVer() {
-  try { return String(app.getVersion() || '2.0.0').replace(/^v/i, '').trim(); }
-  catch { return '2.0.0'; }
+  try { return String(app.getVersion() || '2.0.1').replace(/^v/i, '').trim(); }
+  catch { return '2.0.1'; }
 }
 
 function resolveManifestUrl() {

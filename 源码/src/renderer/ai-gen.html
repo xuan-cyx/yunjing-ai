@@ -35,7 +35,7 @@
   .head-title svg { width: 16px; height: 16px; color: var(--accent-text); flex-shrink: 0; }
   #psDot {
     width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
-    background: var(--err);
+    background: var(--err); cursor: pointer;
     box-shadow: 0 0 0 2px rgba(255, 107, 96, 0.18);
   }
   #psDot.on {
@@ -99,6 +99,26 @@
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   }
   #modelMenu.show { display: block; }
+  #promptHistMenu {
+    display: none;
+    position: absolute; left: 12px; right: 12px; top: 170px;
+    max-height: 220px; overflow-y: auto;
+    border-radius: 12px;
+    background: var(--option-bg);
+    border: 1px solid var(--inset-border);
+    z-index: 32;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+  #promptHistMenu.show { display: block; }
+  #promptHistMenu .hi {
+    padding: 8px 11px; font-size: 11.5px; color: var(--text); cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #promptHistMenu .hi:hover { background: var(--accent-soft); color: var(--accent-text); }
+  #promptHistMenu .hi.hd { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--text-dim); cursor: default; background: rgba(0,0,0,0.16); }
+  #promptHistMenu .hi.hd:hover { background: rgba(0,0,0,0.16); color: var(--text-dim); }
+  #promptHistMenu .hi.hd button { border: none; background: transparent; color: var(--err); font-size: 10.5px; cursor: pointer; }
   #modelMenu .mi { padding: 9px 12px; font-size: 12px; cursor: pointer; color: var(--text); border-bottom: 1px solid rgba(255,255,255,0.04); }
   #modelMenu .mi:hover { background: var(--accent-soft); color: var(--accent-text); }
   #modelMenu .mi.pull { color: var(--accent-text); font-weight: 600; border-bottom: 1px solid var(--inset-border); }
@@ -351,6 +371,7 @@
         <span class="sec-title">提示词</span>
         <span class="sec-meta" id="pCountTxt">0 字</span>
         <div class="sp"></div>
+        <button class="tbtn" id="btnHist" data-pass type="button" title="最近生成过的提示词历史">历史 ▾</button>
         <button class="tbtn" id="btnSwap" data-pass type="button" title="切换原文与 JSON"></button>
         <button class="tbtn ico" id="btnJson" data-pass type="button" title="AI 转 JSON 提示词"></button>
         <button class="tbtn ico" id="btnFlip" data-pass type="button" title="翻牌：提示词 ⇄ 滑块控件"></button>
@@ -410,6 +431,7 @@
   </div>
 
   <div id="modelMenu"></div>
+  <div id="promptHistMenu"></div>
   <img id="refPrev" alt="" />
 </div>
 
@@ -475,6 +497,12 @@
   }
 
   // ---- 顶栏导航 ----
+  $('psDot').addEventListener('click', () => {
+    if ($('psDot').classList.contains('on')) { toast('PS 桥接已连接', 'ok'); return; }
+    if (window.yunjing.openSettingsTab) window.yunjing.openSettingsTab('about');
+    else window.yunjing.openCard('settings');
+    toast('未检测到 PS 连接，可在「桥接与更新」重装桥接');
+  });
   $('btnSettings').addEventListener('click', () => {
     if (window.yunjing.openSettingsTab) window.yunjing.openSettingsTab('gen-api');
     else window.yunjing.openCard('settings');
@@ -998,6 +1026,102 @@
     toast(chartOn ? '已开启色卡校准保护' : '已关闭色卡校准');
   });
 
+  // ---- 最近提示词历史（localStorage 最多保留 12 条）----
+  const HIST_KEY = 'yj_prompt_hist_v2';
+  function loadPromptHist() {
+    try { const arr = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(arr) ? arr : []; }
+    catch { return []; }
+  }
+  function pushPromptHist(text) {
+    const t = String(text || '').trim();
+    if (!t) return;
+    const arr = loadPromptHist().filter((x) => x !== t);
+    arr.unshift(t);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(arr.slice(0, 12))); } catch {}
+  }
+  function renderPromptHist() {
+    const menu = $('promptHistMenu');
+    const arr = loadPromptHist();
+    menu.innerHTML = '';
+    const hd = document.createElement('div');
+    hd.className = 'hi hd';
+    hd.innerHTML = '<span>最近提示词（' + arr.length + '/12）</span>';
+    if (arr.length) {
+      const clr = document.createElement('button');
+      clr.type = 'button'; clr.textContent = '清空';
+      clr.addEventListener('click', (e) => {
+        e.stopPropagation();
+        try { localStorage.removeItem(HIST_KEY); } catch {}
+        renderPromptHist();
+      });
+      hd.appendChild(clr);
+    }
+    menu.appendChild(hd);
+    if (!arr.length) {
+      const em = document.createElement('div');
+      em.className = 'hi'; em.style.color = 'var(--text-dim)'; em.textContent = '暂无历史，提交生成后自动记录';
+      menu.appendChild(em);
+      return;
+    }
+    arr.forEach((txt) => {
+      const it = document.createElement('div');
+      it.className = 'hi';
+      it.textContent = txt.replace(/\s+/g, ' ').slice(0, 42) + (txt.length > 42 ? '…' : '');
+      it.title = txt;
+      it.addEventListener('click', () => {
+        ta.value = txt; updateCount(); renderControls(txt, false); setFlipped(false);
+        clearTimeout(saveTimer);
+        window.yunjing.setConfig({ gen: { prompt: txt } });
+        menu.classList.remove('show');
+        toast('已填入历史提示词', 'ok');
+      });
+      menu.appendChild(it);
+    });
+  }
+  $('btnHist').addEventListener('click', (e) => {
+    e.stopPropagation();
+    renderPromptHist();
+    $('promptHistMenu').classList.toggle('show');
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#btnHist') && !e.target.closest('#promptHistMenu')) $('promptHistMenu').classList.remove('show');
+  });
+
+  // ---- Ctrl+V 智能粘图进参考图（仅含图片时拦截，不干扰普通文本粘贴）----
+  document.addEventListener('paste', async (e) => {
+    const cd = e.clipboardData; if (!cd) return;
+    const imgFiles = [];
+    for (const f of Array.from(cd.files || [])) if (/^image\//i.test(f.type || '')) imgFiles.push(f);
+    if (!imgFiles.length && cd.items) {
+      for (const it of Array.from(cd.items)) {
+        if (it && it.kind === 'file' && /^image\//i.test(it.type || '')) {
+          const f = it.getAsFile && it.getAsFile();
+          if (f) imgFiles.push(f);
+        }
+      }
+    }
+    if (!imgFiles.length) return;
+    e.preventDefault();
+    if (window.yunjing.refImportDataUrl) {
+      const added = [];
+      for (const f of imgFiles) {
+        const dataUrl = await new Promise((resolve) => {
+          const rd = new FileReader();
+          rd.onload = () => resolve(String(rd.result || ''));
+          rd.onerror = () => resolve('');
+          rd.readAsDataURL(f);
+        });
+        if (!dataUrl) continue;
+        const r = await window.yunjing.refImportDataUrl(dataUrl, f.name || 'paste.png');
+        if (r && r.ok && Array.isArray(r.files)) added.push(...r.files);
+      }
+      if (added.length) addRefFiles(added, '已粘贴 ' + added.length + ' 张参考图');
+    } else if (window.yunjing.refPaste) {
+      const r = await window.yunjing.refPaste();
+      if (r && r.ok && Array.isArray(r.files)) addRefFiles(r.files, '已粘贴参考图');
+    }
+  });
+
   // ---- 统一生成触发 & __getGenPayload ----
   async function fireGen() {
     const btn = $('btnGen');
@@ -1005,6 +1129,7 @@
     const prompt = ta.value.trim();
     if (!prompt) { toast('先输入提示词再生成', 'err'); ta.focus(); return; }
     if (!curModelId) { toast('请先选择模型，或点右上齿轮配置渠道 Key', 'err'); return; }
+    pushPromptHist(prompt);
     clearTimeout(saveTimer);
     await window.yunjing.setConfig({ gen: { prompt: ta.value } });
     if (pair) savePair();

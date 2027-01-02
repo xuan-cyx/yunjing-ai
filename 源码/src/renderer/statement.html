@@ -236,7 +236,7 @@
         <span class="heroMark"><img src="../yunjing-mark.png" alt="云景AI插件"></span>
         <div class="heroTxt">
           <div class="heroTitle">云景 AI 插件</div>
-          <div class="heroSub">YUNJING AI PLUGIN · v2.0.0</div>
+          <div class="heroSub">YUNJING AI PLUGIN · v2.0.1</div>
           <div class="tags">
             <span class="tag">MIT-NC 非商用开源</span>
             <span class="tag soft">基于橙AIper魔改</span>
@@ -245,7 +245,7 @@
       </div>
 
       <section class="sec" id="secAbout">
-        <h4>关于这一版 · v2.0.0</h4>
+        <h4>关于这一版 · v2.0.1</h4>
         <p><span class="hl">云景AI插件</span>由<span class="hl">云景工作室</span>基于原插件<span class="hl">橙AIper</span>魔改，专为云景系列工作流适配。原版<span class="hl">橙AIper</span>由<span class="hl">橙子是oranG（橙子）</span>开发并完全开源免费；本魔改版同样<span class="hl">完全开源、免费、非商用（MIT-NC）</span>。如遇收费、倒卖、付费入群，请及时举报——原版的功劳与光芒永远属于橙子。</p>
         <div class="featGrid">
           <div class="featCard">
@@ -267,7 +267,7 @@
         </div>
         <div id="updBox" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <span id="updInfo" style="flex:1;min-width:120px;font-size:11px;color:var(--text-dim)">当前 v2.0.0 · 官网直链优先（GitHub 兜底）</span>
+            <span id="updInfo" style="flex:1;min-width:120px;font-size:11px;color:var(--text-dim)">当前 v2.0.1 · 官网直链优先（GitHub 兜底）</span>
             <button type="button" id="btnCheckUpd" class="copyBtn" data-pass>检查更新</button>
             <button type="button" id="btnDlUpd" class="copyBtn" data-pass style="display:none;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">下载更新</button>
             <button type="button" id="btnCancelUpd" class="copyBtn" data-pass style="display:none">取消</button>
@@ -363,7 +363,7 @@
           <div class="ctRow"><span class="ctKey">交流群 3</span><span class="ctVal">1106115858</span><button class="copyBtn" data-copy="1106115858">复制</button></div>
         </div>
       </div>
-      <p class="foot">云景AI插件 v2.0.0 · MIT-NC 非商用开源 · 由 橙AIper 魔改而来<br/>感谢所有 · 致歉所有 · 反甲拉满</p>
+      <p class="foot">云景AI插件 v2.0.1 · MIT-NC 非商用开源 · 由 橙AIper 魔改而来<br/>感谢所有 · 致歉所有 · 反甲拉满</p>
     </div>
   </div>
 </div>
@@ -434,7 +434,7 @@
   function renderUpd(st) {
     if (!st || !updInfo) return;
     const phase = st.phase || 'idle';
-    const cur = st.current || '2.0.0';
+    const cur = st.current || '2.0.1';
     const srcTag = st.source === 'official'
       ? '官网直链'
       : (st.source === 'github-release' ? 'GitHub 兜底' : (st.source === 'github-main' ? 'GitHub 主分支兜底' : ''));

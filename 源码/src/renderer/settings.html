@@ -261,7 +261,7 @@
 <div id="card" class="lg">
   <div id="head">
     <span class="title"><span id="setIco"></span>云景配置后台</span>
-    <span class="ver" id="hdrVer">v2.0.0</span>
+    <span class="ver" id="hdrVer">v2.0.1</span>
     <div class="sp"></div>
   </div>
 
@@ -498,7 +498,7 @@
           <div id="updProg" style="display:none;height:5px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden">
             <i id="updProgFill" style="display:block;height:100%;width:0%;background:var(--accent);transition:width .16s ease"></i>
           </div>
-          <div class="modeDesc" id="updStat">当前版本 v2.0.0 · 官网直链优先（已预留），当前由 GitHub 兜底检查</div>
+          <div class="modeDesc" id="updStat">当前版本 v2.0.1 · 官网直链优先（已预留），当前由 GitHub 兜底检查</div>
           <div id="updWarn" style="display:none;padding:8px 10px;border-radius:9px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.38);font-size:11px;color:#fde68a">
             <div id="updWarnList"></div>
             <div class="row" style="margin-top:6px"><button class="btn" id="btnUpdRecheck" type="button" data-pass>重新检测</button><button class="btn" id="btnUpdWarnClose" type="button" data-pass>知道了</button></div>
@@ -1044,7 +1044,7 @@
   });
   function renderUpdState(st) {
     if (!st) return;
-    const cur = st.current || '2.0.0';
+    const cur = st.current || '2.0.1';
     $('hdrVer').textContent = 'v' + cur;
     $('navAbout').classList.toggle('has-dot', !!st.hasUpdate);
     const phase = st.phase || 'idle';

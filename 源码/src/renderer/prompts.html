@@ -998,7 +998,8 @@
           if (window.yunjing.glassLog) window.yunjing.glassLog('[plib] 点击词条 ' + (p.name || '') + ' →发唤醒信号=' + !!window.yunjing.promptLibFill);
           if (window.yunjing.promptLibFill) window.yunjing.promptLibFill();
           window.yunjing.setConfig({ gen: { prompt: p.text } });
-          if (window.yunjing.armModule) window.yunjing.armModule('prompt-box');
+          if (window.yunjing.sendPromptForceFill) window.yunjing.sendPromptForceFill(p.text);
+          if (window.yunjing.armModule) window.yunjing.armModule('ai-gen');
         }
         renderList();
       });

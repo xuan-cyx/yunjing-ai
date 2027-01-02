@@ -37,6 +37,7 @@ const FACTORY_PRESETS = [
       masterStrength: 100,
       slimFace: 24, jawline: 20, eyeSize: 16,
       blemishHeal: 42, blemishSens: 50, skinSmooth: 30, textureKeep: 76, neutralGray: 22, bodySkinSmooth: 20,
+      skinClear: 14, skinRosy: 10, skinBodySync: 80,
       darkCircles: 26, nasolabial: 22, deShine: 22, eyeBrighten: 18, redEyeClean: 22,
     },
   },
@@ -71,6 +72,18 @@ const FACTORY_PRESETS = [
       masterStrength: 100,
       blemishHeal: 68, blemishSens: 52, skinSmooth: 50, textureKeep: 78, neutralGray: 40, skinEven: 28, bodySkinSmooth: 42,
       darkCircles: 46, nasolabial: 40, foreheadLines: 32, neckLines: 32, deShine: 36, eyeBrighten: 22, redEyeClean: 36, teethWhiten: 18,
+    },
+  },
+  {
+    id: 'f_porcelain',
+    name: '清透冷白',
+    factory: true,
+    params: {
+      masterStrength: 100,
+      slimFace: 20, jawline: 16,
+      blemishHeal: 48, blemishSens: 50, skinSmooth: 34, textureKeep: 76, neutralGray: 24,
+      skinWhiten: 28, skinClear: 34, skinRosy: 14, skinTemp: -16, skinBodySync: 85,
+      darkCircles: 30, deShine: 24,
     },
   },
   {

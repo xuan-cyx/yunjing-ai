@@ -57,6 +57,12 @@
     face3D: 0,         // 3D 立体光影 (0..100)
     bodySkinSmooth: 0, // 身体磨皮 (0..100)
     deShine: 0,        // 去油光 (0..100)
+    // 肤质细节 · 皮肤肤色（严格限定皮肤蒙版内生效，零背景偏色）
+    skinWhiten: 0,     // 皮肤美白 (0..100)
+    skinClear: 0,      // 去黄提透 (0..100)
+    skinRosy: 0,       // 气色红润 (0..100)
+    skinTemp: 0,       // 肤色冷暖 (-100..100)
+    skinBodySync: 80,  // 身体肤色联动 (0..100, neutral 80)
     // 肤质细节 · 祛纹与五官提亮
     darkCircles: 0,    // 淡黑眼圈 (0..100)
     nasolabial: 0,     // 淡法令纹 (0..100)
@@ -80,7 +86,7 @@
     longLegs: 0,       // 拉长腿 (0..100)
   };
 
-  const NEUTRAL_KEYS = { masterStrength: 100, textureKeep: 72, blemishSens: 50, bgProtect: 65 };
+  const NEUTRAL_KEYS = { masterStrength: 100, textureKeep: 72, blemishSens: 50, bgProtect: 65, skinBodySync: 80 };
 
   const PARAM_GROUPS = [
     {
@@ -188,6 +194,17 @@
           ],
         },
         {
+          id: 'skin_tone',
+          label: '皮肤肤色',
+          items: [
+            { key: 'skinWhiten', label: '皮肤美白', min: 0, max: 100, step: 1 },
+            { key: 'skinClear', label: '去黄提透', min: 0, max: 100, step: 1 },
+            { key: 'skinRosy', label: '气色红润', min: 0, max: 100, step: 1 },
+            { key: 'skinTemp', label: '肤色冷暖', min: -100, max: 100, step: 1 },
+            { key: 'skinBodySync', label: '身体肤色联动', min: 0, max: 100, step: 1, neutral: 80 },
+          ],
+        },
+        {
           id: 'skin_lines',
           label: '祛纹与五官提亮',
           items: [
@@ -291,7 +308,13 @@
       Number(p.slimCalf || 0) > 0 ||
       Number(p.longLegs || 0) > 0 ||
       Number(p.bodySkinSmooth || 0) > 0 ||
-      Number(p.neckLines || 0) > 0
+      Number(p.neckLines || 0) > 0 ||
+      (Number(p.skinBodySync == null ? 80 : p.skinBodySync) > 0 && (
+        Number(p.skinWhiten || 0) > 0 ||
+        Number(p.skinClear || 0) > 0 ||
+        Number(p.skinRosy || 0) > 0 ||
+        Math.abs(Number(p.skinTemp || 0)) > 0
+      ))
     );
   }
 
@@ -1475,6 +1498,7 @@
         tg.globalAlpha = 0.85;
         tg.drawImage(cFg, 0, 0);
         tg.globalAlpha = 1.0;
+        cFg.width = 0; cFg.height = 0;
       }
       if (poses && poses.length) {
         tg.save();
@@ -1555,6 +1579,7 @@
         tg.globalCompositeOperation = 'destination-out';
         tg.drawImage(restC, 0, 0, tw, th);
         tg.restore();
+        restC.width = 0; restC.height = 0;
       }
     }
     return tmp;
@@ -1570,13 +1595,20 @@
     const tw = Math.max(64, Math.round(mw * tmpScale));
     const th = Math.max(64, Math.round(mh * tmpScale));
     const tmp = renderMaskEnvelopeToCanvas(tw, th, faces, editedFaceIndices, seg, bodyActive, legStretch, poses, manualWarps, restoreDabs);
-    if (tw === mw && th === mh) return tmp.toDataURL('image/png');
+    if (tw === mw && th === mh) {
+      const url = tmp.toDataURL('image/png');
+      tmp.width = 0; tmp.height = 0;
+      return url;
+    }
     const c = makeCanvas(mw, mh);
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
     g.drawImage(tmp, 0, 0, mw, mh);
-    return c.toDataURL('image/png');
+    tmp.width = 0; tmp.height = 0;
+    const url = c.toDataURL('image/png');
+    c.width = 0; c.height = 0;
+    return url;
   }
 
   // Ruby-red quick-mask preview overlay (shows exact region that will be placed back into PS)
@@ -1593,7 +1625,10 @@
     og.fillRect(0, 0, tw, th);
     og.globalCompositeOperation = 'destination-out';
     og.drawImage(env, 0, 0);
-    return out.toDataURL('image/png');
+    env.width = 0; env.height = 0;
+    const url = out.toDataURL('image/png');
+    out.width = 0; out.height = 0;
+    return url;
   }
 
   // ---------- 4. 精细液化变形图元编译 ----------
@@ -2054,6 +2089,11 @@
     uniform float uNoseBridge;
     uniform float uBodySkinSmooth;
     uniform float uTextureKeep;
+    uniform float uSkinWhiten;
+    uniform float uSkinClear;
+    uniform float uSkinRosy;
+    uniform float uSkinTemp;
+    uniform float uSkinBodySync;
     uniform float uDarkCircles;
     uniform float uNasolabial;
     uniform float uForeheadLines;
@@ -2109,7 +2149,8 @@
       return col;
     }
 
-    vec3 bilatRing(vec2 uv, vec3 orig, float radiusUv, float sigmaColor) {
+    vec3 bilatRing(vec2 uv, vec3 orig, float radiusY, float sigmaColor) {
+      vec2 rVec = vec2(radiusY / max(0.2, uAspect), radiusY);
       vec3 sum = orig * 1.6;
       float wsum = 1.6;
       float invS2 = 1.0 / max(1e-5, 2.0 * sigmaColor * sigmaColor);
@@ -2123,7 +2164,7 @@
         vec2(0.3827, 0.9239), vec2(-0.3827, 0.9239), vec2(0.9239, -0.3827), vec2(-0.9239, -0.3827)
       );
       for (int i = 0; i < 8; i++) {
-        vec2 suvIn = clamp(uv + dirsMid[i] * radiusUv * 0.45, vec2(0.0), vec2(1.0));
+        vec2 suvIn = clamp(uv + dirsMid[i] * rVec * 0.45, vec2(0.0), vec2(1.0));
         vec3 sIn = texture(uWarped, suvIn).rgb;
         float dlIn = luma(sIn) - oL;
         vec3 dcIn = sIn - orig;
@@ -2131,7 +2172,7 @@
         sum += sIn * wIn;
         wsum += wIn;
 
-        vec2 suvOut = clamp(uv + dirs[i] * radiusUv, vec2(0.0), vec2(1.0));
+        vec2 suvOut = clamp(uv + dirs[i] * rVec, vec2(0.0), vec2(1.0));
         vec3 sOut = texture(uWarped, suvOut).rgb;
         float dlOut = luma(sOut) - oL;
         vec3 dcOut = sOut - orig;
@@ -2143,7 +2184,7 @@
     }
 
     vec3 smoothFreqPreserve(vec2 uv, vec3 cur, float strength, float healedAmt) {
-      float rLow = max(uTexel.x * 2.5, uFaceRadius * (0.018 + 0.024 * strength));
+      float rLow = max(uTexel.y * 2.5, uFaceRadius * (0.018 + 0.024 * strength));
       // 颜色容差：常态皮肤纹理（±8%）几乎等权参与平均，只有发丝/眉毛这类强边缘才被挡在外面
       float sigma = 0.10 + 0.10 * strength;
       vec3 lowFreq = bilatRing(uv, cur, rLow, sigma);
@@ -2155,7 +2196,7 @@
     }
 
     vec3 liftValleys(vec2 uv, vec3 col, float mask, float strength, float radScale) {
-      float rN = max(uTexel.x * 2.0, uFaceRadius * radScale);
+      float rN = max(uTexel.y * 2.0, uFaceRadius * radScale);
       vec3 local = bilatRing(uv, col, rN, 0.135);
       float dip = max(0.0, luma(local) - luma(col));
       float fill = min(0.082, dip * 1.32) * strength * mask;
@@ -2203,7 +2244,7 @@
 
       // 1b. 中性灰匀光影 & 1b2. 局部肤色匀净（共用 wide 采样，零全局偏色）
       if ((uNeutralGray > 0.001 || uSkinEven > 0.001) && skinMask > 0.004) {
-        float rWide = max(uTexel.x * 3.5, uFaceRadius * 0.055);
+        float rWide = max(uTexel.y * 3.5, uFaceRadius * 0.055);
         vec3 wide = bilatRing(vUv, col, rWide, 0.13);
         float wY = luma(wide);
         float cY = luma(col);
@@ -2238,10 +2279,49 @@
         col = mix(col, bTarget, bodySkinMask * pow(clamp(uBodySkinSmooth, 0.0, 1.0), 0.75) * 0.90);
       }
 
+      // 1e. 定向皮肤肤色调整（严格限定脸部 + 身体皮肤蒙版，背景零偏色）
+      float toneMask = clamp(max(skinMask, bodySkinMask * uSkinBodySync), 0.0, 1.0);
+      if (toneMask > 0.004 && (uSkinWhiten > 0.001 || uSkinClear > 0.001 || uSkinRosy > 0.001 || abs(uSkinTemp) > 0.001)) {
+        float yT = luma(col);
+        float midGate = smoothstep(0.14, 0.44, yT) * smoothstep(0.94, 0.56, yT);
+        // 去黄提透：定向去除黄气，保持自然明度不发灰
+        if (uSkinClear > 0.001) {
+          float yell = max(0.0, 0.5 * (col.r + col.g) - col.b);
+          float clAmt = yell * uSkinClear * 0.44 * midGate;
+          vec3 cleared = col + vec3(-clAmt * 0.30, -clAmt * 0.18, clAmt * 0.72);
+          float tgtY = clamp(yT + uSkinClear * 0.022 * midGate, 0.0, 0.97);
+          cleared += vec3(tgtY - luma(cleared));
+          col = mix(col, clamp(cleared, vec3(0.0), vec3(1.0)), toneMask);
+          yT = luma(col);
+        }
+        // 皮肤美白：高光保护柔和提亮 + 微降高光饱和防死白
+        if (uSkinWhiten > 0.001) {
+          float hiGuard = smoothstep(0.98, 0.64, yT) * smoothstep(0.08, 0.28, yT);
+          float liftW = uSkinWhiten * 0.095 * hiGuard;
+          vec3 whitened = col + vec3(liftW * 0.98, liftW * 1.00, liftW * 1.04);
+          float wY = luma(whitened);
+          whitened = mix(whitened, vec3(wY), uSkinWhiten * 0.10 * hiGuard);
+          col = mix(col, clamp(whitened, vec3(0.0), vec3(1.0)), toneMask);
+          yT = luma(col);
+        }
+        // 气色红润：中灰肤色微加健康血色
+        if (uSkinRosy > 0.001) {
+          float rAmt = uSkinRosy * 0.042 * midGate;
+          vec3 rosy = col + vec3(rAmt * 1.15, -rAmt * 0.22, -rAmt * 0.12);
+          col = mix(col, clamp(rosy, vec3(0.0), vec3(1.0)), toneMask);
+        }
+        // 肤色冷暖：负值清透冷白，正值暖蜜柔和
+        if (abs(uSkinTemp) > 0.001) {
+          float tAmt = uSkinTemp * 0.045 * midGate;
+          vec3 tempCol = col + vec3(tAmt * 0.85, tAmt * 0.18, -tAmt * 0.92);
+          col = mix(col, clamp(tempCol, vec3(0.0), vec3(1.0)), toneMask);
+        }
+      }
+
       // 2. 淡黑眼圈（局部参考引导提亮 + 柔和暖调中和）
       if (uDarkCircles > 0.001 && underMask > 0.004) {
         float shadowW = smoothstep(0.76, 0.22, luma(col));
-        float rU = max(uTexel.x * 2.5, uFaceRadius * 0.032);
+        float rU = max(uTexel.y * 2.5, uFaceRadius * 0.032);
         vec3 localU = bilatRing(vUv, col, rU, 0.16);
         float dipU = max(0.0, luma(localU) - luma(col));
         float lift = min(0.078, (dipU * 1.15 + shadowW * 0.042) * uDarkCircles * underMask);
@@ -2264,7 +2344,7 @@
         float glare = smoothstep(0.66, 0.94, y) * smoothstep(0.45, 0.05, sat);
         float gAmt = glare * uDeShine * anySkin;
         if (gAmt > 0.002) {
-          float rD = max(uTexel.x * 2.5, uFaceRadius * 0.028);
+          float rD = max(uTexel.y * 2.5, uFaceRadius * 0.028);
           vec3 localD = bilatRing(vUv, col, rD, 0.12);
           vec3 toned = mix(col, localD, min(0.65, gAmt * 0.78));
           col = clamp(toned - vec3(gAmt * 0.105), vec3(0.0), vec3(1.0));
@@ -2284,10 +2364,11 @@
           col = clamp(vec3(col.r - amt, col.g + amt * 0.25, col.b + amt * 0.25), vec3(0.0), vec3(1.0));
         }
         if (uEyeBrighten > 0.001) {
-          float re = max(uTexel.x, uFaceRadius * 0.005);
+          float re = max(uTexel.y, uFaceRadius * 0.005);
+          float reX = re / max(0.2, uAspect);
           vec3 blurE = (
-            texture(uWarped, clamp(vUv + vec2(re, 0.0), vec2(0.0), vec2(1.0))).rgb +
-            texture(uWarped, clamp(vUv - vec2(re, 0.0), vec2(0.0), vec2(1.0))).rgb +
+            texture(uWarped, clamp(vUv + vec2(reX, 0.0), vec2(0.0), vec2(1.0))).rgb +
+            texture(uWarped, clamp(vUv - vec2(reX, 0.0), vec2(0.0), vec2(1.0))).rgb +
             texture(uWarped, clamp(vUv + vec2(0.0, re), vec2(0.0), vec2(1.0))).rgb +
             texture(uWarped, clamp(vUv - vec2(0.0, re), vec2(0.0), vec2(1.0))).rgb
           ) * 0.25;
@@ -2418,6 +2499,11 @@
         uNoseBridge: gl.getUniformLocation(this.progRetouch, 'uNoseBridge'),
         uBodySkinSmooth: gl.getUniformLocation(this.progRetouch, 'uBodySkinSmooth'),
         uTextureKeep: gl.getUniformLocation(this.progRetouch, 'uTextureKeep'),
+        uSkinWhiten: gl.getUniformLocation(this.progRetouch, 'uSkinWhiten'),
+        uSkinClear: gl.getUniformLocation(this.progRetouch, 'uSkinClear'),
+        uSkinRosy: gl.getUniformLocation(this.progRetouch, 'uSkinRosy'),
+        uSkinTemp: gl.getUniformLocation(this.progRetouch, 'uSkinTemp'),
+        uSkinBodySync: gl.getUniformLocation(this.progRetouch, 'uSkinBodySync'),
         uDarkCircles: gl.getUniformLocation(this.progRetouch, 'uDarkCircles'),
         uNasolabial: gl.getUniformLocation(this.progRetouch, 'uNasolabial'),
         uForeheadLines: gl.getUniformLocation(this.progRetouch, 'uForeheadLines'),
@@ -2458,6 +2544,9 @@
       this.srcH = 0;
       this.hasMask = false;
       this.hasRestoreMask = false;
+      this._srcSeq = 0;
+      this._restoreSeq = 0;
+      this._lastWarpSig = '';
       this._uWarpA = new Float32Array(MAX_WARPS * 4);
       this._uWarpB = new Float32Array(MAX_WARPS * 4);
       this._uSpots = new Float32Array(MAX_SPOTS * 4);
@@ -2466,6 +2555,8 @@
     updateRestoreMask(restoreCanvas) {
       const gl = this.gl;
       if (!gl) return;
+      this._restoreSeq++;
+      this._lastWarpSig = '';
       if (!restoreCanvas) {
         this.hasRestoreMask = false;
         gl.bindTexture(gl.TEXTURE_2D, this.texRestore);
@@ -2517,6 +2608,8 @@
       }
       this.srcW = w;
       this.srcH = h;
+      this._srcSeq++;
+      this._lastWarpSig = '';
       // 画布与变形 FBO 的实际尺寸交给 render() 按显示需要来定，这里不再一次性分配全尺寸缓冲（省内存、少一次重分配）
 
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -2585,46 +2678,58 @@
       const needWarp = !showOriginal && (warps.length > 0 || legStretch.active > 0);
       gl.bindVertexArray(this.vao);
 
+      let cachedWarp = false;
       if (needWarp) {
-        this._ensureFbo(rw, rh);
-        this._uWarpA.fill(0);
-        this._uWarpB.fill(0);
+        let warpSig = this._srcSeq + '|' + rw + 'x' + rh + '|' + this._restoreSeq + '|' + (this.hasMask ? 1 : 0) + '|' + bodyParams.bgProtect + '|'
+          + legStretch.yTop.toFixed(4) + ',' + legStretch.yBot.toFixed(4) + ',' + legStretch.strength.toFixed(5) + ',' + (legStretch.active ? 1 : 0) + '|' + warps.length;
         for (let i = 0; i < warps.length; i++) {
           const wp = warps[i];
-          this._uWarpA[i * 4] = wp.cx;
-          this._uWarpA[i * 4 + 1] = wp.cy;
-          this._uWarpA[i * 4 + 2] = wp.r;
-          this._uWarpA[i * 4 + 3] = wp.mode;
-          this._uWarpB[i * 4] = wp.vx;
-          this._uWarpB[i * 4 + 1] = wp.vy;
-          this._uWarpB[i * 4 + 2] = wp.manual ? 1.0 : 0.0;
+          warpSig += ';' + wp.mode + ',' + wp.cx.toFixed(4) + ',' + wp.cy.toFixed(4) + ',' + wp.r.toFixed(4) + ',' + wp.vx.toFixed(5) + ',' + wp.vy.toFixed(5) + ',' + (wp.manual ? 1 : 0);
         }
-        const lw = this.locWarp;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboWarp);
-        gl.viewport(0, 0, rw, rh);
-        gl.useProgram(this.progWarp);
-        gl.uniform1f(lw.uFlipY, 0.0);
-        gl.uniform1f(lw.uAspect, aspect);
-        gl.uniform1i(lw.uWarpCount, warps.length);
-        gl.uniform4fv(lw.uWarpA, this._uWarpA);
-        gl.uniform4fv(lw.uWarpB, this._uWarpB);
-        gl.uniform4f(lw.uLegStretch, legStretch.yTop, legStretch.yBot, legStretch.strength, legStretch.active);
-        gl.uniform1f(lw.uBgProtect, bodyParams.bgProtect / 100);
-        gl.uniform1f(lw.uHasFgMask, this.hasMask ? 1.0 : 0.0);
-        gl.uniform1f(lw.uHasRestoreMask, this.hasRestoreMask ? 1.0 : 0.0);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, this.texSrc);
-        gl.uniform1i(lw.uSource, 0);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, this.texMask1);
-        gl.uniform1i(lw.uMask1, 1);
-        gl.activeTexture(gl.TEXTURE2);
-        gl.bindTexture(gl.TEXTURE_2D, this.texMask2);
-        gl.uniform1i(lw.uMask2, 2);
-        gl.activeTexture(gl.TEXTURE3);
-        gl.bindTexture(gl.TEXTURE_2D, this.texRestore);
-        gl.uniform1i(lw.uRestoreMask, 3);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (warpSig === this._lastWarpSig && this.fboW === rw && this.fboH === rh) {
+          cachedWarp = true;
+        } else {
+          this._ensureFbo(rw, rh);
+          this._uWarpA.fill(0);
+          this._uWarpB.fill(0);
+          for (let i = 0; i < warps.length; i++) {
+            const wp = warps[i];
+            this._uWarpA[i * 4] = wp.cx;
+            this._uWarpA[i * 4 + 1] = wp.cy;
+            this._uWarpA[i * 4 + 2] = wp.r;
+            this._uWarpA[i * 4 + 3] = wp.mode;
+            this._uWarpB[i * 4] = wp.vx;
+            this._uWarpB[i * 4 + 1] = wp.vy;
+            this._uWarpB[i * 4 + 2] = wp.manual ? 1.0 : 0.0;
+          }
+          const lw = this.locWarp;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboWarp);
+          gl.viewport(0, 0, rw, rh);
+          gl.useProgram(this.progWarp);
+          gl.uniform1f(lw.uFlipY, 0.0);
+          gl.uniform1f(lw.uAspect, aspect);
+          gl.uniform1i(lw.uWarpCount, warps.length);
+          gl.uniform4fv(lw.uWarpA, this._uWarpA);
+          gl.uniform4fv(lw.uWarpB, this._uWarpB);
+          gl.uniform4f(lw.uLegStretch, legStretch.yTop, legStretch.yBot, legStretch.strength, legStretch.active);
+          gl.uniform1f(lw.uBgProtect, bodyParams.bgProtect / 100);
+          gl.uniform1f(lw.uHasFgMask, this.hasMask ? 1.0 : 0.0);
+          gl.uniform1f(lw.uHasRestoreMask, this.hasRestoreMask ? 1.0 : 0.0);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.texSrc);
+          gl.uniform1i(lw.uSource, 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, this.texMask1);
+          gl.uniform1i(lw.uMask1, 1);
+          gl.activeTexture(gl.TEXTURE2);
+          gl.bindTexture(gl.TEXTURE_2D, this.texMask2);
+          gl.uniform1i(lw.uMask2, 2);
+          gl.activeTexture(gl.TEXTURE3);
+          gl.bindTexture(gl.TEXTURE_2D, this.texRestore);
+          gl.uniform1i(lw.uRestoreMask, 3);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          this._lastWarpSig = warpSig;
+        }
       }
 
       // 手动液化拖动中（无核显时）只直出变形结果：跳过整屏磨皮/修肤的 16 采样重算，落笔结束再补全效果
@@ -2642,6 +2747,7 @@
       }
 
       let avgSmooth = 0, avgNeutral = 0, avgSkinEven = 0, avg3D = 0, avgNoseB = 0, avgKeep = 0;
+      let avgWhiten = 0, avgClear = 0, avgRosy = 0, avgTemp = 0, avgBodySync = 0.8;
       let avgDark = 0, avgNaso = 0, avgFh = 0, avgNk = 0;
       let avgShine = 0, avgEye = 0, avgRedEye = 0, avgTeeth = 0, avgBlemish = 0, avgSens = 0, avgFw = 0.25;
       const bodyMaster = Math.max(0, Math.min(1, (bodyParams.masterStrength != null ? bodyParams.masterStrength : 100) / 100));
@@ -2656,6 +2762,11 @@
           avg3D += skinCurve(p.face3D) * m;
           avgNoseB += skinCurve(p.noseBridge) * m;
           avgKeep += p.textureKeep;
+          avgWhiten += skinCurve(p.skinWhiten) * m;
+          avgClear += skinCurve(p.skinClear) * m;
+          avgRosy += skinCurve(p.skinRosy) * m;
+          avgTemp += (p.skinTemp / 100) * m;
+          avgBodySync += (p.skinBodySync == null ? 80 : p.skinBodySync) / 100;
           avgDark += skinCurve(p.darkCircles) * m;
           avgNaso += skinCurve(p.nasolabial) * m;
           avgFh += skinCurve(p.foreheadLines) * m;
@@ -2670,8 +2781,22 @@
         }
         const n = faces.length;
         avgSmooth /= n; avgNeutral /= n; avgSkinEven /= n; avg3D /= n; avgNoseB /= n; avgKeep /= n;
+        avgWhiten /= n; avgClear /= n; avgRosy /= n; avgTemp /= n; avgBodySync /= n;
         avgDark /= n; avgNaso /= n; avgFh /= n; avgNk /= n;
         avgShine /= n; avgEye /= n; avgRedEye /= n; avgTeeth /= n; avgBlemish /= n; avgSens /= n; avgFw = sumW / n;
+      } else if (!showOriginal) {
+        // 无正脸（背影/全身照）时回退读取全局肤质与肤色参数
+        avgSmooth = skinCurve(bodyParams.skinSmooth) * bodyMaster;
+        avgNeutral = skinCurve(bodyParams.neutralGray) * bodyMaster;
+        avgSkinEven = skinCurve(bodyParams.skinEven) * bodyMaster;
+        avgWhiten = skinCurve(bodyParams.skinWhiten) * bodyMaster;
+        avgClear = skinCurve(bodyParams.skinClear) * bodyMaster;
+        avgRosy = skinCurve(bodyParams.skinRosy) * bodyMaster;
+        avgTemp = (bodyParams.skinTemp / 100) * bodyMaster;
+        avgBodySync = (bodyParams.skinBodySync == null ? 80 : bodyParams.skinBodySync) / 100;
+        avgShine = skinCurve(bodyParams.deShine) * bodyMaster;
+        avgKeep = bodyParams.textureKeep || 72;
+        avgSens = bodyParams.blemishSens || 50;
       } else {
         avgKeep = bodyParams.textureKeep || 72;
         avgSens = bodyParams.blemishSens || 50;
@@ -2692,6 +2817,30 @@
         }
       }
 
+      const bodySmoothVal = showOriginal ? 0 : skinCurve(bodyParams.bodySkinSmooth) * bodyMaster;
+      const needRetouch = !showOriginal && (
+        spotCount > 0 ||
+        this.hasRestoreMask ||
+        avgSmooth > 0.001 || avgNeutral > 0.001 || avgSkinEven > 0.001 ||
+        avg3D > 0.001 || avgNoseB > 0.001 || bodySmoothVal > 0.001 ||
+        avgWhiten > 0.001 || avgClear > 0.001 || avgRosy > 0.001 || Math.abs(avgTemp) > 0.001 ||
+        avgDark > 0.001 || avgNaso > 0.001 || avgFh > 0.001 || avgNk > 0.001 ||
+        avgShine > 0.001 || avgEye > 0.001 || avgRedEye > 0.001 || avgTeeth > 0.001
+      );
+
+      if (!needRetouch) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, rw, rh);
+        gl.useProgram(this.progBlit);
+        gl.uniform1f(this.locBlit.uFlipY, 1.0);
+        gl.uniform1i(this.locBlit.uTex, 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, needWarp ? this.texWarp : this.texSrc);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindVertexArray(null);
+        return { legStretch, warpCount: warps.length, spotCount: 0, renderW: rw, renderH: rh, bypassedWarp: !needWarp, cachedWarp, bypassedRetouch: true };
+      }
+
       const lr = this.locRetouch;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, rw, rh);
@@ -2709,8 +2858,13 @@
       gl.uniform1f(lr.uSkinEven, showOriginal ? 0 : avgSkinEven);
       gl.uniform1f(lr.uFace3D, showOriginal ? 0 : avg3D);
       gl.uniform1f(lr.uNoseBridge, showOriginal ? 0 : avgNoseB);
-      gl.uniform1f(lr.uBodySkinSmooth, showOriginal ? 0 : skinCurve(bodyParams.bodySkinSmooth) * bodyMaster);
+      gl.uniform1f(lr.uBodySkinSmooth, bodySmoothVal);
       gl.uniform1f(lr.uTextureKeep, avgKeep / 100);
+      gl.uniform1f(lr.uSkinWhiten, showOriginal ? 0 : avgWhiten);
+      gl.uniform1f(lr.uSkinClear, showOriginal ? 0 : avgClear);
+      gl.uniform1f(lr.uSkinRosy, showOriginal ? 0 : avgRosy);
+      gl.uniform1f(lr.uSkinTemp, showOriginal ? 0 : avgTemp);
+      gl.uniform1f(lr.uSkinBodySync, avgBodySync);
       gl.uniform1f(lr.uDarkCircles, showOriginal ? 0 : avgDark);
       gl.uniform1f(lr.uNasolabial, showOriginal ? 0 : avgNaso);
       gl.uniform1f(lr.uForeheadLines, showOriginal ? 0 : avgFh);
@@ -2741,7 +2895,7 @@
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.bindVertexArray(null);
-      return { legStretch, warpCount: warps.length, spotCount, renderW: rw, renderH: rh, bypassedWarp: !needWarp };
+      return { legStretch, warpCount: warps.length, spotCount, renderW: rw, renderH: rh, bypassedWarp: !needWarp, cachedWarp, bypassedRetouch: false };
     }
 
     toDataUrl(mime) {
@@ -2771,14 +2925,17 @@
   function renderFullResolution(imageEl, faces, paramsForFace, masks, opts) {
     const c = document.createElement('canvas');
     const r = new PortraitWebGLRenderer(c);
+    const o = opts || {};
+    let createdMasks = null;
     try {
-      const o = opts || {};
       const imgW = imageEl.naturalWidth || imageEl.width;
       const imgH = imageEl.naturalHeight || imageEl.height;
-      const useMasks = masks || buildPhotoMasks(imgW, imgH, faces, o.seg || null);
+      const useMasks = masks || (createdMasks = buildPhotoMasks(imgW, imgH, faces, o.seg || null));
       r.uploadSource(imageEl, useMasks.mask1, useMasks.mask2, undefined, useMasks.mask3);
+      let restC = null;
       if (o.restoreDabs && o.restoreDabs.length) {
-        r.updateRestoreMask(buildRestoreMaskCanvas(imgW, imgH, o.restoreDabs));
+        restC = buildRestoreMaskCanvas(imgW, imgH, o.restoreDabs);
+        r.updateRestoreMask(restC);
       } else {
         r.updateRestoreMask(null);
       }
@@ -2789,8 +2946,14 @@
         blemishes: o.blemishes || [],
         manualWarps: o.manualWarps || [],
       });
+      if (restC) { restC.width = 0; restC.height = 0; }
       return { dataUrl: r.toDataUrl('image/png'), legStretch: info && info.legStretch };
     } finally {
+      if (createdMasks) {
+        for (const mc of [createdMasks.mask1, createdMasks.mask2, createdMasks.mask3]) {
+          if (mc) { mc.width = 0; mc.height = 0; }
+        }
+      }
       r.dispose();
     }
   }

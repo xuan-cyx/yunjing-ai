@@ -1,7 +1,7 @@
 {
   "name": "yunjing-ai-plugin",
   "productName": "云景AI插件",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "云景AI插件 —— 由橙AIper 魔改而来，专门用于云景系列适配（感谢橙子，感谢所有模型与开源）",
   "author": "云景工作室（基于 橙子是oranG 的橙AIper 魔改）",
   "contributors": [

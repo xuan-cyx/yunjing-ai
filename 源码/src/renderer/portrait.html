@@ -731,6 +731,31 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
+  .thumb-rm {
+    position: absolute; bottom: 24px; right: 4px;
+    width: 18px; height: 18px; border: none; border-radius: 5px;
+    background: rgba(20, 22, 26, 0.86); color: #fff;
+    font-size: 11px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 120ms var(--ease), background 120ms var(--ease);
+  }
+  .thumb:hover .thumb-rm { opacity: 1; }
+  .thumb-rm:hover { background: rgba(239, 68, 68, 0.90); }
+
+  #shortcutModal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(24, 25, 28, 0.72); backdrop-filter: blur(6px);
+    z-index: 96; align-items: center; justify-content: center;
+  }
+  #shortcutModal.on { display: flex; }
+  .kb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 14px; font-size: 12px; color: var(--text-dim); }
+  .kb-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .kb-item kbd {
+    padding: 1px 6px; border-radius: 4px;
+    background: var(--bg-elev); border: 1px solid var(--line-strong);
+    color: #fff; font-family: inherit; font-size: 11px; white-space: nowrap;
+  }
+
   /* ===== Overlays & Modal ===== */
   #busyOverlay {
     display: none; position: fixed; inset: 0;
@@ -810,8 +835,9 @@
   @media (max-width: 1560px) { .hide-lg { display: none !important; } }
   @media (max-width: 1320px) {
     .hide-md { display: none !important; }
-    #topbar { gap: 6px; padding: 0 8px 0 12px; }
-    .btn { padding: 0 10px; font-size: 12px; }
+    #topbar { gap: 5px; padding: 0 8px 0 10px; }
+    #topbar .btn { padding: 0 8px; font-size: 12px; gap: 4px; }
+    #topbar .brand { font-size: 13.5px; gap: 6px; }
     #inspector { flex: 0 0 324px; }
   }
   @media (max-width: 1160px) {
@@ -865,7 +891,7 @@
     <div class="brand">
       <img src="../yunjing-mark.png" alt="云景" />
       <span>云景 · 人像精修</span>
-      <span class="ver-badge">v1.1.11</span>
+      <span class="ver-badge">v2.0.1</span>
     </div>
     <span id="psStatusPill" class="pill off"><span class="dot"></span>PS 未连接</span>
     <span id="enginePill" class="pill hide-md" title="本地离线模型状态"><span class="dot"></span>模型准备中</span>
@@ -884,12 +910,17 @@
       <svg class="ico" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="11" r="3"/><path d="M7 17c1.4-2 8.6-2 10 0"/></svg>
       <span>一键识别</span>
     </button>
+    <button id="btnSmartAuto" class="btn" title="自动识别当前图并一键套用自然轻修底妆（可 Ctrl+Z 撤销）">
+      <svg class="ico" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+      <span>自然修</span>
+    </button>
+    <button id="btnShortcutHelp" class="btn sm icon" title="快捷键速查">?</button>
 
     <div class="seg" title="切换画面预览模式">
       <button id="modeEdit" class="active">精修</button>
       <button id="modeSplit">分屏对比</button>
     </div>
-    <button id="btnHoldOrig" class="btn sm hide-sm" title="按住查看原图（快捷键 Space）">
+    <button id="btnHoldOrig" class="btn sm hide-md" title="按住查看原图（快捷键 Space）">
       <svg class="ico sm" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
       <span>按住原图</span>
     </button>
@@ -921,7 +952,7 @@
       <div id="emptyState">
         <div class="empty-icon"><img src="../yunjing-mark.png" alt="云景" /></div>
         <h2>云景 · 人像批量微调工作台</h2>
-        <p>在 Photoshop 中打开一批照片后点击「读 PS 全部」，或直接将照片拖入此窗口。<br />中性灰标准底色，100% 本地算力细化人像、五官、肤质与美体，绝不动原片色彩。</p>
+        <p>在 Photoshop 中打开一批照片后点击「读 PS 文档」，或直接拖入 / <code>Ctrl+V</code> 粘贴图片到此窗口。<br />中性灰标准底色，100% 本地算力细化人像、五官、肤质肤色与美体，严格护背景不偏色。</p>
         <div class="actions">
           <button id="emptyLoadPs" class="btn primary">
             <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -1023,6 +1054,10 @@
             <span>重置当前</span>
           </button>
         </div>
+        <div class="sync-row" style="margin-top:5px">
+          <button id="btnCopyParams" class="btn sm" type="button" title="复制当前照片参数 (Ctrl+Shift+C)">复制参数</button>
+          <button id="btnPasteParams" class="btn sm" type="button" disabled title="粘贴参数到当前照片 (Ctrl+Shift+V)">粘贴参数</button>
+        </div>
       </div>
 
       <div id="masterBar" title="按比例整体缩放所有自动微调强度（不影响手动液化/保护笔触，双击归百）">
@@ -1111,6 +1146,29 @@
     <div class="modal-actions">
       <button id="docPickCancel" class="btn ghost sm" type="button">取消</button>
       <button id="docPickOk" class="btn primary sm" type="button">读取所选 (0)</button>
+    </div>
+  </div>
+</div>
+
+<div id="shortcutModal">
+  <div class="modal-card" style="width:420px;">
+    <h3>人像精修 · 快捷键速查</h3>
+    <div class="kb-grid">
+      <div class="kb-item"><span>按住看原图</span><kbd>Space</kbd></div>
+      <div class="kb-item"><span>蒙版预览</span><kbd>M</kbd></div>
+      <div class="kb-item"><span>1:1 看脸细节</span><kbd>1 / 双击画布</kbd></div>
+      <div class="kb-item"><span>自适应窗口</span><kbd>0</kbd></div>
+      <div class="kb-item"><span>切换上/下一张</span><kbd>← / →</kbd></div>
+      <div class="kb-item"><span>撤销 / 重做</span><kbd>Ctrl+Z / Y</kbd></div>
+      <div class="kb-item"><span>复制 / 粘贴参数</span><kbd>Ctrl+Shift+C / V</kbd></div>
+      <div class="kb-item"><span>粘贴图片进队列</span><kbd>Ctrl+V</kbd></div>
+      <div class="kb-item"><span>框选高精度识脸</span><kbd>B</kbd></div>
+      <div class="kb-item"><span>保护原图画笔</span><kbd>E</kbd></div>
+      <div class="kb-item"><span>画笔大小调节</span><kbd>[ / ]</kbd></div>
+      <div class="kb-item"><span>退出工具/弹窗</span><kbd>Esc</kbd></div>
+    </div>
+    <div class="modal-actions">
+      <button id="shortcutModalClose" class="btn primary sm" type="button">知道了</button>
     </div>
   </div>
 </div>
@@ -2739,6 +2797,24 @@
       }
 
       const dot = document.createElement('div'); dot.className = 'thumb-dot'; card.appendChild(dot);
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button'; rmBtn.className = 'thumb-rm'; rmBtn.textContent = '×'; rmBtn.title = '从队列移出此图';
+      rmBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const wasActive = idx === state.activeIdx;
+        state.items.splice(idx, 1);
+        if (!state.items.length) {
+          selectItem(-1);
+          renderFilmstrip();
+        } else if (wasActive) {
+          selectItem(Math.min(idx, state.items.length - 1));
+        } else {
+          if (idx < state.activeIdx) state.activeIdx--;
+          renderFilmstrip();
+        }
+        toast('已移出「' + item.name + '」');
+      });
+      card.appendChild(rmBtn);
       const nm = document.createElement('div'); nm.className = 'thumb-name'; nm.textContent = item.name; card.appendChild(nm);
       card.addEventListener('click', () => selectItem(idx));
       stripList.appendChild(card);
@@ -3264,11 +3340,65 @@
     toast('已重置全部照片参数');
   });
 
+  // 跨图复制/粘贴参数 + 一键智能自然修 + 快捷键速查
+  let copiedParamsClip = null;
+  function copyCurrentParams() {
+    const item = currentItem();
+    if (!item) { toast('请先选择一张照片', 'err'); return; }
+    copiedParamsClip = {
+      params: Object.assign({}, getMergedEditableParams(item)),
+      fromName: item.name,
+    };
+    const pb = el('btnPasteParams');
+    if (pb) { pb.disabled = false; pb.title = '粘贴来自「' + item.name + '」的参数 (Ctrl+Shift+V)'; }
+    toast('已复制「' + item.name + '」参数', 'ok');
+  }
+  function pasteParamsToCurrent() {
+    const item = currentItem();
+    if (!item) { toast('请先选择一张照片', 'err'); return; }
+    if (!copiedParamsClip || !copiedParamsClip.params) { toast('还没有复制过参数', 'err'); return; }
+    pushHistory(item);
+    const next = PE.normParams(copiedParamsClip.params);
+    item.globalParams = Object.assign({}, next);
+    if (state.activeFace >= 0 && item.faces && state.activeFace < item.faces.length) {
+      item.faceParams[state.activeFace] = Object.assign({}, next);
+    }
+    state.activePresetId = '';
+    updateItemDirty(item);
+    syncMasterBar(); renderPresets(); renderCatTabs(); renderSliders(); scheduleRender(); renderFilmstrip(); updateCounts();
+    toast('已粘贴「' + copiedParamsClip.fromName + '」的参数', 'ok');
+  }
+  el('btnCopyParams').addEventListener('click', copyCurrentParams);
+  el('btnPasteParams').addEventListener('click', pasteParamsToCurrent);
+
+  el('btnSmartAuto').addEventListener('click', async () => {
+    const item = currentItem();
+    if (!item) { toast('请先加载一张照片', 'err'); return; }
+    if (!item.detected) await detectBatch([item]);
+    const naturalPreset = state.presets.find((p) => p.factory && /自然|轻修|质感|清透/.test(p.name)) || state.presets.find((p) => p.factory);
+    if (naturalPreset) {
+      applyPresetById(naturalPreset.id);
+      toast('已完成智能自然修（套用「' + naturalPreset.name + '」）', 'ok');
+    } else {
+      pushHistory(item);
+      const gentle = PE.normParams({ blemishHeal: 36, darkCircles: 26, jawline: 14, skinSmooth: 28, skinEven: 20, skinClear: 16, skinRosy: 10, slimFace: 16 });
+      item.globalParams = Object.assign({}, gentle);
+      if (state.activeFace >= 0 && item.faces && state.activeFace < item.faces.length) item.faceParams[state.activeFace] = Object.assign({}, gentle);
+      updateItemDirty(item);
+      syncMasterBar(); renderCatTabs(); renderSliders(); scheduleRender(); renderFilmstrip(); updateCounts();
+      toast('已完成智能自然修（可 Ctrl+Z 撤销）', 'ok');
+    }
+  });
+
+  el('btnShortcutHelp').addEventListener('click', () => el('shortcutModal').classList.add('on'));
+  el('shortcutModalClose').addEventListener('click', () => el('shortcutModal').classList.remove('on'));
+  el('shortcutModal').addEventListener('click', (e) => { if (e.target === el('shortcutModal')) el('shortcutModal').classList.remove('on'); });
+
   // 双击画布一键切换：自适应 ↔ 1:1 放大看细节（笔刷/框选模式不抢交互）
   viewport.addEventListener('dblclick', (e) => {
     const item = currentItem();
-    if (!item || state.spotMode || state.liquifyMode || state.boxSelectMode) return;
-    if (e.target.closest('button, .vp-bar, .face-box, .spot-dot, .liq-bar, #zoomHud')) return;
+    if (!item || state.spotBrush || state.liquifyMode || state.boxSelectMode) return;
+    if (e.target.closest('button, .vp-bar, .face-box, .spot-dot, .liq-bar, #zoomHud, #faceBar, #liquifyBar, #boxHintBar, .zoom-group, #emptyState')) return;
     if (Math.abs(state.zoom - state.fitZoom) < 0.04) {
       const vpRect = viewport.getBoundingClientRect();
       const cx = vpRect.left + vpRect.width / 2;
@@ -3449,11 +3579,6 @@
     pan = { sx: e.clientX, sy: e.clientY, px: state.panX, py: state.panY };
     stage.classList.add('panning');
   });
-  viewport.addEventListener('dblclick', (e) => {
-    if (e.target.closest('#faceBar') || e.target.closest('#liquifyBar') || e.target.closest('#boxHintBar') || e.target.closest('.zoom-group') || e.target.closest('#emptyState')) return;
-    if (state.liquifyMode || state.spotBrush || state.boxSelectMode) return;
-    if (currentItem()) fitZoom();
-  });
 
   let draggingSplit = false;
   let splitDragRect = null, splitDragClientX = 0, splitRaf = 0;
@@ -3597,18 +3722,57 @@
     if (loaded.length) await addLocalFilesList(loaded);
   });
 
+  // 支持 Ctrl+V 粘贴剪贴板图片进精修队列（非文本输入框时生效）
+  document.addEventListener('paste', async (e) => {
+    const tgt = e.target;
+    if (tgt && (tgt.tagName === 'TEXTAREA' || tgt.tagName === 'INPUT')) return;
+    const cd = e.clipboardData; if (!cd) return;
+    const imgFiles = [];
+    for (const f of Array.from(cd.files || [])) if (/^image\//i.test(f.type || '')) imgFiles.push(f);
+    if (!imgFiles.length && cd.items) {
+      for (const it of Array.from(cd.items)) {
+        if (it && it.kind === 'file' && /^image\//i.test(it.type || '')) {
+          const f = it.getAsFile && it.getAsFile();
+          if (f) imgFiles.push(f);
+        }
+      }
+    }
+    if (!imgFiles.length) return;
+    e.preventDefault();
+    const loaded = [];
+    for (const f of imgFiles) {
+      const dataUrl = await new Promise((resolve) => {
+        const rd = new FileReader();
+        rd.onload = () => resolve(String(rd.result || ''));
+        rd.onerror = () => resolve('');
+        rd.readAsDataURL(f);
+      });
+      if (dataUrl) loaded.push({ path: f.path || null, name: f.name || ('粘贴图片_' + (loaded.length + 1) + '.png'), dataUrl });
+    }
+    if (loaded.length) {
+      await addLocalFilesList(loaded);
+      toast('已粘贴 ' + loaded.length + ' 张图片进精修队列', 'ok');
+    }
+  });
+
   window.addEventListener('keydown', (e) => {
     const tgt = e.target;
     // 只有正在输入文字/数字时才让出快捷键；滑杆（range）获得焦点后 Space/E/B 等热键仍要能用
     const editingText = tgt && (tgt.tagName === 'TEXTAREA' || (tgt.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit', 'file'].includes(String(tgt.type || 'text').toLowerCase())));
     if (editingText || (tgt && tgt.tagName === 'SELECT')) return;
     const onRange = !!(tgt && tgt.tagName === 'INPUT');
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey) {
+      const k = (e.key || '').toLowerCase();
+      if (k === 'c') { e.preventDefault(); copyCurrentParams(); return; }
+      if (k === 'v') { e.preventDefault(); pasteParamsToCurrent(); return; }
+    }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       const k = (e.key || '').toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoActive(); return; }
       if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redoActive(); return; }
     }
     if (e.key === 'Escape') {
+      if (el('shortcutModal').classList.contains('on')) { el('shortcutModal').classList.remove('on'); return; }
       if (el('docPickerModal').classList.contains('on')) { el('docPickerModal').classList.remove('on'); return; }
       if (el('presetModal').classList.contains('on')) { el('presetModal').classList.remove('on'); return; }
       if (state.boxSelectMode) { setBoxSelectMode(false); return; }
