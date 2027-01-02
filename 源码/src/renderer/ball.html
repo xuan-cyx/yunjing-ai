@@ -24,11 +24,16 @@
     border-radius: 18px;
     overflow: hidden;
     background: #0b0a0e;
-    box-shadow: 0 3px 8px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 12px rgba(0,0,0,0.46);
     display: flex; align-items: center; justify-content: center;
-    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s, box-shadow 0.2s;
   }
-  #ball:hover #ballIco { transform: scale(1.05); }
+  #ball:hover #ballIco {
+    transform: scale(1.06);
+    border-color: var(--accent-border);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 14px rgba(0,0,0,0.48), 0 0 12px var(--accent-soft);
+  }
   #ballIco svg { width: 72px; height: 72px; display: block; position: relative; z-index: 1; }
   #ball:active { transform: translate(-50%, -50%) scale(0.92); }
 
@@ -125,7 +130,7 @@
     position: absolute;
     width: 216px;
     display: none;
-    flex-direction: column; gap: 6px;
+    flex-direction: column; gap: 5px;
   }
   #bmenu.on { display: flex; animation: menuin 0.18s cubic-bezier(0.2, 0.8, 0.3, 1); }
   @keyframes menuin {
@@ -134,8 +139,8 @@
   }
   #bmenu.side-left  { right: calc(50% + 56px); --mslide: 10px; }
   #bmenu.side-right { left: calc(50% + 56px); --mslide: -10px; }
-  #bmenu.below { top: calc(50% - 44px); }
-  #bmenu.above { bottom: calc(50% - 44px); }
+  #bmenu.below { top: max(12px, calc(50% - 155px)); }
+  #bmenu.above { bottom: max(12px, calc(50% - 155px)); }
   /* 收起：滑回球侧淡出，动画走完再移除 */
   #bmenu.out { animation: menuout 0.15s ease-in forwards; pointer-events: none; }
   @keyframes menuout {
@@ -146,21 +151,32 @@
      瓦片色随底板风格(data-style)换材质，主题色/红色全部走token */
   .bmenu-item {
     display: flex; align-items: center; gap: 10px;
-    height: 40px; padding: 0 14px;
-    border-radius: 13px;
+    height: 36px; padding: 0 13px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 16px rgba(0,0,0,0.34);
     background:
       linear-gradient(0deg, var(--lg-tile-bg), var(--lg-tile-bg)),
-      linear-gradient(165deg, rgba(20, 20, 26, calc(var(--mirror-tint, 0.32) * 0.8 + 0.2)) 0%, rgba(8, 8, 12, calc(var(--mirror-tint, 0.32) * 0.8 + 0.2)) 100%);
-    color: var(--text, #fff); font-size: 12.5px;
+      linear-gradient(165deg, rgba(20, 20, 26, calc(var(--mirror-tint, 0.32) * 0.8 + 0.24)) 0%, rgba(8, 8, 12, calc(var(--mirror-tint, 0.32) * 0.8 + 0.24)) 100%);
+    color: var(--text, #fff); font-size: 12.5px; font-weight: 500;
     cursor: pointer;
-    transition: background 0.15s, transform 0.12s;
+    transition: background 0.15s, border-color 0.15s, transform 0.12s;
   }
   .bmenu-item:hover {
+    border-color: var(--accent-border);
     background:
       linear-gradient(0deg, var(--lg-tile-hover), var(--lg-tile-hover)),
-      linear-gradient(165deg, rgba(20, 20, 26, calc(var(--mirror-tint, 0.32) * 0.8 + 0.2)) 0%, rgba(8, 8, 12, calc(var(--mirror-tint, 0.32) * 0.8 + 0.2)) 100%);
-    transform: translateX(2px);
+      linear-gradient(165deg, rgba(20, 20, 26, calc(var(--mirror-tint, 0.32) * 0.8 + 0.24)) 0%, rgba(8, 8, 12, calc(var(--mirror-tint, 0.32) * 0.8 + 0.24)) 100%);
+    transform: translateX(3px);
   }
+  .bmenu-item.accent-item {
+    border-color: color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,0.14));
+    background:
+      linear-gradient(0deg, var(--accent-soft), var(--accent-soft)),
+      linear-gradient(165deg, rgba(20, 20, 26, calc(var(--mirror-tint, 0.32) * 0.8 + 0.24)) 0%, rgba(8, 8, 12, calc(var(--mirror-tint, 0.32) * 0.8 + 0.24)) 100%);
+  }
+  .bmenu-item.accent-item .bl { color: var(--accent-text); font-weight: 600; }
+  .bmenu-sep { height: 1px; margin: 1px 10px; background: rgba(255,255,255,0.12); pointer-events: none; }
   .bmenu-item:active { transform: scale(0.97); }
   .bmenu-item svg { width: 16px; height: 16px; color: var(--accent-text); flex: none; }
   .bmenu-item .bl { flex: 1; white-space: nowrap; }
@@ -229,7 +245,7 @@
       window.yunjing.ballDragStart(downSX, downSY);
     }
   });
-  // 中键短按动作可自定义（设置→小球中键）：layout循环切布局(默认) / gather收纳释放 / hub开关控制台 / pass锁定开关
+  // 中键短按动作可自定义（设置→小球中键）：layout循环切布局(默认) / gather收纳释放 / hub开关控制台 / pass锁定开关 / snip框选截屏
   let ballMiddleAct = 'layout';
   window.yunjing.getConfig().then((c) => { if (c.ui && c.ui.ballMiddle) ballMiddleAct = c.ui.ballMiddle; });
   if (window.yunjing.onUIVars) window.yunjing.onUIVars((u) => { if (u && u.ballMiddle) ballMiddleAct = u.ballMiddle; });
@@ -237,14 +253,16 @@
     if (ballMiddleAct === 'hub') window.yunjing.toggleHub();
     else if (ballMiddleAct === 'layout') window.yunjing.layoutNext();
     else if (ballMiddleAct === 'pass') window.yunjing.getConfig().then((c) => window.yunjing.setConfig({ locked: !c.locked }));
+    else if (ballMiddleAct === 'snip') { if (window.yunjing.screenSnip) window.yunjing.screenSnip({ mode: 'ref', autoAppend: true }); }
     else window.yunjing.ballGather();
   }
   window.addEventListener('mouseup', (e) => {
     if (e.button === 1) return;   // 中键动作走auxclick
     if (dragStarted) window.yunjing.ballDragEnd();
     else if (dragging && moved < 6) window.yunjing.ballGather();   // 左键短按固定=收纳/释放（用户裁定）
-    else if (e.button === 0 && window.yunjing.glassLog) {
+    else if (e.button === 0 && !menuOpen && window.yunjing.glassLog) {
       // 左键松开却没触发任何动作（"点了球没反应"的偶发案）：落指纹，别哑巴
+      // 菜单展开时的左键是"点球收菜单"（由 click 捕获处理），不是没反应，不再误记
       window.yunjing.glassLog('[ballpage] 左键松开未触发 dragging=' + dragging + ' moved=' + moved + ' menuOpen=' + menuOpen);
     }
     dragging = false; dragStarted = false;
@@ -258,14 +276,15 @@
   // ---------- 全局快捷菜单：条目渲染 + 状态同步 + 穿透热区上报 ----------
   // 主进程扩窗后发来球心在窗口内的坐标(cx,cy)和菜单侧向；收起时窗口已复原
   const MENU_ITEMS = [
-    { id: 'hub',     ico: 'brand',    label: '控制台',   act: () => window.yunjing.toggleHub() },
-    { id: 'portrait', ico: 'portrait', label: '人像精修', act: () => { window.yunjing.openCard('portrait'); window.yunjing.ballMenu(false); } },
-    // 唯一的锁：锁定=布局冻结+鼠标穿透PS；未锁定=随时可拖动缩放（布局编辑模式已退役）
-    { id: 'pass',    ico: 'lock',      label: '锁定', toggle: true, act: () => window.yunjing.setConfig({ locked: !st.pass }) },
-    { id: 'settings', ico: 'settings', label: '设置',     act: () => { window.yunjing.openCard('settings'); window.yunjing.ballMenu(false); } },
-    // 面板沉到PS后面（系统压掉置顶）时的逃生口：硬重申全员置顶+堆序+铁序
-    { id: 'top',     ico: 'refresh',   label: '拉回最前', act: () => { window.yunjing.reassertTop(); window.yunjing.ballMenu(false); } },
-    { id: 'quit',    ico: 'power',     label: '退出云景AI', quit: true },
+    { id: 'aigen',    ico: 'gen',      label: 'AI 生图',    accent: true, act: () => { window.yunjing.openCard('ai-gen'); window.yunjing.ballMenu(false); } },
+    { id: 'snip',     ico: 'refs',     label: '框选截屏',   act: () => { window.yunjing.ballMenu(false); setTimeout(() => { if (window.yunjing.screenSnip) window.yunjing.screenSnip({ mode: 'ref', autoAppend: true }); }, 140); } },
+    { id: 'portrait', ico: 'portrait', label: '人像精修',   act: () => { window.yunjing.openCard('portrait'); window.yunjing.ballMenu(false); } },
+    { sep: true },
+    { id: 'hub',      ico: 'brand',    label: '控制台',     act: () => window.yunjing.toggleHub() },
+    { id: 'settings', ico: 'settings', label: '配置后台',   act: () => { window.yunjing.openCard('settings'); window.yunjing.ballMenu(false); } },
+    { id: 'pass',     ico: 'lock',     label: '锁定', toggle: true, act: () => window.yunjing.setConfig({ locked: !st.pass }) },
+    { id: 'top',      ico: 'refresh',  label: '拉回最前',   act: () => { window.yunjing.reassertTop(); window.yunjing.ballMenu(false); } },
+    { id: 'quit',     ico: 'power',    label: '退出云景AI', quit: true },
   ];
   const st = { pass: false };
   let bmenu = null, quitArmTimer = null, rectTimer = null;
@@ -291,8 +310,14 @@
     bmenu.id = 'bmenu';
     bmenu.className = 'on side-' + side + ' ' + (below ? 'below' : 'above');
     for (const it of MENU_ITEMS) {
+      if (it.sep) {
+        const sep = document.createElement('div');
+        sep.className = 'bmenu-sep';
+        bmenu.appendChild(sep);
+        continue;
+      }
       const el = document.createElement('div');
-      el.className = 'bmenu-item' + (it.quit ? ' quit' : '');
+      el.className = 'bmenu-item' + (it.quit ? ' quit' : '') + (it.accent ? ' accent-item' : '');
       el.setAttribute('data-mid', it.id);
       el.innerHTML = (window.YUNJING_ICONS[it.ico] || '') + '<span class="bl">' + it.label + '</span>'
         + (it.toggle ? '<span class="bdot"></span>' : '');
@@ -353,7 +378,7 @@
     window.yunjing.onPeeAlarm(async () => {
       const cfg = await window.yunjing.getConfig();
       const g = cfg.gen || {};
-      if (g.soundOn === false) return;
+      if (g.sound === false || g.soundOn === false) return;
       const vol = (Number(g.soundVol) >= 0 ? Number(g.soundVol) : 60) / 100 * 0.6;
       if (!vol) return;
       try {

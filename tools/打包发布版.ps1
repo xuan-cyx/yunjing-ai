@@ -23,7 +23,8 @@ $ver = [string]$pkg.version
 if (-not $ver) { throw '未能从 源码\package.json 读取版本号' }
 
 Write-Host "==> [1/5] 先同步最新源码到安装目录 (v$ver)..." -ForegroundColor Cyan
-& powershell -ExecutionPolicy Bypass -File $applyScript
+$psExe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
+& $psExe -NoProfile -ExecutionPolicy Bypass -File $applyScript
 if ($LASTEXITCODE -ne 0) { throw "应用修改.ps1 执行失败 (exit=$LASTEXITCODE)" }
 
 Write-Host "==> [2/5] 构建独立发布目录 $distRoot (程序 + 开发源码 + 全部说明文档)..." -ForegroundColor Cyan

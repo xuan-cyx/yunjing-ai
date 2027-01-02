@@ -75,6 +75,7 @@ require('./core/site-lib');   // 云景提示词站：同账号自动同步分�
 require('./core/plib-import');   // 提示词批量导入/搬运（0906）
 require('./core/gen');
 require('./core/viewer');   // 看图层：进度卡右键大图（整屏压暗模糊/滚轮切图/点图贴回，0913）
+require('./core/refs');     // 参考图增强：剪贴板粘贴/浏览器图片拖拽/全分辨率框选截屏/一键AI识图
 require('./core/chat');
 require('./core/site-vault-sync');   // 云景提示词站 · AI 对话 Key/地址/模型双向同步（cc_yunjing ↔ 网站模型服务配置）
 require('./core/forge');

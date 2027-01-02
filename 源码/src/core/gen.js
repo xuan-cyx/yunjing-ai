@@ -1021,6 +1021,7 @@ ctx.placeWithRetry = placeWithRetry;
 
 async function runBatch(params, count, forceDocId) {
   const total = Math.max(1, Math.min(100, Number(count) || 1));
+  const usedRefs = Array.isArray(params.refs) ? params.refs.slice() : [];
   params.prompt = applyPromptControls(params.prompt);   // 滑块/填空值织入最终提示词
 
   // 发起时抓取PS上下文（老插件核心工作流）：
@@ -1199,6 +1200,14 @@ async function runBatch(params, count, forceDocId) {
     await new Promise((r) => setTimeout(r, 700));
     const fin = await sendToPSAwait({ action: 'chartFinish', params: { docId: psCtx ? psCtx.docId : null } }, 120000);
     olog(fin.ok ? '[色卡] 结算完成：已测偏并生成校正层' : '[色卡] 结算失败: ' + (fin.error || ''), fin.ok ? 'ok' : 'err');
+  }
+
+  // 按设置：批次成功完成后自动清空参考图（避免下次生图忘记移除）
+  if (done > 0 && usedRefs.length > 0 && config.gen && config.gen.autoClearRefs === true) {
+    config.gen.refs = [];
+    saveConfig();
+    broadcast('gen-vars', config.gen);
+    olog('🧹 已按设置自动清空参考图');
   }
 
   // 计费（魔改版口径：按请求次数计）；0915起不再显示扣费金额——报错未出图时部分渠道不扣钱，

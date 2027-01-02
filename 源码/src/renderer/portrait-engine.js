@@ -556,6 +556,10 @@
     return out;
   }
 
+  // MediaPipe 的检测结果对象持有 WASM/GPU 内存，用完必须 close，否则批量识别到一半内存爆掉
+  function releaseDetectRes(r) {
+    try { if (r && typeof r.close === 'function') r.close(); } catch (e) {}
+  }
   function detectOnCrop(det, imageEl, normX, normY, normW, normH, rotDeg) {
     if (!det || !imageEl) return [];
     const natW = imageEl.naturalWidth || imageEl.width;
@@ -569,7 +573,7 @@
     const sw = Math.max(16, Math.round((x1 - x0) * natW));
     const sh = Math.max(16, Math.round((y1 - y0) * natH));
     const maxEdge = Math.max(sw, sh);
-    const targetEdge = Math.max(320, Math.min(960, maxEdge));
+    const targetEdge = Math.max(320, Math.min(1100, maxEdge));
     const scale = targetEdge / maxEdge;
     const cw = Math.max(64, Math.round(sw * scale));
     const ch = Math.max(64, Math.round(sh * scale));
@@ -577,52 +581,107 @@
     const c = document.createElement('canvas');
     c.width = cw;
     c.height = ch;
-    const g = c.getContext('2d');
-    const deg = Number(rotDeg) || 0;
-    const rad = deg * Math.PI / 180;
-    if (Math.abs(deg) > 0.01) {
-      g.fillStyle = '#262729';
-      g.fillRect(0, 0, cw, ch);
-      g.save();
-      g.translate(cw * 0.5, ch * 0.5);
-      g.rotate(rad);
-      g.drawImage(imageEl, sx, sy, sw, sh, -cw * 0.5, -ch * 0.5, cw, ch);
-      g.restore();
-    } else {
-      g.drawImage(imageEl, sx, sy, sw, sh, 0, 0, cw, ch);
-    }
-
     let res = null;
-    try { res = det.detect(c); } catch (e) { return []; }
-    const rawList = (res && res.faceLandmarks) ? res.faceLandmarks : [];
-    const cosR = Math.cos(rad);
-    const sinR = Math.sin(rad);
-    const out = [];
-    for (const rawLm of rawList) {
-      const mapped = rawLm.map((p) => {
-        let lx = p.x;
-        let ly = p.y;
-        if (Math.abs(deg) > 0.01) {
-          const px = (lx - 0.5) * cw;
-          const py = (ly - 0.5) * ch;
-          const ux = px * cosR + py * sinR;
-          const uy = -px * sinR + py * cosR;
-          lx = ux / cw + 0.5;
-          ly = uy / ch + 0.5;
-        }
-        return {
-          x: Math.max(0, Math.min(1, (sx + lx * sw) / natW)),
-          y: Math.max(0, Math.min(1, (sy + ly * sh) / natH)),
-          z: p.z || 0,
-        };
-      });
-      const f = analyzeFace(mapped);
-      if (f.bbox.w < 0.008 || f.bbox.h < 0.008) continue;
-      if (f.center.x <= 0.002 || f.center.x >= 0.998 || f.center.y <= 0.002 || f.center.y >= 0.998) continue;
-      f._cropScale = cw / sw;
-      out.push(f);
+    try {
+      const g = c.getContext('2d');
+      const deg = Number(rotDeg) || 0;
+      const rad = deg * Math.PI / 180;
+      if (Math.abs(deg) > 0.01) {
+        g.fillStyle = '#262729';
+        g.fillRect(0, 0, cw, ch);
+        g.save();
+        g.translate(cw * 0.5, ch * 0.5);
+        g.rotate(rad);
+        g.drawImage(imageEl, sx, sy, sw, sh, -cw * 0.5, -ch * 0.5, cw, ch);
+        g.restore();
+      } else {
+        g.drawImage(imageEl, sx, sy, sw, sh, 0, 0, cw, ch);
+      }
+      try { res = det.detect(c); } catch (e) { return []; }
+      const rawList = (res && res.faceLandmarks) ? res.faceLandmarks : [];
+      const cosR = Math.cos(rad);
+      const sinR = Math.sin(rad);
+      const out = [];
+      for (const rawLm of rawList) {
+        const mapped = rawLm.map((p) => {
+          let lx = p.x;
+          let ly = p.y;
+          if (Math.abs(deg) > 0.01) {
+            const px = (lx - 0.5) * cw;
+            const py = (ly - 0.5) * ch;
+            const ux = px * cosR + py * sinR;
+            const uy = -px * sinR + py * cosR;
+            lx = ux / cw + 0.5;
+            ly = uy / ch + 0.5;
+          }
+          return {
+            x: Math.max(0, Math.min(1, (sx + lx * sw) / natW)),
+            y: Math.max(0, Math.min(1, (sy + ly * sh) / natH)),
+            z: p.z || 0,
+          };
+        });
+        const f = analyzeFace(mapped);
+        if (f.bbox.w < 0.008 || f.bbox.h < 0.008) continue;
+        if (f.center.x <= 0.002 || f.center.x >= 0.998 || f.center.y <= 0.002 || f.center.y >= 0.998) continue;
+        f._cropScale = cw / sw;
+        out.push(f);
+      }
+      return out;
+    } finally {
+      releaseDetectRes(res);
+      c.width = 0; c.height = 0;
     }
-    return out;
+  }
+
+  function detectOnRotated(det, imageEl, deg) {
+    if (!det || !imageEl) return [];
+    const natW = imageEl.naturalWidth || imageEl.width;
+    const natH = imageEl.naturalHeight || imageEl.height;
+    const maxEdge = 1600;
+    const s = Math.min(1, maxEdge / Math.max(natW, natH));
+    const bw = Math.max(32, Math.round(natW * s));
+    const bh = Math.max(32, Math.round(natH * s));
+    const rad = (Number(deg) || 0) * Math.PI / 180;
+    const cosR = Math.cos(rad), sinR = Math.sin(rad);
+    const outW = Math.round(Math.abs(cosR) * bw + Math.abs(sinR) * bh);
+    const outH = Math.round(Math.abs(sinR) * bw + Math.abs(cosR) * bh);
+    const c = document.createElement('canvas');
+    c.width = outW; c.height = outH;
+    let res = null;
+    try {
+      const g = c.getContext('2d');
+      g.fillStyle = '#262729';
+      g.fillRect(0, 0, outW, outH);
+      g.save();
+      g.translate(outW * 0.5, outH * 0.5);
+      g.rotate(rad);
+      g.drawImage(imageEl, -bw * 0.5, -bh * 0.5, bw, bh);
+      g.restore();
+      try { res = det.detect(c); } catch (e) { return []; }
+      const rawList = (res && res.faceLandmarks) ? res.faceLandmarks : [];
+      const out = [];
+      for (const rawLm of rawList) {
+        const mapped = rawLm.map((p) => {
+          const rx = (p.x - 0.5) * outW;
+          const ry = (p.y - 0.5) * outH;
+          // 逆向旋转回原图（缩放后）坐标
+          const ox = rx * cosR + ry * sinR;
+          const oy = -rx * sinR + ry * cosR;
+          return {
+            x: Math.max(0, Math.min(1, ox / bw + 0.5)),
+            y: Math.max(0, Math.min(1, oy / bh + 0.5)),
+            z: p.z || 0,
+          };
+        });
+        const f = analyzeFace(mapped);
+        if (f.bbox.w < 0.008 || f.bbox.h < 0.008) continue;
+        out.push(f);
+      }
+      return out;
+    } finally {
+      releaseDetectRes(res);
+      c.width = 0; c.height = 0;
+    }
   }
 
   async function detectFaces(imageEl, poses) {
@@ -630,13 +689,15 @@
     const natW = imageEl.naturalWidth || imageEl.width;
     const natH = imageEl.naturalHeight || imageEl.height;
 
-    // Stage 1: Full-image detection (1600px max edge)
-    const src = downscaleForDetect(imageEl, 1600);
+    // Stage 1: 全图检测（长边 1920：比原来 1600 更能抓到合影/远景里的小脸）
+    const src = downscaleForDetect(imageEl, 1920);
     const stage1Scale = (src.width || natW) / Math.max(1, natW);
     const res1 = detector.detect(src);
     let faces = (res1 && res1.faceLandmarks)
       ? res1.faceLandmarks.map((lms) => { const f = analyzeFace(lms); f._cropScale = stage1Scale; return f; })
       : [];
+    releaseDetectRes(res1);
+    if (src !== imageEl) { src.width = 0; src.height = 0; }
 
     // Stage 2: Pose-guided head crops for small/distant/side-profile people missed in Stage 1
     if (Array.isArray(poses) && poses.length) {
@@ -701,11 +762,42 @@
       }
     }
 
-    faces = dedupeFaces(faces);
+    let merged = dedupeFaces(faces);
+
+    // Stage 3b: 已检出但都是小脸（多为人像合影/远景）→ 2×2 重叠分块补扫，找回漏掉的小脸
+    if (merged.length) {
+      let minFw = 1;
+      for (const f of merged) minFw = Math.min(minFw, f.faceWidth || 1);
+      if (minFw < 0.10) {
+        const tiles2 = [
+          [0, 0, 0.56, 0.56],
+          [0.44, 0, 0.56, 0.56],
+          [0, 0.44, 0.56, 0.56],
+          [0.44, 0.44, 0.56, 0.56],
+        ];
+        for (const [tx, ty, tw, th] of tiles2) {
+          const found = detectOnCrop(detector, imageEl, tx, ty, tw, th, 0);
+          if (found.length) merged = merged.concat(found);
+        }
+        merged = dedupeFaces(merged);
+      }
+    }
+
+    // Stage 3c: 仍然 0 张 → 照片可能被横躺/倒着保存（EXIF 没校正），整图旋 ±90° 再试
+    if (!merged.length) {
+      for (const deg of [-90, 90]) {
+        let found = detectOnRotated(detector, imageEl, deg);
+        if (!found.length) {
+          const sDet = await ensureSensitiveDetector();
+          if (sDet && sDet !== detector) found = detectOnRotated(sDet, imageEl, deg);
+        }
+        if (found.length) { merged = dedupeFaces(found); break; }
+      }
+    }
 
     // Stage 4: High-res landmark refinement for small faces (faceWidth < 0.16)
     const refinedList = [];
-    for (const f of faces) {
+    for (const f of merged) {
       if (f.faceWidth < 0.16) {
         const pad = 0.55;
         const bx = f.bbox.x - f.bbox.w * pad;
@@ -727,7 +819,6 @@
     finalList.sort((a, b) => a.center.x - b.center.x);
     return finalList;
   }
-
   async function detectFaceInBox(imageEl, normBox) {
     if (!detector) throw new Error('识脸模型尚未初始化');
     if (!imageEl || !normBox) return { ok: false, error: '选区参数无效' };
@@ -778,9 +869,10 @@
 
   function detectPoses(imageEl) {
     if (!poseDetector) return [];
+    let src = null, res = null;
     try {
-      const src = downscaleForDetect(imageEl, 1280);
-      const res = poseDetector.detect(src);
+      src = downscaleForDetect(imageEl, 1280);
+      res = poseDetector.detect(src);
       const raw = (res && res.landmarks) ? res.landmarks : [];
       return raw.map((lms) => {
         const pts = lms.map((p) => ({ x: p.x, y: p.y, z: p.z || 0, v: p.visibility != null ? p.visibility : 1 }));
@@ -791,26 +883,31 @@
     } catch (e) {
       console.warn('[portrait] detectPoses error:', e && e.message || e);
       return [];
+    } finally {
+      releaseDetectRes(res);
+      try { if (src && src !== imageEl) { src.width = 0; src.height = 0; } } catch (e2) {}
     }
   }
 
   function segmentPortrait(imageEl) {
     if (!segDetector) return null;
-    let res = null;
+    let res = null, src = null;
     try {
-      const src = downscaleForDetect(imageEl, 512);
+      src = downscaleForDetect(imageEl, 512);
       res = segDetector.segment(src);
       const cm = res && res.categoryMask;
       if (!cm) return null;
       const w = cm.width;
       const h = cm.height;
       const copied = new Uint8Array(cm.getAsUint8Array());
+      try { if (typeof cm.close === 'function') cm.close(); } catch (eC) {}
       return { width: w, height: h, classes: copied };
     } catch (e) {
       console.warn('[portrait] segmentPortrait error:', e && e.message || e);
       return null;
     } finally {
       try { if (res && typeof res.close === 'function') res.close(); } catch (e) {}
+      try { if (src && src !== imageEl) { src.width = 0; src.height = 0; } } catch (e2) {}
     }
   }
 
@@ -1500,15 +1597,18 @@
   }
 
   // ---------- 4. 精细液化变形图元编译 ----------
-  const MAX_WARPS = 120;
+  const MAX_WARPS = 200;
   const MAX_SPOTS = 48;
 
   function buildWarpPrimitives(faces, paramsForFace, imgW, imgH, poses, bodyParams, manualWarps) {
     const aspect = imgW / Math.max(1, imgH);
     const toA = (p) => ({ x: p.x * aspect, y: p.y });
     const warps = [];
-    const validManual = Array.isArray(manualWarps) ? manualWarps.slice(-64) : [];
+    const validManual = Array.isArray(manualWarps) ? manualWarps.slice(-128) : [];
     const autoCap = Math.max(0, MAX_WARPS - validManual.length);
+    // 美体参数统一来自「全局参数」：选着某张人脸时美体滑杆也写全局，以下在脸部循环前先取出来
+    const bp = normParams(bodyParams || {});
+    const bodyMaster = Math.max(0, Math.min(1, (bp.masterStrength != null ? bp.masterStrength : 100) / 100));
 
     function push(mode, pt, radius, vx, vy, isManual) {
       const cap = isManual ? MAX_WARPS : autoCap;
@@ -1733,15 +1833,13 @@
         push(0, lm[0], fw * 0.165, -vxDown * k, -vyDown * k);
         push(0, lm[17], fw * 0.145, -vxDown * k * 0.55, -vyDown * k * 0.55);
       }
-      if (p.smallHead > 0) {
+      if (bp.smallHead > 0) {
         const headCenter = { x: f.center.x, y: f.center.y - f.faceHeight * 0.12 };
-        push(1, headCenter, Math.max(fw, fh) * 0.88, -warpCurve(p.smallHead) * master * 0.085, 0);
+        push(1, headCenter, Math.max(fw, fh) * 0.88, -warpCurve(bp.smallHead) * bodyMaster * 0.085, 0);
       }
     }
 
     // Body warps from MediaPipe Pose
-    const bp = normParams(bodyParams || {});
-    const bodyMaster = Math.max(0, Math.min(1, (bp.masterStrength != null ? bp.masterStrength : 100) / 100));
     let legStretch = { yTop: 0.5, yBot: 0.95, strength: 0, active: 0 };
 
     if (bodyMaster > 0.0001 && poses && poses.length && (bp.slimWaist > 0 || bp.slimShoulders > 0 || bp.slimArms > 0 || bp.longNeck > 0 || Math.abs(bp.hipCurve) > 0 || bp.slimLegs > 0 || bp.slimCalf > 0 || bp.longLegs > 0)) {
@@ -1922,6 +2020,17 @@
     }
   `;
 
+  // 手动液化拖动时的轻量直出：只把变形后的纹理直接送到屏幕，跳过整套磨皮/修肤重采样
+  const FS_BLIT = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D uTex;
+    out vec4 outColor;
+    void main() {
+      outColor = texture(uTex, vUv);
+    }
+  `;
+
   const FS_RETOUCH = `#version 300 es
     precision highp float;
     in vec2 vUv;
@@ -2035,27 +2144,14 @@
 
     vec3 smoothFreqPreserve(vec2 uv, vec3 cur, float strength, float healedAmt) {
       float rLow = max(uTexel.x * 2.5, uFaceRadius * (0.018 + 0.024 * strength));
-      float sigma = 0.040 + 0.058 * strength;
+      // 颜色容差：常态皮肤纹理（±8%）几乎等权参与平均，只有发丝/眉毛这类强边缘才被挡在外面
+      float sigma = 0.10 + 0.10 * strength;
       vec3 lowFreq = bilatRing(uv, cur, rLow, sigma);
-      float rFine = max(uTexel.x * 1.2, uFaceRadius * 0.0065);
-      vec3 fine = (
-        cur * 4.0 +
-        (texture(uWarped, clamp(uv + vec2(rFine, 0.0), vec2(0.0), vec2(1.0))).rgb +
-         texture(uWarped, clamp(uv - vec2(rFine, 0.0), vec2(0.0), vec2(1.0))).rgb +
-         texture(uWarped, clamp(uv + vec2(0.0, rFine), vec2(0.0), vec2(1.0))).rgb +
-         texture(uWarped, clamp(uv - vec2(0.0, rFine), vec2(0.0), vec2(1.0))).rgb) * 2.0 +
-        texture(uWarped, clamp(uv + vec2(rFine, rFine), vec2(0.0), vec2(1.0))).rgb +
-        texture(uWarped, clamp(uv + vec2(-rFine, rFine), vec2(0.0), vec2(1.0))).rgb +
-        texture(uWarped, clamp(uv + vec2(rFine, -rFine), vec2(0.0), vec2(1.0))).rgb +
-        texture(uWarped, clamp(uv + vec2(-rFine, -rFine), vec2(0.0), vec2(1.0))).rgb
-      ) / 16.0;
-      vec3 highFreq = clamp(cur - fine, vec3(-0.045), vec3(0.045)) * (1.0 - healedAmt * 0.92);
-      float texKeep = mix(0.32, 1.15, uTextureKeep);
-      vec3 reconstructed = clamp(lowFreq + highFreq * texKeep, vec3(0.0), vec3(1.0));
-      float oY = luma(cur);
-      float rY = luma(reconstructed);
-      vec3 lumMatched = clamp(cur + (rY - oY), vec3(0.0), vec3(1.0));
-      return mix(lumMatched, reconstructed, 0.24);
+      // 质感分层：低频=双边降噪后的肤色底色，细节层=原位相减（毛孔/细纹）
+      vec3 detail = cur - lowFreq;
+      // 毛孔保留：滑杆越低细节保留越少（越光滑）；磨皮力度越大细节保留也同步收紧
+      float keep = clamp(uTextureKeep * 0.85, 0.0, 1.0) * (1.0 - healedAmt * 0.9) * (1.0 - 0.50 * strength);
+      return clamp(lowFreq + detail * keep, vec3(0.0), vec3(1.0));
     }
 
     vec3 liftValleys(vec2 uv, vec3 col, float mask, float strength, float radScale) {
@@ -2102,7 +2198,7 @@
       // 1. 面部高低频保毛孔磨皮（护发丝 + 祛痘环抑制）
       if (uSkinSmooth > 0.001 && skinMask > 0.004) {
         vec3 target = smoothFreqPreserve(vUv, col, uSkinSmooth, healedAmt);
-        col = mix(col, target, skinMask * uSkinSmooth * 0.76);
+        col = mix(col, target, skinMask * pow(clamp(uSkinSmooth, 0.0, 1.0), 0.75) * 0.95);
       }
 
       // 1b. 中性灰匀光影 & 1b2. 局部肤色匀净（共用 wide 采样，零全局偏色）
@@ -2112,14 +2208,14 @@
         float wY = luma(wide);
         float cY = luma(col);
         if (uNeutralGray > 0.001) {
-          float dY = clamp((wY - cY) * skinMask * uNeutralGray * 0.40, -0.075, 0.075);
+          float dY = clamp((wY - cY) * skinMask * uNeutralGray * 0.55, -0.085, 0.085);
           col = clamp(col + vec3(dY), vec3(0.0), vec3(1.0));
           cY = luma(col);
         }
         if (uSkinEven > 0.001) {
           vec3 colChr = col - vec3(cY);
           vec3 wideChr = wide - vec3(wY);
-          vec3 targetChr = mix(colChr, wideChr, skinMask * uSkinEven * 0.38);
+          vec3 targetChr = mix(colChr, wideChr, skinMask * uSkinEven * 0.50);
           col = clamp(vec3(cY) + targetChr, vec3(0.0), vec3(1.0));
         }
       }
@@ -2127,19 +2223,19 @@
       // 1c. 3D 立体光影 + 立体鼻梁光影（乘性 Dodge/Burn，纯明暗塑形，零色偏）
       float sculptHi = max(uFace3D, uNoseBridge * 0.85);
       if (sculptHi > 0.001 && hiMask > 0.004) {
-        float boost = hiMask * sculptHi * 0.048 * smoothstep(0.12, 0.85, luma(col));
+        float boost = hiMask * sculptHi * 0.062 * smoothstep(0.12, 0.85, luma(col));
         col = clamp(col * (1.0 + boost), vec3(0.0), vec3(1.0));
       }
       float sculptCo = max(uFace3D * 0.72, uNoseBridge * 0.65);
       if (sculptCo > 0.001 && coMask > 0.004) {
-        float shade = coMask * sculptCo * 0.040 * smoothstep(0.95, 0.25, luma(col));
+        float shade = coMask * sculptCo * 0.052 * smoothstep(0.95, 0.25, luma(col));
         col = clamp(col * (1.0 - shade), vec3(0.0), vec3(1.0));
       }
 
       // 1d. 身体皮肤同步磨皮
       if (uBodySkinSmooth > 0.001 && bodySkinMask > 0.004) {
         vec3 bTarget = smoothFreqPreserve(vUv, col, uBodySkinSmooth, 0.0);
-        col = mix(col, bTarget, bodySkinMask * uBodySkinSmooth * 0.72);
+        col = mix(col, bTarget, bodySkinMask * pow(clamp(uBodySkinSmooth, 0.0, 1.0), 0.75) * 0.90);
       }
 
       // 2. 淡黑眼圈（局部参考引导提亮 + 柔和暖调中和）
@@ -2277,6 +2373,18 @@
 
       this.progWarp = createProgram(gl, VS_QUAD, FS_WARP);
       this.progRetouch = createProgram(gl, VS_QUAD, FS_RETOUCH);
+      this.progBlit = createProgram(gl, VS_QUAD, FS_BLIT);
+
+      // 判断是否为软件渲染（无独显 / 显卡被禁用时浏览器走 SwiftShader），决定预览分辨率上限
+      try {
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        this.gpuName = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+      } catch (eGpuName) { this.gpuName = ''; }
+      this.isSoftware = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(this.gpuName);
+      this.locBlit = {
+        uFlipY: gl.getUniformLocation(this.progBlit, 'uFlipY'),
+        uTex: gl.getUniformLocation(this.progBlit, 'uTex'),
+      };
 
       // Cache all uniform locations once to eliminate per-frame GL lookup overhead
       this.locWarp = {
@@ -2409,13 +2517,18 @@
       }
       this.srcW = w;
       this.srcH = h;
-      this.canvas.width = w;
-      this.canvas.height = h;
-      this._ensureFbo(w, h);
+      // 画布与变形 FBO 的实际尺寸交给 render() 按显示需要来定，这里不再一次性分配全尺寸缓冲（省内存、少一次重分配）
 
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.bindTexture(gl.TEXTURE_2D, this.texSrc);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      // 预览按显示分辨率缩采样时用三线性 mipmap，避免大图缩小后发虚/闪烁；失败则退回线性过滤
+      try {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      } catch (eMip) {
+        try { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); } catch (eMip2) {}
+      }
 
       const empty = this._emptyTexCanvas;
       this.hasMask = !!(mask1Canvas || mask2Canvas);
@@ -2439,10 +2552,20 @@
       const w = this.srcW, h = this.srcH;
       const aspect = w / Math.max(1, h);
 
-      // Adaptive interactive proxy for >2400px DSLR images (full-res settles immediately on release)
+      // 显示驱动的预览分辨率：opts.maxEdge 由界面按「屏幕显示像素 × 缩放 × DPR」算好传进来，
+      // 不再每次都按原图全尺寸重算（大图 6000×4000 全尺寸每帧跑两遍着色器是无核显机器卡顿的根因）
       let rw = w, rh = h;
-      if (opts.interactive && Math.max(w, h) > 2400) {
-        const s = 2048 / Math.max(w, h);
+      const natMax = Math.max(w, h);
+      if (opts.maxEdge && Number(opts.maxEdge) > 0) {
+        const capEdge = Math.min(natMax, Math.max(256, Math.round(Number(opts.maxEdge))));
+        if (natMax > capEdge) {
+          const s = capEdge / natMax;
+          rw = Math.max(64, Math.round(w * s));
+          rh = Math.max(64, Math.round(h * s));
+        }
+      } else if (opts.interactive && natMax > 2400) {
+        // 兼容旧调用：没传 maxEdge 时仍走原来的 2048 交互代理
+        const s = 2048 / natMax;
         rw = Math.max(64, Math.round(w * s));
         rh = Math.max(64, Math.round(h * s));
       }
@@ -2504,6 +2627,20 @@
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
 
+      // 手动液化拖动中（无核显时）只直出变形结果：跳过整屏磨皮/修肤的 16 采样重算，落笔结束再补全效果
+      if (opts.warpOnly) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, rw, rh);
+        gl.useProgram(this.progBlit);
+        gl.uniform1f(this.locBlit.uFlipY, 1.0);
+        gl.uniform1i(this.locBlit.uTex, 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, needWarp ? this.texWarp : this.texSrc);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindVertexArray(null);
+        return { legStretch, warpCount: warps.length, spotCount: 0, renderW: rw, renderH: rh, bypassedWarp: !needWarp, warpOnly: true };
+      }
+
       let avgSmooth = 0, avgNeutral = 0, avgSkinEven = 0, avg3D = 0, avgNoseB = 0, avgKeep = 0;
       let avgDark = 0, avgNaso = 0, avgFh = 0, avgNk = 0;
       let avgShine = 0, avgEye = 0, avgRedEye = 0, avgTeeth = 0, avgBlemish = 0, avgSens = 0, avgFw = 0.25;
@@ -2562,7 +2699,7 @@
       gl.uniform1f(lr.uFlipY, 1.0);
       gl.uniform2f(lr.uTexel, 1.0 / rw, 1.0 / rh);
       gl.uniform1f(lr.uAspect, aspect);
-      gl.uniform1f(lr.uFaceRadius, Math.max(0.06, avgFw));
+      gl.uniform1f(lr.uFaceRadius, Math.max(0.06, avgFw * aspect));
       gl.uniform1f(lr.uHasRestoreMask, (!showOriginal && this.hasRestoreMask) ? 1.0 : 0.0);
       gl.uniform1f(lr.uBlemishHeal, showOriginal ? 0 : avgBlemish);
       gl.uniform1i(lr.uSpotCount, spotCount);
@@ -2625,6 +2762,9 @@
       try { gl.deleteVertexArray(this.vao); } catch (e) {}
       try { gl.deleteProgram(this.progWarp); } catch (e) {}
       try { gl.deleteProgram(this.progRetouch); } catch (e) {}
+      try { gl.deleteProgram(this.progBlit); } catch (e) {}
+      // 导出用的临时全尺寸上下文用完即释放，避免多次「回贴 PS」后撞到浏览器 WebGL 上下文数量上限
+      try { const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); } catch (e) {}
     }
   }
 

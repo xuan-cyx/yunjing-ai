@@ -373,10 +373,42 @@
     border-radius: 12px; background: var(--inset-bg); border: 1px solid var(--accent-border);
   }
   #imgPrev.on { display: flex; }
-  #imgPrev img { height: 46px; max-width: 110px; border-radius: 8px; object-fit: cover; border: 1px solid var(--inset-border); }
+  #attList { display: flex; align-items: center; gap: 6px; flex: none; max-width: 62%; overflow-x: auto; }
+  #attList::-webkit-scrollbar { height: 0; }
+  .attItem { position: relative; flex: none; }
+  .attItem img { display: block; height: 50px; max-width: 86px; min-width: 36px; border-radius: 8px; object-fit: cover; border: 1px solid var(--inset-border); background: rgba(0,0,0,.3); }
+  .attItem .attRm { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; border: none; background: rgba(20,24,34,.92); color: #fff; font-size: 10px; line-height: 18px; text-align: center; cursor: pointer; padding: 0; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .attItem .attRm:hover { background: rgba(255,80,80,.9); }
   #imgPrev .lbl { flex: 1; min-width: 0; font-size: 11px; color: var(--accent-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #imgPrev .rm { width: 24px; height: 24px; border: none; border-radius: 8px; background: var(--btn-bg); color: var(--text); cursor: pointer; font-size: 11px; }
+  #imgPrev .rm { width: 24px; height: 24px; flex: none; border: none; border-radius: 8px; background: var(--btn-bg); color: var(--text); cursor: pointer; font-size: 11px; }
   #imgPrev .rm:hover { background: rgba(255,80,80,.25); color: var(--err); }
+  #attChips { display: none; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  #attChips.on { display: flex; }
+  .attChip { height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--accent-border); background: var(--accent-soft, rgba(120,160,255,.12)); color: var(--accent-text); font-size: 11.5px; cursor: pointer; white-space: nowrap; transition: filter .12s, transform .12s; }
+  .attChip:hover { filter: brightness(1.15); }
+  .attChip:active { transform: scale(.96); }
+  #card.dragging::after { content: '松手把图片发给 AI'; position: absolute; inset: calc(10px * var(--zi, 1)); z-index: 90; display: flex; align-items: center; justify-content: center; border-radius: calc(22px * var(--zi, 1)); border: 2px dashed var(--accent-border); background: rgba(10,16,28,.74); color: var(--accent-text); font-size: 14px; pointer-events: none; }
+  .mimgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
+  .mimgs .mimg { margin-bottom: 0; height: 96px; max-width: 150px; width: auto; object-fit: cover; cursor: zoom-in; }
+  .mimg, .attItem img { cursor: zoom-in; }
+  #imgLightbox {
+    position: fixed; inset: 0; z-index: 120; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; padding: 24px;
+    background: rgba(8, 10, 16, 0.88); backdrop-filter: blur(8px);
+  }
+  #imgLightbox.on { display: flex; }
+  #imgLightbox img {
+    max-width: min(94vw, 1100px); max-height: 80vh; object-fit: contain;
+    border-radius: 10px; box-shadow: 0 18px 48px rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.16);
+    background: #0d1018;
+  }
+  #imgLbMeta { font-size: 12px; color: rgba(226,232,240,0.88); max-width: 85vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #imgLbClose {
+    position: absolute; top: 14px; right: 16px; width: 32px; height: 32px;
+    border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(20,24,34,0.85); color: #fff; font-size: 14px; cursor: pointer;
+  }
+  #imgLbClose:hover { background: rgba(255,80,80,0.75); border-color: rgba(255,80,80,0.85); }
 
   #composer {
     flex: none; border-radius: 14px; overflow: hidden;
@@ -635,13 +667,22 @@
           <button id="newMsgTip" data-pass>↓ 有新消息</button>
         </div>
         <div id="imgPrev">
-          <img id="imgPrevPic" alt="">
-          <span class="lbl">已抓取 PS 选区 · 将随下一条消息发给 AI</span>
-          <button class="rm" id="imgPrevRm" title="移除图片">✕</button>
+          <div id="attList"></div>
+          <span class="lbl" id="attHint">已附图片 · 将随下一条消息发给 AI</span>
+          <button class="rm" id="imgPrevRm" title="清空全部图片">✕</button>
         </div>
+        <div id="attChips">
+          <button class="attChip" type="button" data-chip="read">读懂这张图</button>
+          <button class="attChip" type="button" data-chip="ocr">提取图中文字</button>
+          <button class="attChip" type="button" data-chip="plan">修图思路</button>
+          <button class="attChip" type="button" data-chip="prompt">出提示词</button>
+        </div>
+        <input type="file" id="fileImg" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" multiple hidden>
         <div id="composer" data-pass>
           <textarea id="input" placeholder="输入消息，问问 AI…" title="Enter 发送，Shift+Enter 换行" rows="1"></textarea>
           <div class="composerBar">
+            <button class="cbtn" id="btnAddImg" data-pass title="添加本地照片/截图（可多选，最多 4 张；也可直接粘贴或拖进窗口）">＋ 照片</button>
+            <button class="cbtn" id="btnSnipChat" data-pass title="框选屏幕截图（可一键贴入对话、立即识图或反推提示词）">截屏</button>
             <button class="cbtn" id="btnCap" data-pass title="抓取 PS 选区作为图片（需在 PS 里先框选）"></button>
             <button class="cbtn" id="btnLib" data-pass title="打开云景提示词库">词库</button>
             <div class="sp"></div>
@@ -651,6 +692,10 @@
       </div>
 
       <div id="viewSet">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:11px;background:var(--accent-soft);border:1px solid var(--accent-border)">
+          <span style="font-size:11.5px;color:var(--accent-text)">已上线集中配置后台，可统一管理生图/对话渠道与网站账号</span>
+          <button id="btnGoBackend" type="button" data-pass style="height:26px;padding:0 10px;border:none;border-radius:8px;background:var(--accent);color:#fff;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0">配置后台 ↗</button>
+        </div>
         <div>
           <div class="slabel">默认渠道 / 模型</div>
           <div class="srow">
@@ -739,6 +784,13 @@
 <!-- 原地换模型重试浮层 -->
 <div id="retryModelPop" data-pass></div>
 
+<!-- 图片点击看大图灯箱 -->
+<div id="imgLightbox" data-pass>
+  <button id="imgLbClose" type="button" title="关闭（Esc）">✕</button>
+  <img id="imgLbPic" alt="大图预览" />
+  <div id="imgLbMeta"></div>
+</div>
+
 <!-- 保存到词库 / 发布到社区弹层 -->
 <div id="saveDlg" class="ovl">
   <div class="dlgCard">
@@ -798,7 +850,7 @@
   const newMsgTip = $('newMsgTip');
 
   const state = {
-    sessions: [], currentId: '', messages: [], sending: false, pendingImg: null,
+    sessions: [], currentId: '', messages: [], sending: false, attachments: [], msgAtts: {},
     account: { connected: false, name: '', uid: '', authExpired: false },
     site: { connected: false, syncing: false, lastSync: 0, error: '', account: { name: '', uid: '' }, count: 0 },
     acctSwitch: false, acctLogoutArm: 0, delArm: null, clearArm: null,
@@ -930,13 +982,37 @@
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
 
-    if (m.img) {
+    if (m.img && !(Array.isArray(m.imgs) && m.imgs.length)) {
       const im = document.createElement('img');
-      im.className = 'mimg'; im.alt = 'PS 选区截图';
+      im.className = 'mimg'; im.alt = 'PS 选区截图'; im.title = '点击查看大图';
       const p = String(m.img).replace(/\\/g, '/');
-      im.src = encodeURI('file:///' + p);
+      im.src = /^data:image\//i.test(p) ? p : encodeURI('file:///' + p);
       im.addEventListener('error', () => { try { im.remove(); } catch (_) {} });
+      im.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const hi = (state.msgAtts[String(m.id)] && state.msgAtts[String(m.id)][0] && state.msgAtts[String(m.id)][0].dataUrl) || im.src;
+        openImgLightbox(hi, 'PS 选区截图');
+      });
       bubble.appendChild(im);
+    }
+    if (Array.isArray(m.imgs) && m.imgs.length) {
+      const box = document.createElement('div'); box.className = 'mimgs';
+      m.imgs.forEach((it, idx) => {
+        if (!it || !it.thumb) return;
+        const im = document.createElement('img');
+        im.className = 'mimg'; im.alt = '附图'; im.src = it.thumb;
+        const label = (it.name || '图片') + (it.w && it.h ? ' · ' + it.w + '×' + it.h : '');
+        im.title = label + '（点击查看大图）';
+        im.addEventListener('error', () => { try { im.remove(); } catch (_) {} });
+        im.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const memAtts = state.msgAtts[String(m.id)];
+          const hi = (memAtts && memAtts[idx] && memAtts[idx].dataUrl) || it.thumb;
+          openImgLightbox(hi, label);
+        });
+        box.appendChild(im);
+      });
+      if (box.childNodes.length) bubble.appendChild(box);
     }
     const content = String(m.content || '');
     if (role === 'assistant' && !m.error) renderRich(bubble, content);
@@ -978,11 +1054,12 @@
           b.textContent = ok ? '已复制 ✓' : '复制失败'; b.classList.toggle('ok', ok);
           setTimeout(() => { b.textContent = '复制'; b.classList.remove('ok'); }, 1300);
         });
-        mkAct('贴回生成', '填入提示词卡并准备生成', '', (b) => {
+        mkAct('贴回生成', '填入 AI 生图卡并准备生成', '', (b) => {
           const txt = extractPrompt(content);
           try { api.setConfig({ gen: { prompt: txt } }); } catch (_) {}
-          try { if (api.armModule) api.armModule('prompt-box'); } catch (_) {}
-          try { if (api.focusCard) api.focusCard('prompt-box'); else if (api.showCard) api.showCard('prompt-box'); } catch (_) {}
+          try { if (api.sendPromptForceFill) api.sendPromptForceFill(txt); } catch (_) {}
+          try { if (api.armModule) api.armModule('ai-gen'); } catch (_) {}
+          try { if (api.focusCard) api.focusCard('ai-gen'); else if (api.showCard) api.showCard('ai-gen'); } catch (_) {}
           b.textContent = '已贴回 ✓'; b.classList.add('ok');
           setTimeout(() => { b.textContent = '贴回生成'; b.classList.remove('ok'); }, 1400);
         });
@@ -1503,7 +1580,8 @@
     for (let i = end; i >= 0; i--) {
       if (state.messages[i] && state.messages[i].role === 'user') {
         const m = state.messages[i];
-        return { text: m.content === '[图片]' ? '' : String(m.content || ''), img: m.img || null };
+        const isEmptyImg = /^\[图片(×\d+)?\]$/.test(String(m.content || ''));
+        return { text: isEmptyImg ? '' : String(m.content || ''), img: m.img || null, imgs: Array.isArray(m.imgs) ? m.imgs : null, atts: state.msgAtts[String(m.id)] || null };
       }
     }
     return null;
@@ -1553,7 +1631,7 @@
   async function retryFromMsg(msgId, overrideModel) {
     if (state.sending) return;
     const prev = findPrevUserMsg(msgId);
-    if (!prev || (!prev.text && !prev.img)) { showToast('未找到对应的提问内容', 'err'); return; }
+    if (!prev || (!prev.text && !prev.img && !(prev.imgs && prev.imgs.length))) { showToast('未找到对应的提问内容', 'err'); return; }
     if (overrideModel && overrideModel.provider && overrideModel.model) {
       try {
         await api.setConfig({ chat: { provider: overrideModel.provider, model: overrideModel.model } });
@@ -1561,30 +1639,45 @@
         showToast('已切换至 ' + overrideModel.model + ' 重试', 'ok');
       } catch (_) {}
     }
-    await sendTextDirectly(prev.text, prev.img);
+    // 重新回答要带上原图：优先用内存里的原附件；老消息（只有路径/缩略图）再转一份
+    let atts = Array.isArray(prev.atts) ? prev.atts.slice() : [];
+    if (!atts.length && prev.img && api.imageToDataUrl) {
+      try { const c = await api.imageToDataUrl(prev.img, 2048); if (c && c.ok) atts = [await attachmentFromDataUrl(c.dataUrl, '图片', c.w, c.h)]; } catch (_) {}
+    }
+    if (!atts.length && prev.imgs && prev.imgs.length) {
+      for (const it of prev.imgs) if (it && it.thumb) atts.push(await attachmentFromDataUrl(it.thumb, it.name || '图片', it.w, it.h));
+    }
+    await sendTextDirectly(prev.text, atts);
   }
-  async function send() {
-    const text = inputEl.value.trim();
-    if ((!text && !state.pendingImg) || state.sending) return;
-    const img = state.pendingImg;
-    inputEl.value = ''; autoGrow();
-    setPendingImg(null);
-    await sendTextDirectly(text, img);
+  async function send(forcedText) {
+    if (state.sending) return;
+    const text = (typeof forcedText === 'string' ? forcedText : inputEl.value).trim();
+    const atts = state.attachments.slice();
+    if (!text && !atts.length) return;
+    if (typeof forcedText !== 'string') { inputEl.value = ''; autoGrow(); }
+    clearAttachments();
+    await sendTextDirectly(text, atts);
   }
-  async function sendTextDirectly(text, img) {
-    if ((!text && !img) || state.sending) return;
+  async function sendTextDirectly(text, atts) {
+    atts = Array.isArray(atts) ? atts.filter((a) => a && a.dataUrl) : [];
+    if ((!text && !atts.length) || state.sending) return;
     const tmpId = 'tmp' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const tempMsg = { id: tmpId, role: 'user', content: text || '[图片]', ts: Date.now(), ...(img ? { img } : {}) };
+    const tempMsg = { id: tmpId, role: 'user', content: text || (atts.length > 1 ? '[图片×' + atts.length + ']' : '[图片]'), ts: Date.now(), ...(atts.length ? { imgs: atts.map((a) => ({ thumb: a.thumb, w: a.w, h: a.h, name: a.name })) } : {}) };
+    state.msgAtts[tmpId] = atts;   // 原图只在内存留一份，供「重新回答 / 换模型重试」再发
     state.messages.push(tempMsg);
     state.sending = true; setSending(true);
     appendMessage(tempMsg, { forceScroll: true });
     setTyping(true);
     const sendingSid = state.currentId || '';
     try {
-      const result = await api.chatSend(text, img, sendingSid);
+      const result = await api.chatSend(text, atts.map((a) => ({ dataUrl: a.dataUrl, thumb: a.thumb, w: a.w, h: a.h, name: a.name })), sendingSid);
       setTyping(false);
       if (result && result.userMsg) {
         tempMsg.id = result.userMsg.id || tempMsg.id; tempMsg.ts = result.userMsg.ts || tempMsg.ts;
+        if (result.userMsg.id && String(result.userMsg.id) !== tmpId) {
+          state.msgAtts[String(result.userMsg.id)] = state.msgAtts[tmpId] || [];
+          try { delete state.msgAtts[tmpId]; } catch (_) {}
+        }
         const node = messagesEl.querySelector('[data-mid="' + tmpId + '"]');
         if (node) node.dataset.mid = String(tempMsg.id);
         if (result.sessionId) state.currentId = result.sessionId;
@@ -1614,7 +1707,7 @@
       setSending(false);
     }
   }
-  btnSend.addEventListener('click', send);
+  btnSend.addEventListener('click', () => { if (state.sending) return; send(); });
   inputEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
   });
@@ -1663,13 +1756,251 @@
     } else showToast((r && r.error) || '清空失败', 'err');
   });
 
-  // ---------- 抓取 PS 选区 ----------
-  function setPendingImg(file) {
-    state.pendingImg = file || null;
-    $('imgPrev').classList.toggle('on', !!file);
-    if (file) $('imgPrevPic').src = encodeURI('file:///' + String(file).replace(/\\/g, '/'));
+  // ---------- 图片附件（v1.1.10）：本地照片多选 / 粘贴 / 拖入 / PS 选区，统一压到长边 ≤2048 ----------
+  const ATT_MAX = 4, ATT_EDGE = 2048;
+  const ATT_CHIPS = {
+    read: '请仔细看这张图：按「主体与场景 / 构图与视角 / 光线与色彩 / 画质与瑕疵 / 风格」分点讲清楚这是张什么图；图里有文字的话先逐字列出来。',
+    ocr: '请逐字识别这张图里的所有文字（保持原文、不要翻译、不要改写），按从上到下、从左到右的顺序列出；看不清的字标出来并说明在哪。',
+    plan: '我想处理 / 精修这张图：先说我这张图现在的优点、问题和可提升点，再给 2-3 种不同走向的方案（写清各自效果和取舍），最后给推荐方案的步骤清单。',
+    prompt: '根据这张图帮我写一份可直接使用的 AI 修图 / 生图提示词（先中文，再英文对照），放到代码块里；并说明你是根据图里哪些特征写的。',
+  };
+  function loadImgEl(src) {
+    return new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error('图片解码失败'));
+      im.src = src;
+    });
   }
-  $('imgPrevRm').addEventListener('click', () => setPendingImg(null));
+  function makeThumbCanvas(img, W0, H0) {
+    const ts = Math.min(1, 200 / Math.max(W0 || 1, H0 || 1));
+    const tc = document.createElement('canvas');
+    tc.width = Math.max(1, Math.round(W0 * ts)); tc.height = Math.max(1, Math.round(H0 * ts));
+    const tg = tc.getContext('2d');
+    tg.fillStyle = '#ffffff'; tg.fillRect(0, 0, tc.width, tc.height);   // 透明背景垫白，缩略图不变黑
+    tg.drawImage(img, 0, 0, tc.width, tc.height);
+    return tc;
+  }
+  // 轻量图片灯箱（点击缩略图/附件查看大图，点遮罩或 Esc 关闭）
+  const imgLbEl = $('imgLightbox');
+  const imgLbPic = $('imgLbPic');
+  const imgLbMeta = $('imgLbMeta');
+  function openImgLightbox(src, label) {
+    if (!imgLbEl || !src) return;
+    imgLbPic.src = src;
+    imgLbMeta.textContent = label || '';
+    imgLbEl.classList.add('on');
+  }
+  function closeImgLightbox() {
+    if (!imgLbEl) return;
+    imgLbEl.classList.remove('on');
+    imgLbPic.removeAttribute('src');
+  }
+  if (imgLbEl) {
+    imgLbEl.addEventListener('click', (e) => { if (e.target === imgLbEl) closeImgLightbox(); });
+    $('imgLbClose').addEventListener('click', closeImgLightbox);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && imgLbEl.classList.contains('on')) {
+        e.preventDefault(); e.stopPropagation(); closeImgLightbox();
+      }
+    }, true);
+  }
+
+  async function attachmentFromBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    let c = null, tc = null;
+    try {
+      const img = await loadImgEl(url);
+      const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+      if (!W0 || !H0) throw new Error('读不到图片尺寸');
+      const k = Math.min(1, ATT_EDGE / Math.max(W0, H0));
+      const w = Math.max(1, Math.round(W0 * k)), h = Math.max(1, Math.round(H0 * k));
+      c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, w, h);
+      const dataUrl = c.toDataURL('image/jpeg', 0.9);
+      tc = makeThumbCanvas(c, w, h);
+      const thumb = tc.toDataURL('image/jpeg', 0.72);
+      return { id: 'att' + Date.now() + Math.random().toString(36).slice(2, 5), name: name || '图片', w: W0, h: H0, dataUrl, thumb };
+    } finally {
+      if (c) { c.width = 0; c.height = 0; }
+      if (tc) { tc.width = 0; tc.height = 0; }
+      try { URL.revokeObjectURL(url); } catch (_) {}
+    }
+  }
+  async function attachmentFromDataUrl(dataUrl, name, w0, h0) {
+    let tc = null;
+    try {
+      const img = await loadImgEl(dataUrl);
+      const W0 = w0 || img.naturalWidth || img.width, H0 = h0 || img.naturalHeight || img.height;
+      tc = makeThumbCanvas(img, W0, H0);
+      const thumb = tc.toDataURL('image/jpeg', 0.72);
+      return { id: 'att' + Date.now() + Math.random().toString(36).slice(2, 5), name: name || '图片', w: W0, h: H0, dataUrl, thumb };
+    } finally {
+      if (tc) { tc.width = 0; tc.height = 0; }
+    }
+  }
+  function renderAttachments() {
+    const list = $('attList'); if (!list) return;
+    list.innerHTML = '';
+    for (const a of state.attachments) {
+      const it = document.createElement('div'); it.className = 'attItem';
+      const label = (a.name || '图片') + ' · ' + a.w + '×' + a.h;
+      it.title = label + '（点击查看大图）';
+      const im = document.createElement('img'); im.src = a.thumb || a.dataUrl; im.alt = a.name || '图片';
+      im.addEventListener('click', (e) => { e.stopPropagation(); openImgLightbox(a.dataUrl || a.thumb, label); });
+      it.appendChild(im);
+      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'attRm'; rm.textContent = '✕'; rm.title = '移除这张';
+      rm.addEventListener('click', (e) => { e.stopPropagation(); state.attachments = state.attachments.filter((x) => x.id !== a.id); renderAttachments(); });
+      it.appendChild(rm); list.appendChild(it);
+    }
+    const n = state.attachments.length;
+    $('imgPrev').classList.toggle('on', n > 0);
+    $('attChips').classList.toggle('on', n > 0);
+    $('attHint').textContent = n
+      ? ('已附 ' + n + ' 张图 · 发送前自动压缩到长边 ' + ATT_EDGE + ' 像素' + (n >= ATT_MAX ? '（已满）' : ''))
+      : '已附图片 · 将随下一条消息发给 AI';
+  }
+  function clearAttachments() { state.attachments = []; try { renderAttachments(); } catch (_) {} }
+  async function addImageBlobs(items) {
+    for (const it of (items || [])) {
+      if (state.attachments.length >= ATT_MAX) { showToast('一条消息最多带 ' + ATT_MAX + ' 张图', 'err'); break; }
+      try {
+        const att = it.dataUrl ? await attachmentFromDataUrl(it.dataUrl, it.name, it.w, it.h) : await attachmentFromBlob(it.blob, it.name);
+        state.attachments.push(att);
+      } catch (e) { showToast('图片读取失败：' + ((e && e.message) || e), 'err'); }
+    }
+    renderAttachments();
+  }
+  function filesToItems(fileList) {
+    const out = [];
+    const skipped = [];
+    for (const f of Array.from(fileList || [])) {
+      const okType = /^image\//i.test(f.type || '') || /\.(png|jpe?g|webp|bmp|gif)$/i.test(f.name || '');
+      if (!okType) { skipped.push((f.name || '文件') + '（不支持的格式）'); continue; }
+      if (f.size > 40 * 1024 * 1024) { skipped.push((f.name || '图片') + '（超过 40MB）'); continue; }
+      out.push({ blob: f, name: f.name || '图片' });
+    }
+    if (skipped.length) showToast('已跳过：' + skipped.slice(0, 2).join('、') + (skipped.length > 2 ? ' 等 ' + skipped.length + ' 项' : ''), 'err');
+    return out;
+  }
+  $('imgPrevRm').addEventListener('click', () => clearAttachments());
+  const fileImgEl = $('fileImg');
+  $('btnAddImg').addEventListener('click', () => {
+    if (state.attachments.length >= ATT_MAX) { showToast('一条消息最多带 ' + ATT_MAX + ' 张图', 'err'); return; }
+    fileImgEl.click();
+  });
+  fileImgEl.addEventListener('change', async () => {
+    const items = filesToItems(fileImgEl.files); fileImgEl.value = '';
+    if (items.length) await addImageBlobs(items);
+  });
+  // 粘贴图片（Ctrl+V）/ 拖进窗口（兼容 clipboardData.files、items、浏览器复制图片链接与 Explorer 文件）
+  async function attachLocalFilePath(filePath, name) {
+    if (!filePath) return false;
+    const conv = api.imageToDataUrl ? await api.imageToDataUrl(filePath, ATT_EDGE) : null;
+    if (conv && conv.ok && conv.dataUrl) {
+      await addImageBlobs([{ dataUrl: conv.dataUrl, name: name || '图片', w: conv.w, h: conv.h }]);
+      return true;
+    }
+    return false;
+  }
+  document.addEventListener('paste', async (e) => {
+    if (state.sending) return;
+    const cd = e.clipboardData; if (!cd) return;
+    const items = [];
+    for (const f of Array.from(cd.files || [])) if (/^image\//i.test(f.type || '')) items.push({ blob: f, name: '粘贴图' });
+    if (!items.length && cd.items) {
+      for (const it of Array.from(cd.items)) {
+        if (it && it.kind === 'file' && /^image\//i.test(it.type || '')) {
+          const f = it.getAsFile && it.getAsFile();
+          if (f) items.push({ blob: f, name: '粘贴截图' });
+        }
+      }
+    }
+    if (items.length) { e.preventDefault(); await addImageBlobs(items); showToast('已粘贴 ' + items.length + ' 张图', 'ok'); return; }
+    // 兜底：粘贴的是图片链接 / 网页 HTML <img> / 本机复制的图片文件
+    const txt = (cd.getData && cd.getData('text/plain') || '').trim();
+    const html = (cd.getData && cd.getData('text/html') || '').trim();
+    const looksLikeImgUrl = /^data:image\//i.test(txt) || /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|bmp)(?:\?\S*)?$/i.test(txt) || /<img\b/i.test(html);
+    if (looksLikeImgUrl && api.refImportUrl) {
+      e.preventDefault();
+      const r = await api.refImportUrl({ url: txt, html });
+      if (r && r.ok && r.files && r.files.length) {
+        for (const fp of r.files) await attachLocalFilePath(fp, '网页图片');
+        showToast('已粘贴网页图片', 'ok');
+      } else if (r && r.error) {
+        showToast(r.error, 'err');
+      }
+    }
+  });
+  const cardEl = $('card');
+  let dragDepth = 0;
+  function hasChatDrop(dt) {
+    if (!dt) return false;
+    const ts = Array.from(dt.types || []);
+    return ts.indexOf('Files') >= 0 || ts.indexOf('text/uri-list') >= 0 || ts.indexOf('text/html') >= 0;
+  }
+  cardEl.addEventListener('dragenter', (e) => { if (hasChatDrop(e.dataTransfer)) { dragDepth++; cardEl.classList.add('dragging'); } });
+  cardEl.addEventListener('dragover', (e) => { if (hasChatDrop(e.dataTransfer)) e.preventDefault(); });
+  cardEl.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) cardEl.classList.remove('dragging'); });
+  cardEl.addEventListener('drop', async (e) => {
+    dragDepth = 0; cardEl.classList.remove('dragging');
+    if (!e.dataTransfer) return;
+    const items = filesToItems(e.dataTransfer.files);
+    if (items.length) { e.preventDefault(); await addImageBlobs(items); return; }
+    // 从浏览器直接拖入网页图片
+    const url = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain') || '').trim();
+    const html = (e.dataTransfer.getData('text/html') || '').trim();
+    if ((url || html) && api.refImportUrl) {
+      e.preventDefault();
+      const r = await api.refImportUrl({ url, html });
+      if (r && r.ok && r.files && r.files.length) {
+        for (const fp of r.files) await attachLocalFilePath(fp, '网页图片');
+        showToast('已导入拖入的网页图片', 'ok');
+      } else if (r && r.error) showToast(r.error, 'err');
+    }
+  });
+  // 框选截屏（可贴入对话 / 立即识图 / 反推提示词）
+  if ($('btnSnipChat')) {
+    $('btnSnipChat').addEventListener('click', async () => {
+      if (state.attachments.length >= ATT_MAX) { showToast('一条消息最多带 ' + ATT_MAX + ' 张图', 'err'); return; }
+      if (!api.screenSnip) { showToast('当前版本不支持框选截屏', 'err'); return; }
+      const r = await api.screenSnip({ mode: 'chat' });
+      if (!r || r.canceled) return;
+      if (r.ok && r.file) {
+        if (r.action === 'chat') {
+          const ok = await attachLocalFilePath(r.file, '截屏');
+          if (ok) showToast('已贴入截屏，可点击下方快捷指令或直接发送', 'ok');
+        }
+        // read / prompt 动作由主进程直接通过 chat-attach-file 发送并触发快捷指令
+      } else if (r.error) {
+        showToast(r.error, 'err');
+      }
+    });
+  }
+  // 接收来自参考图卡或截屏浮层的一键识图/反推词图片
+  if (api.onChatAttachFile) {
+    api.onChatAttachFile(async (d) => {
+      if (!d || !d.file) return;
+      if (document.body.classList.contains('setmode') && typeof setMode === 'function') setMode(false);
+      if (state.attachments.length >= ATT_MAX) { showToast('一条消息最多带 ' + ATT_MAX + ' 张图', 'err'); return; }
+      const ok = await attachLocalFilePath(d.file, d.chip ? '截屏识图' : '参考图');
+      if (!ok) { showToast('读取图片失败，无法附着到对话', 'err'); return; }
+      if (d.chip && ATT_CHIPS[d.chip] && !state.sending) {
+        void send(ATT_CHIPS[d.chip]);
+      } else {
+        showToast('已附着图片，可选择快捷指令或直接提问', 'ok');
+      }
+    });
+  }
+  // 快捷看图指令（带图时出现，点一下直接发，走的是普通对话）
+  for (const b of Array.from(document.querySelectorAll('#attChips .attChip'))) {
+    b.addEventListener('click', () => { const t = ATT_CHIPS[b.dataset.chip]; if (t && state.attachments.length && !state.sending) void send(t); });
+  }
+
+  // ---------- 抓取 PS 选区 ----------
   function capOnline(on) {
     const b = $('btnCap');
     b.classList.toggle('offline', !on);
@@ -1680,10 +2011,18 @@
   $('btnCap').addEventListener('click', async () => {
     const b = $('btnCap');
     if (b.classList.contains('busy')) return;
+    if (state.attachments.length >= ATT_MAX) { showToast('一条消息最多带 ' + ATT_MAX + ' 张图', 'err'); return; }
     b.classList.add('busy'); b.innerHTML = '<span>抓取中…</span>';
     try {
       const r = await api.captureRef();
-      if (r && r.ok && r.file) { setPendingImg(r.file); showToast('已抓取 PS 选区，将随下一条消息发送', 'ok'); }
+      if (r && r.ok && r.file) {
+        let conv = null;
+        try { conv = api.imageToDataUrl ? await api.imageToDataUrl(r.file, ATT_EDGE) : null; } catch (_) {}
+        if (conv && conv.ok && conv.dataUrl) {
+          await addImageBlobs([{ dataUrl: conv.dataUrl, name: 'PS选区', w: conv.w, h: conv.h }]);
+          showToast('已抓取 PS 选区，将随下一条消息发送', 'ok');
+        } else showToast('选区已抓取，但图片转换失败：' + ((conv && conv.error) || '未知原因'), 'err');
+      }
       else showToast('抓取选区失败：' + ((r && r.error) || '未知原因') + '（需要 PS 已连接、且画布上有选区）', 'err');
     } catch (e) { showToast('抓取选区异常：' + ((e && e.message) || String(e)), 'err'); }
     b.innerHTML = (ICO.camera || '') + '<span>抓 PS 选区</span>';
@@ -1691,6 +2030,12 @@
   });
 
   // ---------- 设置视图（原设置逻辑保留） ----------
+  if ($('btnGoBackend')) {
+    $('btnGoBackend').addEventListener('click', () => {
+      if (api.openSettingsTab) api.openSettingsTab('chat-api');
+      else if (api.openCard) api.openCard('settings');
+    });
+  }
   const btnSettings = $('btnSettings');
   function setMode(on) {
     document.body.classList.toggle('setmode', on);
@@ -2243,7 +2588,7 @@
     } catch (_) {}
   }
   refreshChip();
-  if (api.onChatVars) api.onChatVars(() => { refreshChip(); if (chanPopOpen) renderChanPop(); });
+  if (api.onChatVars) api.onChatVars((c) => { refreshChip(); if (chanPopOpen) renderChanPop(); });
   if (api.onSiteVaultStatus) api.onSiteVaultStatus((s) => { onVaultStatus(s); });
 
   // ---------- 事件监听 ----------
@@ -2268,6 +2613,7 @@
     state.messages.push({ id: m.id, role: 'assistant', content: m.content, ts: m.ts, ...(m.error ? { error: true } : {}) });
     appendMessage(m);
   });
+
 
   // ---------- 启动 ----------
   (async () => {

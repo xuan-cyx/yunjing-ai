@@ -354,6 +354,16 @@ async function open(opts) {
   clearTimeout(idleTimer);
   idleTimer = null;
   try { await startAssetServer(); } catch (e) { dlog('启动资源服务异常: ' + (e && e.message)); }
+  // 顺手清掉 7 天前遗留的人像回贴临时图（含以前失败/中断留下的）
+  try {
+    const gd = ctx.genDir();
+    const now = Date.now();
+    for (const f of await fs.promises.readdir(gd)) {
+      if (!/^portrait_(mask_)?\d+_[a-z0-9]+\.png$/i.test(f)) continue;
+      const fp = path.join(gd, f);
+      try { const st = await fs.promises.stat(fp); if (now - st.mtimeMs > 7 * 86400000) await fs.promises.unlink(fp); } catch (e2) {}
+    }
+  } catch (e3) {}
   const disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const { w, created } = ensureWin(disp);
   const payload = {
@@ -431,16 +441,16 @@ async function applyOne(payload) {
   const layerName = (payload && payload.layerName) || LAYER_NAME;
 
   const dir = ctx.genDir();
-  fs.mkdirSync(dir, { recursive: true });
+  await fs.promises.mkdir(dir, { recursive: true });
   const stamp = Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   const baseName = 'portrait_' + stamp;
   const imgFile = path.join(dir, baseName + '.png');
-  fs.writeFileSync(imgFile, Buffer.from(imgB64, 'base64'));
+  await fs.promises.writeFile(imgFile, Buffer.from(imgB64, 'base64'));
 
   let maskFile = null;
   if (maskB64) {
     maskFile = path.join(dir, 'portrait_mask_' + stamp + '.png');
-    fs.writeFileSync(maskFile, Buffer.from(maskB64, 'base64'));
+    await fs.promises.writeFile(maskFile, Buffer.from(maskB64, 'base64'));
   }
 
   const placeParams = {
@@ -463,6 +473,9 @@ async function applyOne(payload) {
   const layerId = layerIds.length ? layerIds[layerIds.length - 1] : null;
   const rn = await renamePlacedLayer(layerId, baseName, docId, layerName);
   const hasMask = !!maskFile;
+  // 回贴成功即删临时 PNG（8192px 的大图一张几十 MB，长期堆积会白占 Gen 目录）
+  try { await fs.promises.unlink(imgFile); } catch (e) {}
+  if (maskFile) { try { await fs.promises.unlink(maskFile); } catch (e) {} }
   olog('✓ [人像精修] 已回贴「' + docName + '」→ 图层「' + layerName + '」' + (hasMask ? '（含人脸羽化蒙版）' : ''), 'ok');
   return {
     ok: true,
@@ -473,9 +486,9 @@ async function applyOne(payload) {
   };
 }
 
-// ---------- 5. 本地图片读取与导出 ----------
-function fileToDataUrl(filePath) {
-  const buf = fs.readFileSync(filePath);
+// ---------- 5. 本地图片读取与导出（异步读写：大图不卡主进程/界面） ----------
+async function fileToDataUrl(filePath) {
+  const buf = await fs.promises.readFile(filePath);
   const ext = path.extname(filePath).toLowerCase();
   const mime = MIME_BY_EXT[ext] || 'image/jpeg';
   return 'data:' + mime + ';base64,' + buf.toString('base64');
@@ -492,19 +505,19 @@ async function pickLocalFiles() {
   const files = [];
   for (const fp of r.filePaths) {
     try {
-      files.push({ path: fp, name: path.basename(fp), dataUrl: fileToDataUrl(fp) });
+      files.push({ path: fp, name: path.basename(fp), dataUrl: await fileToDataUrl(fp) });
     } catch (e) { dlog('读取本地图失败 ' + fp + ': ' + (e && e.message)); }
   }
   return { ok: true, files };
 }
 
-function readLocalFile(payload) {
+async function readLocalFile(payload) {
   const fp = payload && payload.filePath;
   if (!fp || typeof fp !== 'string') return { ok: false, error: '文件路径无效' };
   const ext = path.extname(fp).toLowerCase();
   if (!IMG_EXTS.includes(ext)) return { ok: false, error: '不支持的图片格式' };
   try {
-    return { ok: true, path: fp, name: path.basename(fp), dataUrl: fileToDataUrl(fp) };
+    return { ok: true, path: fp, name: path.basename(fp), dataUrl: await fileToDataUrl(fp) };
   } catch (e) {
     return { ok: false, error: '读取图片失败: ' + (e && e.message) };
   }
@@ -520,19 +533,19 @@ async function pickExportDir() {
   return { ok: true, dir: r.filePaths[0] };
 }
 
-function exportLocal(payload) {
+async function exportLocal(payload) {
   const dir = payload && payload.dir;
   const name = safeName((payload && payload.name) || 'portrait');
   const b64 = b64Of(payload && payload.imageDataUrl);
   if (!dir || !b64) return { ok: false, error: '导出参数不完整' };
   try {
-    fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.mkdir(dir, { recursive: true });
     const stem = name.replace(/\.(jpg|jpeg|png|webp|bmp)$/i, '');
     let outPath = path.join(dir, stem + '_云景精修.png');
     if (fs.existsSync(outPath)) {
       outPath = path.join(dir, stem + '_云景精修_' + Date.now() + '.png');
     }
-    fs.writeFileSync(outPath, Buffer.from(b64, 'base64'));
+    await fs.promises.writeFile(outPath, Buffer.from(b64, 'base64'));
     return { ok: true, path: outPath };
   } catch (e) {
     return { ok: false, error: '导出失败: ' + (e && e.message) };

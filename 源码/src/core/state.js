@@ -22,7 +22,7 @@ const config = {
   // style=底板风格(classic/frost/gradient/sharp)；uiMode=修图模式(novice新手/blind盲人极简)；
   // ballMiddle=小球中键动作(layout循环切布局/gather收纳释放/hub开关控制台/pass锁定开关；左键固定收纳释放)
   // bgFile=背景图片/视频绝对路径(空=无)，bgOpacity=背景媒体不透明度
-  ui: { theme: 'dark', blur: 36, tint: 0.32, accent: '#ff7a59', style: 'classic', uiMode: 'novice', ballMiddle: 'layout', bgFile: '', bgOpacity: 0.6, psOnlyTop: true, psDialogTop: true },   // psOnlyTop: 卡牌只浮在PS之上（0909 晚改默认开：默认关时用户不知有此功能，照样反馈"挡浏览器"）；psDialogTop: PS 弹窗/浮动面板压在卡牌上（0910）
+  ui: { theme: 'dark', blur: 36, tint: 0.32, accent: '#ff7a59', style: 'classic', uiMode: 'novice', ballMiddle: 'layout', bgFile: '', bgOpacity: 0.6, psOnlyTop: true, psDialogTop: true, enabledExtensions: [] },   // psOnlyTop: 卡牌只浮在PS之上（0909 晚改默认开：默认关时用户不知有此功能，照样反馈"挡浏览器"）；psDialogTop: PS 弹窗/浮动面板压在卡牌上（0910）
   api: { base: 'https://api.momoapi.icu', key: '', model: '', models: [] },   // 旧结构，迁移后作为momo镜像保留
   provider: 'aji',
   providers: {
@@ -31,7 +31,7 @@ const config = {
     grs: { base: 'https://grsai.dakka.com.cn', key: '', model: 'nano-banana-pro', balance: null },
     custom: { base: '', key: '', model: '', models: [] },
   },
-  gen: { ratio: 'Auto', size: '2K', noSelFull: true, genTimeout: 600, autoCleanDays: 0, smartSel: true, selContext: 128, selPasteExpand: 4, selFeather: 36, autoAlignAfterPaste: false, autoColorAfterPaste: false },   // noSelFull默认开：用户没框选区就按全图跑（关了会撞"没有选区"墙，用户找不到开关）；size 0908去Auto默认2K；genTimeout=生成超时秒数(0918)；autoCleanDays=缓存清理天数,0=永不(0918)；smartSel=不规则选区保形+外扩羽化回贴，autoAlign/colorAfterPaste=自动回图后串行对齐/校色
+  gen: { ratio: 'Auto', size: '2K', noSelFull: true, autoClearRefs: false, genTimeout: 600, autoCleanDays: 0, smartSel: true, selContext: 128, selPasteExpand: 4, selFeather: 36, autoAlignAfterPaste: false, autoColorAfterPaste: false },   // noSelFull默认开：用户没框选区就按全图跑（关了会撞"没有选区"墙，用户找不到开关）；size 0908去Auto默认2K；genTimeout=生成超时秒数(0918)；autoCleanDays=缓存清理天数,0=永不(0918)；smartSel=不规则选区保形+外扩羽化回贴，autoAlign/colorAfterPaste=自动回图后串行对齐/校色
   cacheDir: null,
   locked: false,   // 点击穿透：true=按钮以外区域鼠标穿透到PS（原"锁定"，与布局锁定是两回事）
   layoutLock: false,   // 布局锁定：true=禁拖动/禁缩放/禁进布局编辑模式，业务点击完全正常
@@ -223,6 +223,7 @@ function loadConfig() {
       if (fl) { const d = scaleFactory(fl, currentWorkArea()); config.layouts.default = { hub: d.hub, cards: d.cards }; }
     }
     if (saved.chat) Object.assign(config.chat, saved.chat);
+    if (config.chat && 'agent' in config.chat) delete config.chat.agent;   // v1.1.11：Agent 功能已移除，清掉旧配置残留
     if (!config.chat.roleModels || typeof config.chat.roleModels !== 'object') config.chat.roleModels = {};
     // 对话渠道表回读（铁律19：漏读=每次重启回弹）：内置两个合并，cc_* 逐个补进
     if (saved.chatProviders && typeof saved.chatProviders === 'object') {
@@ -581,6 +582,34 @@ function applyInvariants() {
     if (cp && Array.isArray(cp.models)) cp.models = cp.models.filter(MK.isChatModel);
   }
   if (config.chat.model && !MK.isChatModel(config.chat.model)) config.chat.model = '';
+  if (!Array.isArray(config.ui.enabledExtensions)) config.ui.enabledExtensions = [];
+
+  // 云景 AI 2.0 一次性精简迁移：收起旧碎片小卡、为一体化「AI 生图」与双栏「配置后台」升级默认尺寸
+  if (!config.v2CompactDone) {
+    const LEGACY_FRAGMENTS = ['prompt-box', 'refs', 'gen', 'batchall', 'anti', 'align', 'colorcal', 'lock', 'logs', 'layout', 'statement', 'fav'];
+    let hadPromptOrRefs = false;
+    for (const fid of LEGACY_FRAGMENTS) {
+      if (config.cards[fid] && config.cards[fid].open) {
+        if (fid === 'prompt-box' || fid === 'refs') hadPromptOrRefs = true;
+        config.cards[fid].open = false;
+      }
+    }
+    if (hadPromptOrRefs) {
+      config.cards['ai-gen'] = Object.assign({}, config.cards['ai-gen'] || {}, { open: true });
+    }
+    if (config.cards['ai-gen']) {
+      const ag = config.cards['ai-gen'];
+      if (!ag.w || ag.w < 420) ag.w = 440;
+      if (!ag.h || ag.h < 560) ag.h = 600;
+    }
+    if (config.cards.settings && (!config.cards.settings.w || config.cards.settings.w < 640)) {
+      config.cards.settings = Object.assign({}, config.cards.settings, { w: 760, h: 580, zoom: 1, fit: 1 });
+    }
+    config.hubSize = [396, 468];
+    config.hubZoom = 1;
+    config.v2CompactDone = true;
+    saveConfig();
+  }
 }
 
 // 写安全网：tmp+rename原子替换（写一半崩溃/断电不会截断正主文件）；
@@ -695,6 +724,7 @@ ipcMain.handle('set-config', (e, patch) => {
     if (ctx.armModule && ctx.modById && ctx.modById['autofix']) ctx.armModule('autofix');
   }
   if (patch.chat) {
+    delete patch.chat.agent;   // v1.1.11：Agent 功能已移除，旧调用带来的 agent 字段直接丢弃
     Object.assign(config.chat, patch.chat);
     ctx.broadcast('chat-vars', config.chat);   // 对话卡模型徽标等实时跟随（替代页面5秒轮询）
   }

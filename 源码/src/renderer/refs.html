@@ -13,70 +13,149 @@
     display: flex; flex-direction: column;
     overflow: hidden;
     color: var(--text);
+    transition: box-shadow 0.15s ease;
   }
-  /* 无标题极简头：悬浮在卡顶的窄条，只承载拖动和右上角关闭钮，不占布局高度 */
+  #card.drop-over {
+    box-shadow: inset 0 0 0 2px var(--accent), 0 0 18px var(--accent-soft);
+  }
+
   #head {
-    position: absolute; top: 4px; left: 8px; right: 8px;
-    height: 26px; z-index: 5;
-    display: flex; align-items: center; justify-content: flex-end; gap: 7px;
+    display: flex; align-items: center; gap: 5px;
+    padding: 8px 10px 6px; margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
     cursor: grab;
+    flex-shrink: 0;
   }
   #head:active { cursor: grabbing; }
-  #head .sp { flex: 1; }
+  .head-title {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 600; color: #fff;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .head-title svg { width: 14px; height: 14px; color: var(--accent-text); flex-shrink: 0; }
+  #refCount {
+    font-size: 10.5px; color: var(--text-dim); font-variant-numeric: tabular-nums;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  #head .sp { flex: 1; min-width: 2px; }
+  .acts {
+    display: flex; align-items: center; gap: 4px;
+    flex-shrink: 0;
+  }
+  .rbtn {
+    -webkit-app-region: no-drag;
+    height: 24px; padding: 0 7px; border: 1px solid transparent; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    background: var(--btn-bg); color: var(--text);
+    font-size: 11px; line-height: 1; cursor: pointer;
+    white-space: nowrap; flex-shrink: 0;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .rbtn:hover { background: var(--btn-bg-hover); color: #fff; }
+  .rbtn.accent {
+    background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-border);
+  }
+  .rbtn.accent:hover { background: var(--accent); color: #fff; }
+  .rbtn.danger { color: var(--err); }
+  .rbtn.danger:hover { background: rgba(239, 68, 68, 0.18); }
+  .rbtn.busy { opacity: 0.55; pointer-events: none; }
+  .rbtn svg { width: 12.5px; height: 12.5px; flex-shrink: 0; }
+  #btnClearRefs { display: none; }
+  #btnClearRefs.on { display: inline-flex; }
 
-  /* 圆球整排绝对垂直居中；状态行贴底悬浮不参与排版 */
-  #body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 2px 13px; }
+  #body {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+    padding: 0 10px 18px;
+    overflow-y: auto; overflow-x: hidden;
+  }
+  #body::-webkit-scrollbar { width: 4px; }
+  #body::-webkit-scrollbar-thumb { background: var(--btn-bg-hover); border-radius: 2px; }
 
-  /* 11 格等比自适应网格（1 个添加 + 10 个参考图槽）：任何宽度/高度下都不超出玻璃框 */
-  #refsRow {
-    display: grid;
-    grid-template-columns: repeat(11, minmax(0, 1fr));
-    align-items: center;
-    gap: clamp(3px, 1vw, 7px);
+  #emptyBox {
+    flex: 1; min-height: 62px;
+    border-radius: 12px;
+    border: 1px dashed rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.03);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    padding: 8px 10px;
+    cursor: pointer; text-align: center;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  #emptyBox:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+  }
+  #emptyBox .e-main { font-size: 11.5px; color: var(--text); font-weight: 500; }
+  #emptyBox .e-sub { font-size: 10px; color: var(--text-dim); }
+
+  #slots {
+    display: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
     width: 100%;
+    align-content: start;
   }
-  #btnAddRef {
-    width: 100%; aspect-ratio: 1;
-    max-width: calc(100vh - 54px); max-height: calc(100vh - 54px);
-    justify-self: center;
-    border-radius: var(--r-btn, 10px);
-    display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); color: var(--accent-text);
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-  #btnAddRef:hover { background: var(--btn-bg-hover); }
-  #btnAddRef svg { width: 58%; height: 58%; }
-  #slots { display: contents; }
+  #slots.on { display: grid; }
   .slot {
+    position: relative;
     width: 100%; aspect-ratio: 1;
-    max-width: calc(100vh - 54px); max-height: calc(100vh - 54px);
-    justify-self: center;
-    border-radius: var(--r-btn, 10px);
-    background: var(--btn-bg); overflow: hidden;
+    border-radius: 10px;
+    background: var(--btn-bg);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    overflow: hidden;
   }
-  .slot img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+  .slot img {
+    width: 100%; height: 100%;
+    object-fit: cover; display: block; cursor: pointer;
+  }
+  .slot-act {
+    position: absolute;
+    width: 20px; height: 20px; padding: 0; border: none; border-radius: 6px;
+    background: rgba(14, 16, 22, 0.80); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; opacity: 0;
+    transition: opacity 0.14s, background 0.14s;
+  }
+  .slot:hover .slot-act, .slot-act:focus-visible { opacity: 1; }
+  .slot-act svg { width: 11px; height: 11px; }
+  .slot-rm { top: 3px; right: 3px; font-size: 11px; line-height: 1; }
+  .slot-rm:hover { background: rgba(239, 68, 68, 0.88); }
+  .slot-ai { bottom: 3px; left: 3px; }
+  .slot-ai:hover { background: var(--accent); }
 
   #status {
-    position: absolute; left: 13px; right: 13px; bottom: 5px;
-    font-size: 10px; color: var(--text-dim); text-align: center;
+    position: absolute; left: 10px; right: 10px; bottom: 4px;
+    font-size: 10.5px; color: var(--text-dim); text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     pointer-events: none;
   }
   #status.ok { color: var(--ok); }
+  #status.err { color: var(--err); }
 
-  /* 悬停大图预览：允许铺出卡牌视觉范围（占满窗口），上限260px不过大 */
+  /* 悬停大图预览 */
   #refPrev {
     display: none;
-    position: fixed; inset: 3px;
+    position: fixed; inset: 4px;
     margin: auto;
-    max-width: min(97vw, 260px);
-    max-height: min(97vh, 260px);
+    max-width: min(96vw, 260px);
+    max-height: min(96vh, 260px);
     object-fit: contain;
     border-radius: 12px;
     box-shadow: 0 14px 40px rgba(0,0,0,0.6);
     z-index: 50;
     pointer-events: none;
-    background: rgba(0,0,0,0.45);
+    background: rgba(0,0,0,0.52);
+  }
+
+  /* 窄卡片自适应：隐藏按钮文字仅保留图标，避免顶栏换行或横向溢出 */
+  @media (max-width: 390px) {
+    .rbtn .lbl { display: none; }
+    .rbtn { width: 25px; padding: 0; }
+  }
+  @media (max-width: 280px) {
+    .head-title .htxt { display: none; }
+    #slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 </style>
 </head>
@@ -84,36 +163,76 @@
 <script src="icons.js"></script>
 <div id="card" class="lg">
   <div id="head">
+    <span class="head-title" title="按住拖动参考图卡片"><span id="refIco"></span><span class="htxt">参考图</span><span id="refCount">0/10</span></span>
     <div class="sp"></div>
+    <div class="acts">
+      <button class="rbtn" id="btnCapPs" data-pass type="button" title="抓取 PS 选区作为参考图"></button>
+      <button class="rbtn accent" id="btnSnip" data-pass type="button" title="框选屏幕截图（可一键加参考图或发给 AI 识图/反推词）"></button>
+      <button class="rbtn" id="btnPaste" data-pass type="button" title="粘贴剪贴板图片、截图、浏览器复制图、图片链接或本地文件 (Ctrl+V)"></button>
+      <button class="rbtn" id="btnPick" data-pass type="button" title="选择本地图片文件（支持多选）"></button>
+      <button class="rbtn danger" id="btnClearRefs" data-pass type="button" title="清空全部参考图"></button>
+    </div>
   </div>
   <div id="body">
-    <div id="refsRow">
-      <div id="btnAddRef" title="抓取PS选区作为参考图（先在PS里框选）"></div>
-      <div id="slots"></div>
+    <div id="emptyBox" data-pass title="点击选择本地图片，或直接拖入文件/网页图片">
+      <div class="e-main">拖入本地 / 浏览器图片 · 点上方「粘贴」或「截图」</div>
+      <div class="e-sub">悬停缩略图可看大图、移除，或一键 AI 识图/反推提示词</div>
     </div>
-    <div id="status"></div>
+    <div id="slots"></div>
   </div>
-  <img id="refPrev" />
+  <div id="status"></div>
+  <img id="refPrev" alt="" />
 </div>
 
 <script>
   const $ = (id) => document.getElementById(id);
   const MAX_SLOTS = 10;
   const S24 = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
-  $('btnAddRef').innerHTML = S24('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>');
+
+  $('refIco').innerHTML = (window.YUNJING_ICONS && window.YUNJING_ICONS.refs) || S24('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>');
+  $('btnCapPs').innerHTML = S24('<path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/><rect x="8" y="8" width="8" height="8" rx="1"/>') + '<span class="lbl">选区</span>';
+  $('btnSnip').innerHTML = S24('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>') + '<span class="lbl">截图</span>';
+  $('btnPaste').innerHTML = S24('<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>') + '<span class="lbl">粘贴</span>';
+  $('btnPick').innerHTML = S24('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>') + '<span class="lbl">选图</span>';
+  $('btnClearRefs').innerHTML = ((window.YUNJING_ICONS && window.YUNJING_ICONS.trash) || S24('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>')) + '<span class="lbl">清空</span>';
+
+  const I_SEARCH = S24('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>');
 
   let refs = [];
+  let toastTimer = null;
 
-  function setStatus(t, cls) { const s = $('status'); s.className = cls || ''; s.textContent = t; }
-  function toast(t, cls) { setStatus(t, cls); setTimeout(() => { if ($('status').textContent === t) setStatus(''); }, 1600); }
+  function setStatus(t, cls) {
+    const s = $('status');
+    s.className = cls || '';
+    s.textContent = t || '';
+  }
+  function toast(t, cls) {
+    setStatus(t, cls);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { if ($('status').textContent === t) setStatus(''); }, 2200);
+  }
 
-  // refs存config.gen.refs：全模块共享（AI生图/半合成/特效跑图都带上）
   function save() { window.yunjing.setConfig({ gen: { refs: refs.slice() } }); }
 
-  // 有参考图时：卡牌边框红色警示爆闪（0904用户裁定，与批处理/抗截断同款warnring）——
-  // 参考图挂着会影响每一次生成，必须一眼看见
+  function addFiles(files, okLabel) {
+    const list = (Array.isArray(files) ? files : []).filter(Boolean);
+    if (!list.length) return 0;
+    const room = MAX_SLOTS - refs.length;
+    if (room <= 0) { toast('参考图已满（最多 ' + MAX_SLOTS + ' 张），可先移除', 'err'); return 0; }
+    const added = list.slice(0, room);
+    refs.push(...added);
+    save();
+    renderSlots();
+    if (added.length < list.length) {
+      toast('已添加 ' + added.length + ' 张（已满 ' + MAX_SLOTS + ' 张）', 'ok');
+    } else {
+      toast(okLabel || ('已添加 ' + added.length + ' 张参考图'), 'ok');
+    }
+    return added.length;
+  }
+
   function updateEdgeBlink() {
-    const lg = document.getElementById('card');
+    const lg = $('card');
     let ring = lg.querySelector(':scope > .warnring');
     if (refs.length > 0) {
       if (!ring) {
@@ -128,40 +247,235 @@
 
   function renderSlots() {
     updateEdgeBlink();
+    $('refCount').textContent = refs.length + '/' + MAX_SLOTS;
+    $('btnClearRefs').classList.toggle('on', refs.length > 0);
+    const emptyBox = $('emptyBox');
     const box = $('slots');
+    emptyBox.style.display = refs.length > 0 ? 'none' : 'flex';
+    box.classList.toggle('on', refs.length > 0);
     box.innerHTML = '';
-    for (let i = 0; i < MAX_SLOTS; i++) {
+
+    refs.forEach((fp, i) => {
       const d = document.createElement('div');
       d.className = 'slot';
-      if (refs[i]) {
-        const fullUrl = 'file:///' + refs[i].replace(/\\/g, '/');
-        const img = document.createElement('img');
-        img.src = fullUrl;
-        img.loading = 'lazy';
-        img.decoding = 'async';
-        // 云景图片优化：小格子只解码 160px 缩略图，原图留着悬停大图/生图用（10张4K参考图不再占几十MB）
-        if (window.yunjing.readImageThumb) {
-          window.yunjing.readImageThumb(refs[i], 160).then((d) => { if (d && img.isConnected) img.src = d; }).catch(() => {});
-        }
-        img.title = '点击移除 · 悬停看大图';
-        img.addEventListener('click', () => { refs.splice(i, 1); save(); renderSlots(); $('refPrev').style.display = 'none'; });
-        img.addEventListener('mouseenter', () => { $('refPrev').src = fullUrl; $('refPrev').style.display = 'block'; });
-        img.addEventListener('mouseleave', () => { $('refPrev').style.display = 'none'; });
-        d.appendChild(img);
+      d.setAttribute('data-pass', '');
+
+      const fullUrl = 'file:///' + String(fp).replace(/\\/g, '/');
+      const img = document.createElement('img');
+      img.src = fullUrl;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.title = '悬停预览大图 · 右键 AI 识图/反推提示词';
+      if (window.yunjing.readImageThumb) {
+        window.yunjing.readImageThumb(fp, 160).then((data) => { if (data && img.isConnected) img.src = data; }).catch(() => {});
       }
+      img.addEventListener('mouseenter', () => { $('refPrev').src = fullUrl; $('refPrev').style.display = 'block'; });
+      img.addEventListener('mouseleave', () => { $('refPrev').style.display = 'none'; });
+      img.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        sendToChat(fp, 'prompt');
+      });
+
+      const btnAi = document.createElement('button');
+      btnAi.type = 'button';
+      btnAi.className = 'slot-act slot-ai';
+      btnAi.title = '发送给 AI 对话并反推提示词';
+      btnAi.innerHTML = I_SEARCH;
+      btnAi.addEventListener('click', (e) => {
+        e.stopPropagation();
+        $('refPrev').style.display = 'none';
+        sendToChat(fp, 'prompt');
+      });
+
+      const btnRm = document.createElement('button');
+      btnRm.type = 'button';
+      btnRm.className = 'slot-act slot-rm';
+      btnRm.title = '移除这张参考图';
+      btnRm.textContent = '✕';
+      btnRm.addEventListener('click', (e) => {
+        e.stopPropagation();
+        refs.splice(i, 1);
+        save();
+        renderSlots();
+        $('refPrev').style.display = 'none';
+      });
+
+      d.appendChild(img);
+      d.appendChild(btnAi);
+      d.appendChild(btnRm);
       box.appendChild(d);
-    }
+    });
   }
 
-  $('btnAddRef').addEventListener('click', async () => {
-    if (refs.length >= MAX_SLOTS) { toast('参考图已满，点缩略图可删除'); return; }
-    setStatus('抓取选区中…');
-    const r = await window.yunjing.captureRef();
-    if (r.ok) { refs.push(r.file); save(); renderSlots(); toast('已添加选区参考图', 'ok'); }
-    else toast(r.error || '抓取失败');
+  async function sendToChat(fp, chip) {
+    if (!window.yunjing.refSendToChat) return;
+    const r = await window.yunjing.refSendToChat(fp, chip);
+    if (r && r.ok) toast('已发送给 AI 对话识图', 'ok');
+    else toast((r && r.error) || '打开 AI 对话失败', 'err');
+  }
+
+  async function withBusy(btn, busyText, fn) {
+    if (btn && btn.classList.contains('busy')) return;
+    if (btn) btn.classList.add('busy');
+    if (busyText) setStatus(busyText);
+    try { await fn(); }
+    catch (e) { toast((e && e.message) || String(e), 'err'); }
+    finally { if (btn) btn.classList.remove('busy'); }
+  }
+
+  async function doCapturePs() {
+    if (refs.length >= MAX_SLOTS) { toast('参考图已满，先移除再添加', 'err'); return; }
+    await withBusy($('btnCapPs'), '抓取 PS 选区中…', async () => {
+      const r = await window.yunjing.captureRef();
+      if (r && r.ok && r.file) addFiles([r.file], '已添加 PS 选区参考图');
+      else toast((r && r.error) || '抓取失败', 'err');
+    });
+  }
+
+  async function doSnip() {
+    if (refs.length >= MAX_SLOTS) { toast('参考图已满，先移除再截图', 'err'); return; }
+    if (!window.yunjing.screenSnip) { toast('当前版本不支持框选截图', 'err'); return; }
+    await withBusy($('btnSnip'), '', async () => {
+      const r = await window.yunjing.screenSnip({ mode: 'ref' });
+      if (!r || r.canceled) return;
+      if (r.ok && r.file) {
+        const msg = r.action === 'read' ? '已截图并送 AI 识图'
+          : (r.action === 'prompt' ? '已截图并送 AI 反推词' : '已添加截图参考图');
+        addFiles([r.file], msg);
+      } else {
+        toast((r && r.error) || '截图失败', 'err');
+      }
+    });
+  }
+
+  async function doPaste() {
+    if (refs.length >= MAX_SLOTS) { toast('参考图已满，先移除再粘贴', 'err'); return; }
+    if (!window.yunjing.refPaste) { toast('当前版本不支持粘贴', 'err'); return; }
+    await withBusy($('btnPaste'), '读取剪贴板…', async () => {
+      const r = await window.yunjing.refPaste();
+      if (r && r.ok && Array.isArray(r.files) && r.files.length) {
+        const srcTxt = r.source === 'clipboard-url' ? '已从链接粘贴'
+          : (r.source === 'clipboard-html' ? '已粘贴网页图片'
+            : (r.source === 'clipboard-file' ? '已粘贴图片文件' : '已粘贴剪贴板图片'));
+        addFiles(r.files, srcTxt + (r.files.length > 1 ? ' ×' + r.files.length : ''));
+      } else {
+        toast((r && r.error) || '剪贴板里没有图片', 'err');
+      }
+    });
+  }
+
+  async function doPick() {
+    if (refs.length >= MAX_SLOTS) { toast('参考图已满，先移除再添加', 'err'); return; }
+    await withBusy($('btnPick'), '', async () => {
+      const paths = await window.yunjing.pickImages();
+      if (!paths || !paths.length) return;
+      if (window.yunjing.refImportFiles) {
+        setStatus('导入图片中…');
+        const r = await window.yunjing.refImportFiles(paths);
+        if (r && r.ok && r.files && r.files.length) {
+          addFiles(r.files, '已导入 ' + r.files.length + ' 张图片');
+        } else {
+          toast((r && r.error) || '导入图片失败', 'err');
+        }
+      } else {
+        addFiles(paths);
+      }
+    });
+  }
+
+  $('btnCapPs').addEventListener('click', doCapturePs);
+  $('btnSnip').addEventListener('click', doSnip);
+  $('btnPaste').addEventListener('click', doPaste);
+  $('btnPick').addEventListener('click', doPick);
+  $('emptyBox').addEventListener('click', doPick);
+  $('btnClearRefs').addEventListener('click', () => {
+    if (!refs.length) return;
+    refs = [];
+    save();
+    renderSlots();
+    $('refPrev').style.display = 'none';
+    toast('已清空参考图', 'ok');
   });
 
-  // 外部改动（清缓存等）实时同步
+  // 支持窗口获焦时的 Ctrl+V 粘贴
+  document.addEventListener('paste', (e) => {
+    e.preventDefault();
+    doPaste();
+  });
+
+  // 支持拖入本地文件或从 Chrome/Edge 直接拖入网页图片
+  const cardEl = $('card');
+  let dragDepth = 0;
+  function hasDropPayload(dt) {
+    if (!dt) return false;
+    const types = Array.from(dt.types || []);
+    return types.includes('Files') || types.includes('text/uri-list') || types.includes('text/html') || types.includes('text/plain');
+  }
+  cardEl.addEventListener('dragenter', (e) => {
+    if (!hasDropPayload(e.dataTransfer)) return;
+    e.preventDefault();
+    dragDepth++;
+    cardEl.classList.add('drop-over');
+  });
+  cardEl.addEventListener('dragover', (e) => {
+    if (!hasDropPayload(e.dataTransfer)) return;
+    e.preventDefault();
+  });
+  cardEl.addEventListener('dragleave', () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) cardEl.classList.remove('drop-over');
+  });
+  cardEl.addEventListener('drop', async (e) => {
+    dragDepth = 0;
+    cardEl.classList.remove('drop-over');
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    e.preventDefault();
+    if (refs.length >= MAX_SLOTS) { toast('参考图已满，先移除再添加', 'err'); return; }
+
+    // 1. 拖入本地图片文件
+    const rawFiles = Array.from(dt.files || []);
+    const paths = rawFiles.map((f) => f && f.path).filter(Boolean);
+    if (paths.length) {
+      if (window.yunjing.refImportFiles) {
+        setStatus('导入拖入图片…');
+        const r = await window.yunjing.refImportFiles(paths);
+        if (r && r.ok && r.files && r.files.length) addFiles(r.files, '已拖入 ' + r.files.length + ' 张图片');
+        else toast((r && r.error) || '拖入文件不是有效图片', 'err');
+      } else {
+        addFiles(paths);
+      }
+      return;
+    }
+
+    // 2. 浏览器直接拖入图片 Blob（无 path 属性时走 dataURL）
+    const blobImg = rawFiles.find((f) => f && /^image\//i.test(f.type || ''));
+    if (blobImg && window.yunjing.refImportDataUrl) {
+      setStatus('读取拖入图片…');
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const r = await window.yunjing.refImportDataUrl(String(reader.result || ''), blobImg.name);
+        if (r && r.ok && r.files) addFiles(r.files, '已添加拖入图片');
+        else toast((r && r.error) || '读取图片失败', 'err');
+      };
+      reader.readAsDataURL(blobImg);
+      return;
+    }
+
+    // 3. 从 Chrome/Edge 拖入网页图片（text/uri-list 或 text/html 里的 <img src>）
+    const url = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').trim();
+    const html = (dt.getData('text/html') || '').trim();
+    if ((url || html) && window.yunjing.refImportUrl) {
+      setStatus('拉取网页图片…');
+      const r = await window.yunjing.refImportUrl({ url, html });
+      if (r && r.ok && r.files && r.files.length) addFiles(r.files, '已拖入网页图片');
+      else toast((r && r.error) || '未能识别拖入的网页图片', 'err');
+    } else {
+      toast('未识别到有效图片', 'err');
+    }
+  });
+
+  // 外部改动（清缓存/其他卡更新）实时同步
   if (window.yunjing.onGenVars) {
     window.yunjing.onGenVars((g) => {
       if (g && Array.isArray(g.refs) && JSON.stringify(g.refs) !== JSON.stringify(refs)) {

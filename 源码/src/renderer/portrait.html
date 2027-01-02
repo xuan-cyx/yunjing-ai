@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>云景 · 人像精修 v1.1.0</title>
+<title>云景 · 人像精修 v1.1.11</title>
 <style>
   :root {
     /* ===== Refined Neutral Studio Gray (Achromatic — accurate exposure & skin tone judgment) ===== */
@@ -459,6 +459,28 @@
 
   #catWrap { padding: 9px 14px 8px; border-bottom: 1px solid var(--line); }
 
+  /* 参数搜索 + 只看已改 */
+  #paramTools { display: flex; gap: 6px; padding: 8px 14px 2px; align-items: center; }
+  .param-search-wrap { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+  #paramSearch {
+    width: 100%; min-width: 0; height: 28px; padding: 0 24px 0 9px;
+    border-radius: 7px; border: 1px solid var(--line);
+    background: var(--bg-panel-2); color: var(--text); font-size: 12px; font-family: inherit;
+    outline: none; transition: border-color 140ms var(--ease);
+  }
+  #paramSearch::placeholder { color: var(--text-mute); }
+  #paramSearch:focus { border-color: var(--accent-border); }
+  #btnParamClear {
+    position: absolute; right: 5px; width: 18px; height: 18px; border: none; border-radius: 50%;
+    background: rgba(255,255,255,0.12); color: var(--text-dim); font-size: 10px; line-height: 18px;
+    text-align: center; cursor: pointer; display: none; padding: 0;
+  }
+  #btnParamClear:hover { background: rgba(255,255,255,0.22); color: #fff; }
+  #btnParamClear.on { display: block; }
+  #btnOnlyMod { flex: 0 0 auto; height: 28px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+  #btnOnlyMod.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); font-weight: 600; }
+  .param-empty { padding: 18px 6px; text-align: center; color: var(--text-mute); font-size: 12px; }
+
   /* Global Master Strength Bar */
   #masterBar {
     padding: 10px 14px 9px; border-bottom: 1px solid var(--line);
@@ -762,6 +784,28 @@
   .modal-card input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+  /* 读 PS 文档前的勾选弹窗：可只挑一张 */
+  #docPickerModal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(24, 25, 28, 0.70); backdrop-filter: blur(6px);
+    z-index: 96; align-items: center; justify-content: center;
+  }
+  #docPickerModal.on { display: flex; }
+  #docPickerModal .modal-card { width: 430px; max-height: 74vh; }
+  .doc-pick-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+  #docPickList { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; min-height: 40px; max-height: 46vh; padding-right: 2px; }
+  .doc-pick-row {
+    display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg-elev); cursor: pointer;
+    font-size: 12.5px; color: var(--text);
+  }
+  .doc-pick-row:hover { background: var(--bg-hover); }
+  .doc-pick-row.checked { border-color: var(--accent-border); background: var(--accent-soft); }
+  .doc-pick-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); margin: 0; flex: 0 0 auto; cursor: pointer; }
+  .doc-pick-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-pick-meta { flex: 0 0 auto; font-size: 11px; color: var(--text-mute); }
+  .doc-pick-now { flex: 0 0 auto; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: #0b1b26; font-weight: 700; }
+
   /* ===== Progressive Responsive Breakpoints (Strict >= 11.5px text floor!) ===== */
   @media (max-width: 1560px) { .hide-lg { display: none !important; } }
   @media (max-width: 1320px) {
@@ -821,16 +865,16 @@
     <div class="brand">
       <img src="../yunjing-mark.png" alt="云景" />
       <span>云景 · 人像精修</span>
-      <span class="ver-badge">v1.1.0</span>
+      <span class="ver-badge">v1.1.11</span>
     </div>
     <span id="psStatusPill" class="pill off"><span class="dot"></span>PS 未连接</span>
     <span id="enginePill" class="pill hide-md" title="本地离线模型状态"><span class="dot"></span>模型准备中</span>
 
     <div class="t-sep hide-xs"></div>
 
-    <button id="btnLoadPs" class="btn" title="读取 Photoshop 当前打开的全部文档">
+    <button id="btnLoadPs" class="btn" title="选择要读取的 Photoshop 文档（可只挑一张）">
       <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      <span>读 PS 全部</span>
+      <span>读 PS 文档</span>
     </button>
     <button id="btnAddLocal" class="btn" title="添加本地照片到批量精修队列（支持直接拖入窗口）">
       <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
@@ -881,7 +925,7 @@
         <div class="actions">
           <button id="emptyLoadPs" class="btn primary">
             <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>读取 PS 全部图</span>
+            <span>读取 PS 文档…</span>
           </button>
           <button id="emptyAddLocal" class="btn">
             <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
@@ -1000,6 +1044,13 @@
       </div>
 
       <div id="catWrap"><div id="catTabs"></div></div>
+      <div id="paramTools">
+        <div class="param-search-wrap">
+          <input id="paramSearch" type="text" placeholder="搜参数（如 磨皮 / 眼 / 腰）" autocomplete="off" title="输入关键字跨分类搜索参数；按 Esc 清空" />
+          <button id="btnParamClear" type="button" title="清空搜索">✕</button>
+        </div>
+        <button id="btnOnlyMod" class="btn sm" type="button" title="只看改过（不等于默认值）的参数，方便复查">已改</button>
+      </div>
       <div id="sliderList"></div>
 
       <div id="inspFoot">
@@ -1048,6 +1099,22 @@
   </div>
 </div>
 
+<div id="docPickerModal">
+  <div class="modal-card">
+    <h3>选择要读取的 Photoshop 文档</h3>
+    <div class="doc-pick-tools">
+      <button id="docPickActive" class="btn sm" type="button" title="只勾选当前正在看的这张">仅当前文档</button>
+      <button id="docPickAll" class="btn sm" type="button">全选</button>
+      <button id="docPickNone" class="btn sm" type="button">全不选</button>
+    </div>
+    <div id="docPickList"></div>
+    <div class="modal-actions">
+      <button id="docPickCancel" class="btn ghost sm" type="button">取消</button>
+      <button id="docPickOk" class="btn primary sm" type="button">读取所选 (0)</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script src="portrait-engine.js"></script>
@@ -1066,6 +1133,8 @@
     activeIdx: -1,
     activeFace: -1,
     activeCat: 'shape',
+    paramSearch: '',
+    onlyModified: false,
     viewMode: 'edit',
     splitPos: 0.5,
     holdOrig: false,
@@ -1380,8 +1449,11 @@
     return copy;
   }
 
-  function getEditableParams(item) {
+  // 美体类参数是整张照片共用的（骨骼/身形），不按人脸存：选着某张人脸时也写进全局参数，否则滑杆拖了没效果
+  const BODY_KEYS = new Set(((PE.PARAM_GROUPS.find((g) => g.id === 'body') || { items: [] }).items || []).map((x) => x.key));
+  function getEditableParams(item, key) {
     if (!item) return Object.assign({}, PE.DEFAULT_PARAMS);
+    if (key && BODY_KEYS.has(key)) return item.globalParams;
     if (state.activeFace >= 0 && item.faces && state.activeFace < item.faces.length) {
       if (!item.faceParams[state.activeFace]) {
         item.faceParams[state.activeFace] = Object.assign({}, item.globalParams);
@@ -1390,10 +1462,48 @@
     }
     return item.globalParams;
   }
+  // 合并导出/同步用参数：选着单脸时以单脸参数为底，美体等全局键始终取最新 item.globalParams（防止保存预设/同步时丢失美体或被旧副本覆盖）
+  function getMergedEditableParams(item) {
+    if (!item) return Object.assign({}, PE.DEFAULT_PARAMS);
+    const out = Object.assign({}, getEditableParams(item));
+    if (item.globalParams) {
+      for (const bk of BODY_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(item.globalParams, bk)) out[bk] = item.globalParams[bk];
+      }
+    }
+    return out;
+  }
+  function countModifiedParams(item) {
+    if (!item) return 0;
+    let n = 0;
+    for (const grp of PE.PARAM_GROUPS) {
+      for (const it of grp.items) {
+        const tp = getEditableParams(item, it.key);
+        const cur = tp && tp[it.key] != null ? Number(tp[it.key]) : neutralOf(it.key);
+        if (Math.abs(cur - neutralOf(it.key)) > 0.001) n++;
+      }
+    }
+    return n;
+  }
+  function updateOnlyModBtn(item) {
+    const btn = el('btnOnlyMod');
+    if (!btn) return;
+    const cnt = countModifiedParams(item || currentItem());
+    btn.textContent = cnt > 0 ? `已改 (${cnt})` : '已改';
+  }
+  // 整体强度作用于全部：全局 + 每个人脸已单独存过的参数一起改（不被单脸预设挡掉）
+  function setMasterAll(item, v) {
+    item.globalParams.masterStrength = v;
+    if (item.faceParams) {
+      for (const k of Object.keys(item.faceParams)) {
+        if (item.faceParams[k]) item.faceParams[k].masterStrength = v;
+      }
+    }
+  }
 
   function syncMasterBar() {
     const item = currentItem();
-    const p = getEditableParams(item);
+    const p = item ? item.globalParams : null;
     const v = (p && p.masterStrength != null) ? Number(p.masterStrength) : 100;
     masterRange.value = v;
     masterVal.textContent = Math.round(v) + '%';
@@ -1407,8 +1517,7 @@
     if (!cur) return;
     if (masterDragArmed) { masterDragArmed = false; pushHistory(cur); }
     const v = Number(masterRange.value);
-    const target = getEditableParams(cur);
-    target.masterStrength = v;
+    setMasterAll(cur, v);
     masterVal.textContent = Math.round(v) + '%';
     updateSliderTrackFill(masterRange, 0, 100, v);
     scheduleRender(true);
@@ -1419,7 +1528,7 @@
     const cur = currentItem();
     if (!cur) return;
     pushHistory(cur);
-    getEditableParams(cur).masterStrength = 100;
+    setMasterAll(cur, 100);
     syncMasterBar();
     scheduleRender();
   };
@@ -1446,10 +1555,10 @@
 
   function groupHasMod(group, item) {
     if (!item) return false;
-    const p = getEditableParams(item);
     for (const it of group.items) {
       if (PE.NEUTRAL_KEYS && Object.prototype.hasOwnProperty.call(PE.NEUTRAL_KEYS, it.key)) continue;
-      if (Math.abs(Number(p[it.key] || 0)) > 0.001) return true;
+      const tp = getEditableParams(item, it.key);
+      if (Math.abs(Number(tp[it.key] || 0)) > 0.001) return true;
     }
     if (group.id === 'skin' && item.blemishes && item.blemishes.some((s) => s.manual && s.enabled)) return true;
     return false;
@@ -1490,7 +1599,7 @@
       }
     }
     const bodyActive = PE.hasBodyOrFullEdits(item.globalParams) || (item.faces || []).some((_f, fi) => PE.hasBodyOrFullEdits(getParamsForFace(item, fi)));
-    const url = PE.buildMaskPreviewDataUrl(item.naturalW, item.naturalH, item.faces || [], editedFaceIndices, item.seg || null, bodyActive, legStretch, item.poses || [], item.manualWarps || [], item.restoreDabs || []);
+    const url = PE.buildMaskPreviewDataUrl(item.naturalW, item.naturalH, item.faces || [], editedFaceIndices, item.seg || null, bodyActive, legStretch === undefined ? lastLegStretch : legStretch, item.poses || [], item.manualWarps || [], item.restoreDabs || []);
     maskPreviewImg.src = url;
     maskPreviewImg.classList.add('on');
   }
@@ -1506,10 +1615,11 @@
     state.activePresetId = id;
     presetSel.value = id;
     const next = PE.normParams(p.params);
+    // 预设含美体/全局效果：始终写进全局参数，选着某张脸时额外同步给这张脸，其余人脸跟随全局
+    item.globalParams = Object.assign({}, next);
     if (state.activeFace >= 0 && item.faces && state.activeFace < item.faces.length) {
       item.faceParams[state.activeFace] = Object.assign({}, next);
     } else {
-      item.globalParams = Object.assign({}, next);
       item.faceParams = {};
     }
     updateItemDirty(item);
@@ -1523,6 +1633,7 @@
     toast('已套用预设「' + p.name + '」', 'ok');
   }
 
+  let activePresetChip = null;
   function renderPresets() {
     presetSel.innerHTML = '';
     const optCustom = document.createElement('option');
@@ -1542,10 +1653,12 @@
     btnPresetDel.style.display = (activePreset && !activePreset.factory) ? 'inline-flex' : 'none';
 
     presetChips.innerHTML = '';
+    activePresetChip = null;
     for (const p of state.presets) {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'p-chip' + (p.id === state.activePresetId ? ' active' : '') + (p.factory ? '' : ' custom');
+      if (p.id === state.activePresetId) activePresetChip = chip;
       chip.title = (p.factory ? '默认预设：' : '自定义预设：') + p.name;
       chip.textContent = p.name;
       chip.addEventListener('click', () => applyPresetById(p.id));
@@ -1595,7 +1708,7 @@
   el('presetModalOk').addEventListener('click', async () => {
     const name = el('presetNameInput').value.trim();
     if (!name) { toast('请输入预设名称', 'err'); return; }
-    const params = Object.assign({}, getEditableParams(currentItem()));
+    const params = Object.assign({}, getMergedEditableParams(currentItem()));
     const r = await window.yunjing.portrait('preset-save', { name, params });
     if (r && r.ok) {
       state.presets = r.presets || state.presets;
@@ -1627,14 +1740,30 @@
     for (const g of PE.PARAM_GROUPS) {
       const d = document.createElement('div');
       d.className = 'cat-tab' + (g.id === state.activeCat ? ' active' : '') + (groupHasMod(g, item) ? ' has-mod' : '');
+      d.setAttribute('data-gid', g.id);
       d.innerHTML = `<span>${g.label}</span><span class="mod-dot"></span>`;
       d.addEventListener('click', () => {
         state.activeCat = g.id;
+        if (state.paramSearch) {
+          state.paramSearch = '';
+          const ps = el('paramSearch'); if (ps) ps.value = '';
+          const pc = el('btnParamClear'); if (pc) pc.classList.remove('on');
+        }
         renderCatTabs();
         renderSliders();
       });
       catTabs.appendChild(d);
     }
+    updateOnlyModBtn(item);
+  }
+  // 拖动滑杆时只更新红点状态，不再整块重建分类标签 DOM（原来每 tick 重建一次导致掉帧）
+  function updateCatDots() {
+    const item = currentItem();
+    catTabs.querySelectorAll('.cat-tab').forEach((d) => {
+      const g = PE.PARAM_GROUPS.find((x) => x.id === d.getAttribute('data-gid'));
+      if (g) d.classList.toggle('has-mod', groupHasMod(g, item));
+    });
+    updateOnlyModBtn(item);
   }
 
   function updateSliderTrackFill(input, min, max, val) {
@@ -1667,7 +1796,16 @@
     sliderList.innerHTML = '';
     let spotMetaNode = null;
 
-    if (g.id === 'body') {
+    const paramQ = String(state.paramSearch || '').trim().toLowerCase();
+    const onlyMod = !!state.onlyModified;
+    const isItemMod = (it) => {
+      if (!item) return false;
+      const tp = getEditableParams(item, it.key);
+      const cur = tp && tp[it.key] != null ? Number(tp[it.key]) : neutralOf(it.key);
+      return Math.abs(cur - neutralOf(it.key)) > 0.001;
+    };
+
+    if (g.id === 'body' && !paramQ && !onlyMod) {
       const note = document.createElement('div');
       const hasTorso = !!(item && item.poses && item.poses.some((p) => p.hasTorso));
       const hasLegs = !!(item && item.poses && item.poses.some((p) => p.hasLegs));
@@ -1684,10 +1822,18 @@
       sliderList.appendChild(note);
     }
 
-    const sections = g.sections || [{ id: g.id, label: g.label, items: g.items }];
+    const scanGroups = paramQ ? PE.PARAM_GROUPS : [g];
     const EYE_OPEN_SVG = '<svg class="ico xs" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     const EYE_OFF_SVG = '<svg class="ico xs" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    let shownSliders = 0;
+    for (const sg of scanGroups) {
+    const sections = sg.sections || [{ id: sg.id, label: sg.label, items: sg.items }];
     for (const sec of sections) {
+      // 搜索/只看已改时只保留命中的滑杆；整组都没命中就整组不显示
+      let secItems = sec.items;
+      if (paramQ) secItems = secItems.filter((it) => String(it.label).toLowerCase().includes(paramQ) || String(it.key).toLowerCase().includes(paramQ));
+      if (onlyMod) secItems = secItems.filter(isItemMod);
+      if ((paramQ || onlyMod) && secItems.length === 0) continue;
       const isMuted = !!(item && item.mutedSections && item.mutedSections[sec.id]);
       const card = document.createElement('div');
       card.className = 'sl-group' + (isMuted ? ' muted' : '');
@@ -1696,7 +1842,7 @@
       sh.className = 'sl-group-head';
       const st = document.createElement('span');
       st.className = 'sl-group-title';
-      st.textContent = sec.label;
+      st.textContent = (paramQ ? sg.label + ' · ' : '') + sec.label;
       const acts = document.createElement('div');
       acts.className = 'sl-group-acts';
       const eyeBtn = document.createElement('button');
@@ -1722,7 +1868,7 @@
         const cur = currentItem();
         if (!cur) return;
         pushHistory(cur);
-        const target = getEditableParams(cur);
+        const target = getEditableParams(cur, sec.items[0].key);
         for (const it of sec.items) target[it.key] = neutralOf(it.key);
         if (cur.mutedSections) delete cur.mutedSections[sec.id];
         state.activePresetId = '';
@@ -1738,7 +1884,7 @@
       card.appendChild(sh);
 
       // Inside 瑕疵清理 section: embed interactive 点祛画笔 panel
-      if (sec.id === 'skin_blemish') {
+      if (sec.id === 'skin_blemish' && !paramQ && !onlyMod) {
         const box = document.createElement('div');
         box.className = 'spot-panel';
         const spots = (item && item.blemishes) || [];
@@ -1796,7 +1942,8 @@
         card.appendChild(box);
       }
 
-      for (const it of sec.items) {
+      shownSliders += secItems.length;
+      for (const it of secItems) {
         const wrap = document.createElement('div');
         wrap.className = 'sl-item';
         const head = document.createElement('div'); head.className = 'sl-head';
@@ -1808,7 +1955,8 @@
           const rounded = Math.round(n * 2) / 2;
           return (rounded > 0 && it.min < 0 ? '+' : '') + (Number.isInteger(rounded) ? rounded : rounded.toFixed(1));
         };
-        let v = Number(params[it.key] != null ? params[it.key] : neuDef);
+        const pForKey = getEditableParams(item, it.key);
+        let v = Number(pForKey[it.key] != null ? pForKey[it.key] : neuDef);
 
         const valWrap = document.createElement('div');
         valWrap.className = 'sl-val-wrap';
@@ -1855,14 +2003,14 @@
           if (!cur) return;
           const clamped = clampHalf(nv);
           v = clamped;
-          const target = getEditableParams(cur);
+          const target = getEditableParams(cur, it.key);
           target[it.key] = clamped;
           state.activePresetId = '';
           refreshValStyle(clamped);
           input.value = clamped;
           updateSliderTrackFill(input, it.min, it.max, clamped);
           updateItemDirty(cur);
-          renderCatTabs();
+          updateCatDots();
           if (it.key === 'blemishSens' && spotMetaNode) {
             renderSpotMetaText(spotMetaNode, cur);
             renderSpotOverlay();
@@ -1870,8 +2018,9 @@
           scheduleRender(!!isDraggingSlider);
           updateFilmstripItemUI(cur);
           updateCounts();
-          presetChips.querySelectorAll('.p-chip.active').forEach((c) => c.classList.remove('active'));
-          btnPresetDel.style.display = 'none';
+          if (activePresetChip) { activePresetChip.classList.remove('active'); activePresetChip = null; }
+          if (btnPresetDel.style.display !== 'none') btnPresetDel.style.display = 'none';
+          if (presetSel.value) presetSel.value = '';
         };
 
         const nudge = (dir, e) => {
@@ -1936,11 +2085,12 @@
         });
         input.addEventListener('input', () => {
           if (dragSnapArmed) { dragSnapArmed = false; pushHistory(currentItem()); }
+          else if (!isDraggingSlider) pushHistory(currentItem());   // 键盘←→/滚轮等非拖动改值也进撤销栈，Ctrl+Z 能撤回
           const raw = Number(input.value);
           if (pointerShift && shiftAnchorRaw != null && shiftAnchorVal != null) {
             applyVal(shiftAnchorVal + (raw - shiftAnchorRaw) * 0.25);
           } else {
-            applyVal(Math.round(raw));
+            applyVal(raw);
           }
         });
         const endDrag = () => {
@@ -1961,7 +2111,51 @@
 
       sliderList.appendChild(card);
     }
+    }
+    if ((paramQ || onlyMod) && shownSliders === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'param-empty';
+      empty.textContent = paramQ ? `没有找到包含「${String(state.paramSearch).trim()}」的参数` : '这个分类还没有改过的参数（换个分类看看，或关掉「已改」）';
+      sliderList.appendChild(empty);
+    }
   }
+
+  // 参数搜索 + 一键清空 + 只看已改
+  let paramSearchTimer = 0;
+  const paramClearBtn = el('btnParamClear');
+  const syncParamClear = (val) => { if (paramClearBtn) paramClearBtn.classList.toggle('on', !!String(val || '').length); };
+  el('paramSearch').addEventListener('input', (e) => {
+    clearTimeout(paramSearchTimer);
+    const val = e.target.value || '';
+    syncParamClear(val);
+    paramSearchTimer = setTimeout(() => { state.paramSearch = val; renderSliders(); }, 110);
+  });
+  if (paramClearBtn) {
+    paramClearBtn.addEventListener('click', () => {
+      clearTimeout(paramSearchTimer);
+      el('paramSearch').value = '';
+      state.paramSearch = '';
+      syncParamClear('');
+      renderSliders();
+      el('paramSearch').focus();
+    });
+  }
+  el('paramSearch').addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      el('paramSearch').value = '';
+      state.paramSearch = '';
+      syncParamClear('');
+      renderSliders();
+      el('paramSearch').blur();
+    }
+  });
+  el('btnOnlyMod').addEventListener('click', () => {
+    state.onlyModified = !state.onlyModified;
+    el('btnOnlyMod').classList.toggle('active', state.onlyModified);
+    renderSliders();
+  });
 
   // ===== Viewport Transform & Compare =====
   function updateStageTransform() {
@@ -1980,6 +2174,11 @@
     origImg.style.height = item.naturalH + 'px';
     zoomLabel.textContent = Math.round(z * 100) + '%';
     applyCompareClip();
+    // 缩放变了（看清 1:1 细节或缩回全图）后按新的显示尺寸补一遍渲染，不再一直吃缩放前那档分辨率
+    if (Math.abs(state.zoom - lastCapZoom) > 0.02) {
+      clearTimeout(zoomRenderTimer);
+      zoomRenderTimer = setTimeout(() => { if (currentItem()) scheduleRender(false); }, 150);
+    }
   }
 
   function applyCompareClip() {
@@ -2039,6 +2238,30 @@
     item.masks = (faces.length || seg) ? PE.buildPhotoMasks(item.naturalW, item.naturalH, faces, seg) : null;
     item.detected = true;
     if (currentItem() && currentItem().uid === item.uid) uploadedUid = null;
+  }
+
+  // 重新识脸 / 框选加脸后人脸顺序会变：把原来按索引存的分人参数与角色按旧的框去匹配新框，避免参数错挂到别人脸上
+  function remapFaceData(oldFaces, newFaces, oldFp, oldRoles) {
+    const fp = {}, roles = {};
+    if (!oldFaces || !oldFaces.length || !newFaces || !newFaces.length) return { fp, roles };
+    const keys = new Set([...Object.keys(oldFp || {}), ...Object.keys(oldRoles || {})]);
+    for (const k of keys) {
+      const of = oldFaces[Number(k)];
+      if (!of) continue;
+      let best = -1, bestScore = 0;
+      for (let ni = 0; ni < newFaces.length; ni++) {
+        const nf = newFaces[ni];
+        const iou = (PE.faceIoU && PE.faceIoU(of, nf)) || 0;
+        const d = Math.hypot(of.center.x - nf.center.x, of.center.y - nf.center.y);
+        const score = iou > 0.05 ? iou : (d < 0.08 ? 0.01 : 0);
+        if (score > bestScore) { bestScore = score; best = ni; }
+      }
+      if (best >= 0) {
+        if (oldFp && oldFp[k]) fp[best] = Object.assign({}, oldFp[k]);
+        if (oldRoles && oldRoles[k]) roles[best] = oldRoles[k];
+      }
+    }
+    return { fp, roles };
   }
 
   function removeFaceAt(item, idx) {
@@ -2125,6 +2348,7 @@
         state.activePresetId = '';
         updateItemDirty(cur);
         syncMasterBar();
+        renderPresets();
         renderFaceUI(); renderCatTabs(); renderSliders(); renderFilmstrip(); scheduleRender();
         toast(`人脸 ${state.activeFace + 1} 已设为「${prof.label}」`, 'ok');
       });
@@ -2146,6 +2370,8 @@
       else delete cur.faceRoles[i];
     }
     updateItemDirty(cur);
+    state.activePresetId = '';
+    renderPresets();
     renderFaceUI(); renderFilmstrip(); scheduleRender();
     toast(`已同步至其他 ${cur.faces.length - 1} 张人脸`, 'ok');
   });
@@ -2157,7 +2383,9 @@
     cur.faceParams[state.activeFace] = Object.assign({}, PE.DEFAULT_PARAMS);
     if (cur.faceRoles) delete cur.faceRoles[state.activeFace];
     updateItemDirty(cur);
+    state.activePresetId = '';
     syncMasterBar();
+    renderPresets();
     renderFaceUI(); renderCatTabs(); renderSliders(); renderFilmstrip(); scheduleRender();
     toast(`已重置人脸 ${state.activeFace + 1}`, 'ok');
   });
@@ -2329,12 +2557,32 @@
     return renderer;
   }
 
+  // 预览分辨率只看「屏幕实际要显示的像素」：屏幕只显示 900px，就不必按 6000px 原图去算两遍着色器
+  let lastCapZoom = -1;
+  let zoomRenderTimer = 0;
+  let renderErrShown = false;
+  let lastLegStretch = null;
+  function previewMaxEdge(item, interactive, warpDrag) {
+    const natMax = Math.max(item.naturalW, item.naturalH);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const need = Math.ceil(natMax * state.zoom * dpr * 1.1);
+    const soft = !!(renderer && renderer.isSoftware);
+    // 预览只按屏幕真正能显示的像素来算（上限 4096，和上传的源纹理对齐），不再出现松手后按原图 6000px 全尺寸重算的卡顿
+    let cap;
+    if (warpDrag) cap = soft ? 1000 : 1400;
+    else if (interactive) cap = soft ? 1000 : 1600;
+    else cap = soft ? Math.min(2200, Math.max(1200, need)) : Math.min(4096, Math.max(1200, need));
+    return Math.max(360, Math.min(natMax, Math.min(cap, 4096)));
+  }
+
   function scheduleRender(interactive) {
     if (interactive) {
       pendingInteractive = true;
       clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
         settleTimer = 0;
+        // 笔触没抬起前不做收尾渲染：否则拖到一半停 90ms 就会插入一整遍慢渲染，手感直接卡死
+        if (liqStroke) return;
         pendingInteractive = false;
         if (!rafRender) {
           rafRender = requestAnimationFrame(() => {
@@ -2369,31 +2617,46 @@
           item.imgEl,
           item.masks ? item.masks.mask1 : null,
           item.masks ? item.masks.mask2 : null,
-          undefined,
+          4096,   // 预览源纹理上限 4096：大图不再上传 12000px 纹理（384MB+ mipmap），上传/显存/渲染都轻
           item.masks ? item.masks.mask3 : null
         );
         uploadedUid = item.uid;
         restoreSig = '__force__';
       }
       const rd = item.restoreDabs || [];
-      const curSig = rd.length ? (rd.length + ':' + rd[0].x.toFixed(3) + ':' + rd[rd.length - 1].x.toFixed(3) + ':' + rd[rd.length - 1].y.toFixed(3)) : '0';
+      // 所有保护笔触参与签名（原来只看首尾，撤销/擦掉中间笔触后蒙版不刷新）
+      let curSig = '0';
+      if (rd.length) {
+        let h = rd.length * 7919;
+        for (const d of rd) h = (Math.imul(h, 31) + Math.round(d.x * 1e5) + Math.round(d.y * 1e5) * 7 + Math.round((d.strength == null ? 1 : d.strength) * 100)) | 0;
+        curSig = rd.length + ':' + h;
+      }
       if (restoreSig !== curSig) {
         r.updateRestoreMask(rd.length ? PE.buildRestoreMaskCanvas(item.naturalW, item.naturalH, rd) : null);
         restoreSig = curSig;
       }
       const effBody = getEffectiveParams(item, -1);
+      const warpDrag = !!(state.liquifyMode && liqStroke);
+      const warpOnly = warpDrag && !!r.isSoftware;
+      const maxEdge = previewMaxEdge(item, !!interactive, warpDrag);
       const info = r.render(item.faces || [], (fi) => getEffectiveParams(item, fi), {
         original: false,
         interactive: !!interactive,
+        maxEdge,
+        warpOnly,
         poses: item.poses || [],
         bodyParams: effBody || {},
         blemishes: item.blemishes || [],
         manualWarps: item.manualWarps || [],
       });
+      lastCapZoom = state.zoom;
+      lastLegStretch = info && info.legStretch;
       applyCompareClip();
-      if (state.showMask) updateMaskPreview(info && info.legStretch);
+      // 拖动途中不重建整张蒙版预览（每次都要重画一张 768px 蒙版再编码 PNG，很拖手感），松手后的收尾渲染再更新
+      if (state.showMask && !interactive) updateMaskPreview(lastLegStretch);
     } catch (e) {
       console.error('[portrait] render error:', e);
+      if (!renderErrShown) { renderErrShown = true; toast('预览渲染出错：' + ((e && e.message) || e), 'err'); }
     }
   }
 
@@ -2496,7 +2759,7 @@
     curInfo.textContent = `${item.name} · ${item.naturalW}×${item.naturalH} · ${srcTag} · ${fc}${poseTag}${spTag}${liqTag}${rstTag}`;
   }
 
-  function selectItem(idx) {
+  async function selectItem(idx) {
     if (idx < 0 || idx >= state.items.length) {
       state.activeIdx = -1;
       stage.style.display = 'none';
@@ -2518,7 +2781,13 @@
     syncMasterBar();
     renderFaceUI(); renderSpotOverlay(); renderCatTabs(); renderSliders(); renderFilmstrip();
     updateLiquifyBar(); updateUndoBtns();
-    scheduleRender(); updateCurInfo();
+    updateCurInfo();
+    if (!item.imgEl) {
+      // 非当前照片的大图位图已释放省内存，切回来时按需重新解码
+      try { await ensureItemImage(item); } catch (e) { toast(`图片加载失败：${(e && e.message) || e}`, 'err'); return; }
+      if (state.activeIdx < 0 || state.items[state.activeIdx] !== item) return;
+    }
+    scheduleRender();
   }
 
   function loadImageEl(dataUrl) {
@@ -2528,6 +2797,36 @@
       img.onerror = () => reject(new Error('图片解码失败'));
       img.src = dataUrl;
     });
+  }
+
+  // 超过 WebGL 纹理上限（16384px）的巨图先等比缩小再处理，避免渲染直接失败
+  function downscaleCanvasToEdge(imgEl, edge) {
+    const maxNat = Math.max(imgEl.naturalWidth || 0, imgEl.naturalHeight || 0);
+    if (!(maxNat > edge)) return imgEl;
+    const sc = edge / maxNat;
+    const cw = Math.max(1, Math.round(imgEl.naturalWidth * sc)), ch = Math.max(1, Math.round(imgEl.naturalHeight * sc));
+    const cvs = document.createElement('canvas'); cvs.width = cw; cvs.height = ch;
+    cvs.getContext('2d').drawImage(imgEl, 0, 0, cw, ch);
+    cvs.naturalWidth = cw; cvs.naturalHeight = ch;
+    cvs._downscaledTo = edge;
+    return cvs;
+  }
+
+  async function ensureItemImage(it) {
+    if (!it) return null;
+    if (it.imgEl) return it.imgEl;
+    let img = await loadImageEl(it.dataUrl);
+    if (it._imgDownscaledTo) img = downscaleCanvasToEdge(img, it._imgDownscaledTo);
+    it.imgEl = img;
+    return img;
+  }
+
+  // 只保留当前照片的解码位图，其余大图释放（批量十几张 6000px 照片时显存/内存压力直接降一个量级，防止识别到一半崩）
+  function releaseOffscreenImages() {
+    const cur = currentItem();
+    for (const it of state.items) {
+      if (it !== cur && it.imgEl) it.imgEl = null;
+    }
   }
 
   async function ensureDetector() {
@@ -2552,6 +2851,7 @@
 
   async function detectBatch(items) {
     if (!items.length) return;
+    if (state.busy) return;
     if (!(await ensureDetector())) return;
     setBusy(true, '正在批量识别人像与骨骼…', '使用本地离线模型，不上传图片', 0);
     let foundTotal = 0, spotTotal = 0;
@@ -2561,6 +2861,7 @@
         const basePct = (i / items.length) * 100;
         const stepPct = 100 / items.length;
         try {
+          if (!it.imgEl) await ensureItemImage(it);
           setBusy(true, `正在识别人像 (${i + 1}/${items.length})`, `分析骨骼：${it.name}`, basePct + stepPct * 0.1);
           await yieldUi();
           const poses = PE.detectPoses(it.imgEl);
@@ -2573,6 +2874,12 @@
           await yieldUi();
           const autoSpots = faces.length ? PE.detectBlemishes(it.imgEl, faces, seg) : [];
           const manualSpots = (it.blemishes || []).filter((s) => s.manual);
+          const oldFaces = it.faces || [];
+          const hadFaceData = (it.faceParams && Object.keys(it.faceParams).length) || (it.faceRoles && Object.keys(it.faceRoles).length);
+          if (hadFaceData) {
+            const remap = remapFaceData(oldFaces, faces, it.faceParams, it.faceRoles);
+            it.faceParams = remap.fp; it.faceRoles = remap.roles;
+          }
           it.faces = faces; it.poses = poses; it.seg = seg;
           it.blemishes = autoSpots.concat(manualSpots);
           it.masks = (faces.length || seg) ? PE.buildPhotoMasks(it.naturalW, it.naturalH, faces, seg) : null;
@@ -2590,11 +2897,102 @@
       renderFaceUI(); renderSpotOverlay(); renderCatTabs(); renderSliders(); renderFilmstrip();
       updateCurInfo(); scheduleRender();
       toast(`识别完成：${items.length} 张图 · ${foundTotal} 张人脸 · ${spotTotal} 处候选瑕疵`, 'ok');
-    } finally { setBusy(false); }
+    } finally { setBusy(false); releaseOffscreenImages(); }
   }
 
-  async function loadAllFromPs() {
+  // ===== 读 PS 文档：先弹窗勾选要读哪些（可只读一张），再只抓所选 =====
+  let docPickDocs = [];
+  function openDocPicker(docs) {
+    docPickDocs = docs.slice();
+    const list = el('docPickList');
+    list.innerHTML = '';
+    // 默认只勾当前活动的文档（没带 active 信息时数据来自旧版桥接，默认勾第一张），想批量再点「全选」
+    let defaultActive = docPickDocs.findIndex((d) => d.active);
+    if (defaultActive < 0) defaultActive = 0;
+    docPickDocs.forEach((d, i) => {
+      const row = document.createElement('label');
+      row.className = 'doc-pick-row';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = (i === defaultActive);
+      cb.dataset.docIdx = String(i);
+      const nm = document.createElement('span');
+      nm.className = 'doc-pick-name';
+      nm.textContent = d.name || ('文档 ' + (d.id || ''));
+      nm.title = nm.textContent;
+      row.appendChild(cb); row.appendChild(nm);
+      if (d.w && d.h) {
+        const meta = document.createElement('span');
+        meta.className = 'doc-pick-meta';
+        meta.textContent = `${d.w}×${d.h}`;
+        row.appendChild(meta);
+      }
+      if (d.active) {
+        const now = document.createElement('span');
+        now.className = 'doc-pick-now';
+        now.textContent = '当前';
+        row.appendChild(now);
+      }
+      const sync = () => { row.classList.toggle('checked', cb.checked); updateDocPickOk(); };
+      cb.addEventListener('change', sync);
+      sync();
+      list.appendChild(row);
+    });
+    updateDocPickOk();
+    el('docPickerModal').classList.add('on');
+  }
+  function docPickCheckedIds() {
+    return Array.from(document.querySelectorAll('#docPickList input[type=checkbox]'))
+      .filter((c) => c.checked)
+      .map((c) => docPickDocs[Number(c.dataset.docIdx)])
+      .filter(Boolean)
+      .map((d) => d.id);
+  }
+  function updateDocPickOk() {
+    const n = docPickCheckedIds().length;
+    el('docPickOk').textContent = `读取所选 (${n})`;
+    el('docPickOk').disabled = n === 0;
+  }
+  el('docPickAll').addEventListener('click', () => {
+    document.querySelectorAll('#docPickList input[type=checkbox]').forEach((c) => { c.checked = true; c.dispatchEvent(new Event('change')); });
+  });
+  el('docPickNone').addEventListener('click', () => {
+    document.querySelectorAll('#docPickList input[type=checkbox]').forEach((c) => { c.checked = false; c.dispatchEvent(new Event('change')); });
+  });
+  el('docPickActive').addEventListener('click', () => {
+    const docs = docPickDocs;
+    let act = docs.findIndex((d) => d.active);
+    if (act < 0) act = 0;
+    document.querySelectorAll('#docPickList input[type=checkbox]').forEach((c) => { c.checked = Number(c.dataset.docIdx) === act; c.dispatchEvent(new Event('change')); });
+  });
+  el('docPickCancel').addEventListener('click', () => el('docPickerModal').classList.remove('on'));
+  el('docPickOk').addEventListener('click', () => {
+    const ids = docPickCheckedIds();
+    if (!ids.length) return;
+    el('docPickerModal').classList.remove('on');
+    loadAllFromPs(ids);
+  });
+
+  async function choosePsDocs() {
     if (state.busy) return;
+    if (el('docPickerModal').classList.contains('on')) return;
+    let lr = null;
+    try { lr = await window.yunjing.portrait('list-ps-docs'); } catch (e) { lr = { ok: false, error: (e && e.message) || 'PS 未连接' }; }
+    if (!lr || !lr.ok) {
+      state.psConnected = false; setPill(psStatusPill, 'off', 'PS 未连接');
+      toast((lr && lr.error) || 'PS 未连接，请先打开 Photoshop', 'err'); return;
+    }
+    const docs = Array.isArray(lr.docs) ? lr.docs : [];
+    state.psConnected = true; setPill(psStatusPill, 'live', `PS 已连 (${docs.length})`);
+    if (!docs.length) { toast('PS 里当前没有打开任何图片文档'); return; }
+    if (docs.length === 1) { loadAllFromPs([docs[0].id]); return; }
+    openDocPicker(docs);
+  }
+
+  async function loadAllFromPs(pickIds) {
+    if (state.busy) return;
+    const dirtyPs = state.items.filter((x) => x.source === 'ps' && x.dirty);
+    if (dirtyPs.length && !window.confirm(`有 ${dirtyPs.length} 张 PS 文档的人像修改还没回贴，重新读取会丢弃这些未回贴的修改。继续吗？`)) return;
     setBusy(true, '正在读取 Photoshop 文档…', '连接桥接中', 5);
     try {
       const lr = await window.yunjing.portrait('list-ps-docs');
@@ -2603,13 +3001,25 @@
         toast((lr && lr.error) || 'PS 未连接', 'err'); return;
       }
       state.psConnected = true; setPill(psStatusPill, 'live', `PS 已连 (${lr.docs.length})`);
-      if (!lr.docs.length) { toast('PS 里当前没有打开任何图片文档'); return; }
+      let docs = lr.docs;
+      if (Array.isArray(pickIds) && pickIds.length) {
+        const idSet = new Set(pickIds);
+        docs = docs.filter((d) => idSet.has(d.id));
+        if (!docs.length) { toast('所选文档已不在 PS 中打开，请重新选择', 'err'); return; }
+      }
+      if (!docs.length) { toast('PS 里当前没有打开任何图片文档'); return; }
       const newItems = [];
-      for (let i = 0; i < lr.docs.length; i++) {
-        const d = lr.docs[i];
-        setBusy(true, `正在读取 PS 文档 (${i + 1}/${lr.docs.length})`, d.name, (i / lr.docs.length) * 100);
-        const cap = await window.yunjing.portrait('capture-ps-doc', { docId: d.id, maxEdge: 12000 });
-        if (!cap || !cap.ok || !cap.image) { toast(`读取「${d.name}」失败`, 'err'); continue; }
+      for (let i = 0; i < docs.length; i++) {
+        const d = docs[i];
+        setBusy(true, `正在读取 PS 文档 (${i + 1}/${docs.length})`, d.name, (i / docs.length) * 100);
+        let cap = await window.yunjing.portrait('capture-ps-doc', { docId: d.id, maxEdge: 8192 });
+        if (!cap || !cap.ok || !cap.image) {
+          // 读图偶发失败（PS 正忙/刚切文档）→ 稍等重试一次再判失败
+          setBusy(true, `正在读取 PS 文档 (${i + 1}/${docs.length})`, `读取失败，重试：${d.name}`, (i / docs.length) * 100);
+          await new Promise((r) => setTimeout(r, 600));
+          cap = await window.yunjing.portrait('capture-ps-doc', { docId: d.id, maxEdge: 8192 });
+        }
+        if (!cap || !cap.ok || !cap.image) { toast(`读取「${d.name}」失败${cap && cap.error ? '：' + cap.error : ''}`, 'err'); continue; }
         const dataUrl = `data:${cap.mime || 'image/jpeg'};base64,${cap.image}`;
         const imgEl = await loadImageEl(dataUrl);
         newItems.push({
@@ -2625,6 +3035,7 @@
     } finally { setBusy(false); }
     const toDetect = state.items.filter((x) => !x.detected);
     if (toDetect.length) await detectBatch(toDetect);
+    else releaseOffscreenImages();
   }
 
   async function addLocalFilesList(files) {
@@ -2632,8 +3043,16 @@
     const added = [];
     for (const f of files) {
       try {
-        const imgEl = await loadImageEl(f.dataUrl);
+        let imgEl = await loadImageEl(f.dataUrl);
+        // 超过 WebGL 纹理上限（16384px）的巨图先缩到 16384 再处理，避免渲染直接失败
+        const maxNat = Math.max(imgEl.naturalWidth || 0, imgEl.naturalHeight || 0);
+        if (maxNat > 16384) {
+          const cw = Math.max(1, Math.round(imgEl.naturalWidth * (16384 / maxNat))), ch = Math.max(1, Math.round(imgEl.naturalHeight * (16384 / maxNat)));
+          imgEl = downscaleCanvasToEdge(imgEl, 16384);
+          toast(`「${f.name}」尺寸超过 16384px，已缩到 ${cw}×${ch} 再处理`, 'ok');
+        }
         const it = {
+          _imgDownscaledTo: imgEl._downscaledTo || 0,
           uid: 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
           source: 'local', docId: null, filePath: f.path || null, name: f.name || '本地图片',
           dataUrl: f.dataUrl, thumbUrl: makeThumbDataUrl(imgEl), selection: null, imgEl, naturalW: imgEl.naturalWidth, naturalH: imgEl.naturalHeight,
@@ -2661,6 +3080,7 @@
         setBusy(true, `正在回贴 PS (${i + 1}/${targets.length})`, `渲染全分辨率：${it.name}`, (i / targets.length) * 100);
         await new Promise((r) => setTimeout(r, 15));
         try {
+          if (!it.imgEl) await ensureItemImage(it);
           const editedFaceIndices = new Set();
           if (it.faces && it.faces.length) {
             for (let fi = 0; fi < it.faces.length; fi++) {
@@ -2684,7 +3104,7 @@
             docId: it.docId, docName: it.name, selection: it.selection,
             imageDataUrl: rendered.dataUrl, maskDataUrl, layerName: '云景人像微调',
           });
-          if (res && res.ok) { okCount++; it.applied = true; }
+          if (res && res.ok) { okCount++; it.applied = true; it.dirty = false; }
           else { failCount++; toast(`回贴「${it.name}」失败：${(res && res.error) || '未知错误'}`, 'err'); }
         } catch (e) { failCount++; toast(`回贴「${it.name}」出错：${e && e.message || e}`, 'err'); }
       }
@@ -2712,30 +3132,33 @@
         const it = targets[i];
         setBusy(true, `正在导出 (${i + 1}/${targets.length})`, it.name, (i / targets.length) * 100);
         await new Promise((r) => setTimeout(r, 10));
+        if (!it.imgEl) await ensureItemImage(it);
         const rendered = PE.renderFullResolution(it.imgEl, it.faces || [], (fi) => getEffectiveParams(it, fi), it.masks, {
           poses: it.poses || [], bodyParams: getEffectiveParams(it, -1) || {}, blemishes: it.blemishes || [], seg: it.seg || null,
           manualWarps: it.manualWarps || [], restoreDabs: it.restoreDabs || [],
         });
         const er = await window.yunjing.portrait('export-local', { dir: dr.dir, name: it.name, imageDataUrl: rendered.dataUrl });
-        if (er && er.ok) okCount++;
+        if (er && er.ok) { okCount++; it.dirty = false; }
+        else toast(`导出「${it.name}」失败：${(er && er.error) || '未知错误'}`, 'err');
       }
-    } finally { setBusy(false); }
+    } catch (e) { toast(`导出出错：${(e && e.message) || e}`, 'err'); } finally { setBusy(false); }
     if (okCount > 0) {
+      renderFilmstrip();
       toast(`已导出 ${okCount} 张本地精修图`, 'ok');
       window.yunjing.portrait('open-dir', { dir: dr.dir });
     }
   }
 
   // ===== Events =====
-  el('btnLoadPs').addEventListener('click', loadAllFromPs);
-  el('emptyLoadPs').addEventListener('click', loadAllFromPs);
+  el('btnLoadPs').addEventListener('click', choosePsDocs);
+  el('emptyLoadPs').addEventListener('click', choosePsDocs);
   const pickLocal = async () => {
     const r = await window.yunjing.portrait('pick-local-files');
     if (r && r.ok && r.files && r.files.length) await addLocalFilesList(r.files);
   };
   el('btnAddLocal').addEventListener('click', pickLocal);
   el('emptyAddLocal').addEventListener('click', pickLocal);
-  el('btnDetectAll').addEventListener('click', () => detectBatch(state.items));
+  el('btnDetectAll').addEventListener('click', () => { if (!state.busy) detectBatch(state.items); });
   el('btnConfirm').addEventListener('click', confirmAndApplyPS);
   el('btnExportLocal').addEventListener('click', exportLocalBatch);
   el('btnCancel').addEventListener('click', () => window.yunjing.portraitClose('cancel'));
@@ -2779,12 +3202,13 @@
   el('btnSyncChecked').addEventListener('click', () => {
     const cur = currentItem();
     if (!cur) return;
-    const srcParams = Object.assign({}, getEditableParams(cur));
+    // 选了某张人脸时：以合并后的参数作为同步源（美体等全局项始终取最新 globalParams）
+    const srcParams = getMergedEditableParams(cur);
     let n = 0;
     for (const it of state.items) {
       if (!it.checked || it.uid === cur.uid) continue;
       pushHistory(it);
-      it.globalParams = Object.assign({}, srcParams); it.faceParams = {}; updateItemDirty(it); n++;
+      it.globalParams = Object.assign({}, srcParams); it.faceParams = {}; it.faceRoles = {}; updateItemDirty(it); n++;
     }
     renderFilmstrip(); updateUndoBtns();
     toast(n > 0 ? `已同步全部参数到 ${n} 张已勾选照片` : '没有其他已勾选的照片', n > 0 ? 'ok' : '');
@@ -2794,7 +3218,7 @@
     if (!cur) return;
     const grp = PE.PARAM_GROUPS.find((x) => x.id === state.activeCat);
     if (!grp) return;
-    const srcParams = getEditableParams(cur);
+    const srcParams = getMergedEditableParams(cur);
     const keys = grp.items.map((x) => x.key);
     let n = 0;
     for (const it of state.items) {
@@ -2803,7 +3227,9 @@
       for (const k of keys) it.globalParams[k] = srcParams[k];
       if (it.faceParams) {
         for (const fk of Object.keys(it.faceParams)) {
-          for (const k of keys) it.faceParams[fk][k] = srcParams[k];
+          for (const k of keys) {
+            if (!BODY_KEYS.has(k)) it.faceParams[fk][k] = srcParams[k];
+          }
         }
       }
       updateItemDirty(it); n++;
@@ -2816,9 +3242,15 @@
     if (!cur) return;
     pushHistory(cur);
     state.activePresetId = '';
-    if (state.activeFace >= 0 && cur.faces && state.activeFace < cur.faces.length) cur.faceParams[state.activeFace] = Object.assign({}, PE.DEFAULT_PARAMS);
-    else { cur.globalParams = Object.assign({}, PE.DEFAULT_PARAMS); cur.faceParams = {}; cur.manualWarps = []; cur.restoreDabs = []; cur.mutedSections = {}; restoreSig = ''; }
-    updateItemDirty(cur); syncMasterBar(); renderPresets(); renderCatTabs(); renderSliders(); renderFilmstrip(); updateLiquifyBar(); scheduleRender(); updateCurInfo();
+    if (state.activeFace >= 0 && cur.faces && state.activeFace < cur.faces.length) {
+      cur.faceParams[state.activeFace] = Object.assign({}, PE.DEFAULT_PARAMS);
+      if (cur.faceRoles) delete cur.faceRoles[state.activeFace];
+    } else {
+      cur.globalParams = Object.assign({}, PE.DEFAULT_PARAMS);
+      cur.faceParams = {}; cur.faceRoles = {};
+      cur.manualWarps = []; cur.restoreDabs = []; cur.mutedSections = {}; restoreSig = '';
+    }
+    updateItemDirty(cur); syncMasterBar(); renderPresets(); renderFaceUI(); renderCatTabs(); renderSliders(); renderFilmstrip(); updateLiquifyBar(); scheduleRender(); updateCurInfo();
     toast('已重置当前参数');
   });
   el('btnSelAll').addEventListener('click', () => { state.items.forEach((x) => { x.checked = true; }); renderFilmstrip(); });
@@ -2826,16 +3258,57 @@
   el('btnSelFaces').addEventListener('click', () => { state.items.forEach((x) => { x.checked = !!(x.faces && x.faces.length); }); renderFilmstrip(); });
   el('btnResetAll').addEventListener('click', () => {
     state.activePresetId = '';
-    state.items.forEach((x) => { pushHistory(x); x.globalParams = Object.assign({}, PE.DEFAULT_PARAMS); x.faceParams = {}; x.manualWarps = []; x.restoreDabs = []; x.mutedSections = {}; x.dirty = false; });
+    state.items.forEach((x) => { pushHistory(x); x.globalParams = Object.assign({}, PE.DEFAULT_PARAMS); x.faceParams = {}; x.faceRoles = {}; x.manualWarps = []; x.restoreDabs = []; x.mutedSections = {}; x.dirty = false; });
     restoreSig = '';
-    syncMasterBar(); renderPresets(); renderCatTabs(); renderSliders(); renderFilmstrip(); updateLiquifyBar(); scheduleRender(); updateCurInfo();
+    syncMasterBar(); renderPresets(); renderFaceUI(); renderCatTabs(); renderSliders(); renderFilmstrip(); updateLiquifyBar(); scheduleRender(); updateCurInfo();
     toast('已重置全部照片参数');
+  });
+
+  // 双击画布一键切换：自适应 ↔ 1:1 放大看细节（笔刷/框选模式不抢交互）
+  viewport.addEventListener('dblclick', (e) => {
+    const item = currentItem();
+    if (!item || state.spotMode || state.liquifyMode || state.boxSelectMode) return;
+    if (e.target.closest('button, .vp-bar, .face-box, .spot-dot, .liq-bar, #zoomHud')) return;
+    if (Math.abs(state.zoom - state.fitZoom) < 0.04) {
+      const vpRect = viewport.getBoundingClientRect();
+      const cx = vpRect.left + vpRect.width / 2;
+      const cy = vpRect.top + vpRect.height / 2;
+      const u = (e.clientX - cx - state.panX) / Math.max(0.01, state.zoom);
+      const v = (e.clientY - cy - state.panY) / Math.max(0.01, state.zoom);
+      state.zoom = 1.0;
+      if (Math.abs(u) <= item.naturalW * 0.55 && Math.abs(v) <= item.naturalH * 0.55) {
+        state.panX = e.clientX - cx - u * state.zoom;
+        state.panY = e.clientY - cy - v * state.zoom;
+      } else {
+        zoomToFace100();
+        return;
+      }
+      updateStageTransform();
+    } else {
+      fitZoom();
+    }
   });
 
   viewport.addEventListener('wheel', (e) => {
     if (!currentItem()) return;
     e.preventDefault();
-    state.zoom = Math.max(0.1, Math.min(4, state.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    const prevZoom = state.zoom;
+    const nextZoom = Math.max(0.1, Math.min(4, prevZoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    if (Math.abs(nextZoom - prevZoom) < 1e-4) return;
+    // 以鼠标位置为锚点缩放：先记下鼠标下的图片归一化点，再反推 pan，保证该点留在鼠标下不飘
+    const st = stage.getBoundingClientRect();
+    const vp = viewport.getBoundingClientRect();
+    if (st.width > 1 && st.height > 1) {
+      const fx = (e.clientX - st.left) / st.width;
+      const fy = (e.clientY - st.top) / st.height;
+      const W = state.items[state.activeIdx].naturalW, H = state.items[state.activeIdx].naturalH;
+      const cx = vp.left + vp.width / 2, cy = vp.top + vp.height / 2;
+      state.zoom = nextZoom;
+      state.panX = (e.clientX - cx) - (fx - 0.5) * W * nextZoom;
+      state.panY = (e.clientY - cy) - (fy - 0.5) * H * nextZoom;
+    } else {
+      state.zoom = nextZoom;
+    }
     updateStageTransform();
   }, { passive: false });
 
@@ -2911,7 +3384,7 @@
         mode: 1, x: nx, y: ny, r,
         dx: (tool === 'pinch' ? -1 : 1) * (0.014 + str * 0.062), dy: 0,
       });
-      if (item.manualWarps.length > 64) item.manualWarps.shift();
+      if (item.manualWarps.length > 128) item.manualWarps.shift();
       return true;
     }
     return false;
@@ -2983,7 +3456,9 @@
   });
 
   let draggingSplit = false;
-  splitLine.addEventListener('mousedown', (e) => { e.stopPropagation(); draggingSplit = true; });
+  let splitDragRect = null, splitDragClientX = 0, splitRaf = 0;
+  splitLine.addEventListener('mousedown', (e) => { e.stopPropagation(); draggingSplit = true; splitDragRect = null; });
+  splitLine.addEventListener('dblclick', (e) => { e.stopPropagation(); state.splitPos = 0.5; applyCompareClip(); });
   window.addEventListener('mousemove', (e) => {
     updateBrushCursor(e.clientX, e.clientY, e.target);
     if (boxDrag) {
@@ -3002,9 +3477,18 @@
       return;
     }
     if (draggingSplit) {
-      const r = viewport.getBoundingClientRect();
-      state.splitPos = Math.max(0.05, Math.min(0.95, (e.clientX - r.left) / Math.max(1, r.width)));
-      applyCompareClip(); return;
+      // 每帧最多算一次（拖动中不反复量 DOM、不每像素重写 clip-path），分屏拖动更跟手
+      if (!splitDragRect) splitDragRect = viewport.getBoundingClientRect();
+      splitDragClientX = e.clientX;
+      if (!splitRaf) {
+        splitRaf = requestAnimationFrame(() => {
+          splitRaf = 0;
+          if (!draggingSplit || !splitDragRect) return;
+          state.splitPos = Math.max(0.05, Math.min(0.95, (splitDragClientX - splitDragRect.left) / Math.max(1, splitDragRect.width)));
+          applyCompareClip();
+        });
+      }
+      return;
     }
     if (liqStroke) {
       const cur = currentItem();
@@ -3023,7 +3507,7 @@
             dx: (nx - liqStroke.lastX) * aspect * gain,
             dy: (ny - liqStroke.lastY) * gain,
           });
-          if (cur.manualWarps.length > 64) cur.manualWarps.shift();
+          if (cur.manualWarps.length > 128) cur.manualWarps.shift();
           liqStroke.lastX = nx; liqStroke.lastY = ny; liqStroke.changed = true;
           updateItemDirty(cur); updateLiquifyBar(); updateFilmstripItemUI(cur); scheduleRender(true); updateCurInfo();
         }
@@ -3053,7 +3537,7 @@
     if (pan) { state.panX = pan.px + (e.clientX - pan.sx); state.panY = pan.py + (e.clientY - pan.sy); updateStageTransform(); }
   });
   window.addEventListener('mouseup', async () => {
-    draggingSplit = false;
+    draggingSplit = false; splitDragRect = null;
     if (liqStroke) {
       const ch = liqStroke.changed;
       liqStroke = null;
@@ -3081,10 +3565,13 @@
         }
         if (!cur.faces) cur.faces = [];
         const newFace = res.face;
+        const oldFaces = cur.faces.slice();
         const kept = cur.faces.filter((f) => PE.faceIoU(f, newFace) <= 0.35);
         kept.push(newFace);
         kept.sort((a, b) => a.center.x - b.center.x);
+        const remap = remapFaceData(oldFaces, kept, cur.faceParams, cur.faceRoles);
         cur.faces = kept;
+        cur.faceParams = remap.fp; cur.faceRoles = remap.roles;
         state.activeFace = kept.indexOf(newFace);
         rebuildItemFaceData(cur);
         renderFaceUI(); renderSpotOverlay(); renderCatTabs(); renderSliders(); renderFilmstrip();
@@ -3111,13 +3598,18 @@
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+    const tgt = e.target;
+    // 只有正在输入文字/数字时才让出快捷键；滑杆（range）获得焦点后 Space/E/B 等热键仍要能用
+    const editingText = tgt && (tgt.tagName === 'TEXTAREA' || (tgt.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit', 'file'].includes(String(tgt.type || 'text').toLowerCase())));
+    if (editingText || (tgt && tgt.tagName === 'SELECT')) return;
+    const onRange = !!(tgt && tgt.tagName === 'INPUT');
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       const k = (e.key || '').toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoActive(); return; }
       if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redoActive(); return; }
     }
     if (e.key === 'Escape') {
+      if (el('docPickerModal').classList.contains('on')) { el('docPickerModal').classList.remove('on'); return; }
       if (el('presetModal').classList.contains('on')) { el('presetModal').classList.remove('on'); return; }
       if (state.boxSelectMode) { setBoxSelectMode(false); return; }
       if (state.liquifyMode) { setLiquifyMode(false); return; }
@@ -3161,8 +3653,8 @@
     if ((e.key === 'm' || e.key === 'M') && !e.repeat && currentItem()) {
       state.showMask = !state.showMask; renderFaceUI(); updateMaskPreview(); return;
     }
-    if (e.key === 'ArrowLeft' && state.activeIdx > 0) selectItem(state.activeIdx - 1);
-    if (e.key === 'ArrowRight' && state.activeIdx < state.items.length - 1) selectItem(state.activeIdx + 1);
+    if (!onRange && e.key === 'ArrowLeft' && state.activeIdx > 0) selectItem(state.activeIdx - 1);
+    if (!onRange && e.key === 'ArrowRight' && state.activeIdx < state.items.length - 1) selectItem(state.activeIdx + 1);
   });
   window.addEventListener('keyup', (e) => { if (e.code === 'Space') setHold(false); });
   window.addEventListener('resize', () => {
@@ -3190,7 +3682,7 @@
       initialized = true;
       ensureDetector();
     }
-    if (autoSyncPs && state.psConnected) await loadAllFromPs();
+    if (autoSyncPs && state.psConnected) await choosePsDocs();
   }
 
   window.yunjing.onPortraitOpened(async (d) => {
@@ -3200,7 +3692,7 @@
       const lr = await window.yunjing.portrait('list-ps-docs');
       state.psConnected = !!(lr && lr.ok);
       setPill(psStatusPill, state.psConnected ? 'live' : 'off', state.psConnected ? `PS 已连 (${lr.docs.length})` : 'PS 未连接');
-      if (state.psConnected && lr.docs.length && !state.items.length) await loadAllFromPs();
+      if (state.psConnected && lr.docs.length && !state.items.length) await choosePsDocs();
     }
   });
 

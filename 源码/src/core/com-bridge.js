@@ -77,8 +77,10 @@ const JSX_BYID = 'function byId(id,strict){if(!id)return app.activeDocument;'
   + 'return strict?null:app.activeDocument;}';
 
 function jsxListDocs() {
-  return jsxWrap('var s=[];for(var i=0;i<app.documents.length;i++){var d=app.documents[i];'
-    + "s.push(d.id+'" + SEP1 + "'+d.name);}return s.join('" + SEP2 + "');");
+  return jsxWrap('var aid=null;try{aid=app.activeDocument.id;}catch(e){}'
+    + 'var s=[];for(var i=0;i<app.documents.length;i++){var d=app.documents[i];'
+    + "var w=0,h=0;try{w=Math.round(d.width.as('px'));h=Math.round(d.height.as('px'));}catch(e2){}"
+    + "s.push(d.id+'" + SEP1 + "'+d.name+'" + SEP1 + "'+(d.id===aid?'1':'0')+'" + SEP1 + "'+w+'" + SEP1 + "'+h);}return s.join('" + SEP2 + "');");
 }
 
 function jsxCapture(docId, noSelFull, outPath, ignoreSelection) {
@@ -175,7 +177,7 @@ async function tryCall(cmd, timeoutMs) {
     if (!r.ok) return r;
     const docs = r.raw ? r.raw.split(SEP2).map((s) => {
       const p = s.split(SEP1);
-      return { id: Number(p[0]), name: p[1] || ('文档' + p[0]) };
+      return { id: Number(p[0]), name: p[1] || ('文档' + p[0]), active: p[2] === '1', w: Number(p[3]) || 0, h: Number(p[4]) || 0 };
     }) : [];
     return { ok: true, result: { docs } };
   }

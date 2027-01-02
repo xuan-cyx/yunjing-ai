@@ -18,7 +18,7 @@ const BALL_VIS = 72;                // 云景方形图标可见边长（与 ball
 const BALL_HALF = BALL_VIS / 2;
 const EDGE_GAP = 10;                // 屏幕工作区呼吸边距（DIP，卡片/球贴边统一留 10px 缝）
 const TILE_GAP = 6;                 // 卡片边缘磁吸贴边缝隙（DIP，6px 紧紧贴在一起，但不融合堆叠）
-const HUB_W = 420, HUB_H = 588;    // 主面板基准尺寸（4×4 分组网格 + 更多折叠一屏完整显示）
+const HUB_W = 396, HUB_H = 468;    // 云景 AI 2.0 精简控制台（2×3 核心大卡）
 
 let ballWin = null;
 let hubWin = null;
@@ -559,8 +559,8 @@ function bindScale(win, baseW, baseH, initialZoom, onResized, initialFit) {
     const [cw2, ch2] = win.getSize();
     const [aw, ah] = win._authSize;
     if (Math.abs(cw2 - aw) > 1 || Math.abs(ch2 - ah) > 1) {
-      // 日志限频：每窗每秒最多一条（真DPI偷改是低频事件，刷屏说明误杀了谁）
-      if (Date.now() - (win._sgLogT || 0) > 1000) {
+      // 日志限频：每窗 30 秒最多一条（真实启动时 Windows 高 DPI 取整常让窗口多出 2px，被压回是正常现象，不需要刷屏）
+      if (Date.now() - (win._sgLogT || 0) > 30000) {
         win._sgLogT = Date.now();
         try { ctx.dlog('[sizeguard] 未授权尺寸变化 ' + aw + 'x' + ah + '→' + cw2 + 'x' + ch2 + ' 已压回'); } catch {}
       }
@@ -1506,19 +1506,66 @@ ctx.broadcastOpenStates = broadcastOpenStates;
 ipcMain.handle('get-card-states', () => openStates());
 
 ipcMain.on('toggle-hub', () => { try { ctx.dlog('[ball] toggle-hub'); } catch {} toggleHub(); });
-// 提示词库/甄选点击填入的来源提示：转发给所有窗口，提示词卡据此"带控件优先翻牌"（0904机制）
+// 云景 AI 2.0 旧碎片卡兼容路由：不误伤扩展卡
+const LEGACY_CARD_ALIAS = {
+  'prompt-box': 'ai-gen',
+  refs: 'ai-gen',
+  gen: 'ai-gen',
+  batchall: 'ai-gen',
+  anti: 'ai-gen',
+  align: 'ai-gen',
+  colorcal: 'ai-gen',
+  fav: 'prompts',
+};
+function openSettingsTab(tab) {
+  const targetTab = String(tab || '').trim();
+  let win = cardWins.settings;
+  if (win && !win.isDestroyed()) {
+    ungather('settings');
+    if (!win.isVisible()) win.show();
+    raiseCard(win);
+    try { win.focus(); } catch {}
+    if (config.cards.settings) { config.cards.settings.open = true; saveConfig(); }
+    broadcastOpenStates();
+    if (targetTab) {
+      setTimeout(() => {
+        try { if (win && !win.isDestroyed()) win.webContents.send('settings-tab', { tab: targetTab }); } catch {}
+      }, 30);
+    }
+    return win;
+  }
+  win = openCard('settings', null, true);
+  if (win && targetTab) {
+    win.webContents.once('did-finish-load', () => {
+      setTimeout(() => {
+        try { if (win && !win.isDestroyed()) win.webContents.send('settings-tab', { tab: targetTab }); } catch {}
+      }, 60);
+    });
+  }
+  return win;
+}
+function resolveCardAlias(id) {
+  if (id === 'logs') return { settingsTab: 'logs' };
+  if (id === 'statement') return { settingsTab: 'about' };
+  if (LEGACY_CARD_ALIAS[id]) return { id: LEGACY_CARD_ALIAS[id] };
+  return { id };
+}
+ipcMain.on('open-settings-tab', (_e, tab) => openSettingsTab(tab));
+
+// 提示词库/甄选点击填入的来源提示：转发给所有窗口，一体化 AI 生图卡据此"带控件优先翻牌"
 ipcMain.on('prompt-lib-fill', () => {
   try { ctx.dlog('[wake] 收到词条点击信号'); } catch (e) {}
   broadcast('prompt-lib-fill-hint', {});
-  // 提示词卡已可见时置顶：压在别的卡底下时"点了没反应"的冤案（0905修）。
-  // 自动唤醒（不在画面时自动弹出、生成后自动收回）已于0906按用户要求移除
-  const w = cardWins['prompt-box'];
+  const w = cardWins['ai-gen'] || cardWins['prompt-box'];
   if (w && !w.isDestroyed() && w.isVisible()) raiseCard(w);
 });
 ipcMain.on('open-hub', () => toggleHub(true));
 // 用户显式点击跳转/打开卡片：无视 cardClosedByUser，确保可见并置顶，若已在眼前则闪一下光环给清晰反馈
 function focusOrOpenCard(id) {
   if (!id) return;
+  const mapped = resolveCardAlias(id);
+  if (mapped.settingsTab) { openSettingsTab(mapped.settingsTab); return; }
+  id = mapped.id;
   if (id === 'portrait') { if (ctx.portraitOpen) ctx.portraitOpen({ autoSyncPs: true }); return; }
   if (config.cardClosedByUser && config.cardClosedByUser[id]) { delete config.cardClosedByUser[id]; saveConfig(); }
   cancelReap(id);
@@ -1545,10 +1592,13 @@ function focusOrOpenCard(id) {
 ipcMain.on('focus-card', (_e, id) => focusOrOpenCard(id));
 // 程序化确保打开（不toggle）：生图弹进度卡等场景用
 ipcMain.on('show-card', (_e, id) => {
+  const mapped = resolveCardAlias(id);
+  if (mapped.settingsTab) { openSettingsTab(mapped.settingsTab); return; }
+  id = mapped.id;
   if (id === 'portrait') { if (ctx.portraitOpen) ctx.portraitOpen({ autoSyncPs: true }); return; }
   // X1.00(B1)：用户亲手关掉的卡（点 X / 点气泡收起）不再被程序化 show-card 硬弹出来（原来生成时进度卡每批必弹）。
-  // 提示词卡例外：进度卡/聊天里“点击填入提示词”要靠它现身。
-  if (id !== 'prompt-box' && config.cardClosedByUser && config.cardClosedByUser[id]) return;
+  // 生图卡例外：进度卡/聊天里“点击填入提示词”要靠它现身。
+  if (id !== 'ai-gen' && id !== 'prompt-box' && config.cardClosedByUser && config.cardClosedByUser[id]) return;
   cancelReap(id);
   // 融合叠成员：程序化确保可见=翻到它（如生图自动弹进度卡）
   const st0 = stackOf(id);
@@ -1592,6 +1642,9 @@ function hubFollowPos(id) {
 // 点亮式开关：开着→收回；关着→展开
 ipcMain.on('open-card', (_e, id) => {
   try { ctx.dlog('[hub] open-card ' + id); } catch {}
+  const mapped = resolveCardAlias(id);
+  if (mapped.settingsTab) { openSettingsTab(mapped.settingsTab); return; }
+  id = mapped.id;
   if (id === 'portrait') {
     if (ctx.portraitIsOpen && ctx.portraitIsOpen()) ctx.portraitClose && ctx.portraitClose('控制台切换');
     else if (ctx.portraitOpen) ctx.portraitOpen({ autoSyncPs: true });
@@ -3100,10 +3153,9 @@ function tidyWorkbench() {
   }
   if (!items.length) return { ok: false, error: '当前没有打开的卡片' };
   const defs = [
-    { key: 'flow', label: '生图', ids: ['prompt-box', 'ai-gen', 'refs', 'gen', 'progress', 'logs'] },
-    { key: 'post', label: '回图', ids: ['align', 'colorcal', 'anti', 'autofix', 'batchall'] },
-    { key: 'tools', label: '工具', ids: ['prompts', 'fav', 'qpresets', 'chat', 'settings', 'lock', 'layout', 'statement'] },
-    { key: 'pro', label: '专业', ids: ['fx', 'composite', 'relight', 'glow', 'forge', 'comfy'] },
+    { key: 'flow', label: '生图', ids: ['ai-gen', 'progress'] },
+    { key: 'tools', label: '核心', ids: ['chat', 'prompts', 'settings'] },
+    { key: 'ext', label: '扩展', ids: ['autofix', 'qpresets', 'relight', 'glow', 'fx', 'composite', 'forge', 'comfy'] },
   ];
   const used = new Set();
   const clusters = [];
@@ -3292,6 +3344,50 @@ function tidyWorkbench() {
   return { ok: true, moved, hidHub, groups: best.boxes.map((b) => ({ key: b.key, label: b.label, count: b.items.length, w: b.width, h: b.height })), totalW: best.totalW, totalH: best.totalH };
 }
 ipcMain.handle('tidy-workbench', () => tidyWorkbench());
+
+// 一键启动常用工作台套组（减少多张卡来回点开与排版的重复操作）
+ipcMain.handle('launch-workflow', (_e, preset) => {
+  const key = String(preset || 'gen');
+  if (key === 'retouch' || key === 'portrait') {
+    if (ctx.portraitOpen) {
+      ctx.portraitOpen({ autoSyncPs: true });
+      return { ok: true, preset: 'portrait' };
+    }
+    return { ok: false, error: '人像精修模块未就绪' };
+  }
+  const ids = ['ai-gen', 'progress'];
+  if (config.cardClosedByUser) {
+    let changed = false;
+    ids.forEach((id) => {
+      if (config.cardClosedByUser[id]) { delete config.cardClosedByUser[id]; changed = true; }
+    });
+    if (changed) saveConfig();
+  }
+  ids.forEach((id) => openCard(id, null, true));
+  broadcastOpenStates();
+  setTimeout(() => {
+    try { tidyWorkbench(); } catch (e) {}
+  }, 180);
+  try { ctx.olog('▶ 已一键展开生图工作台（AI 生图 / 生图进度）'); } catch (e) {}
+  return { ok: true, preset: 'gen', opened: ids };
+});
+
+// 一键收起当前所有打开的功能卡片（清屏查看 PS 画布，不必逐张点 ×）
+ipcMain.handle('hide-all-cards', () => {
+  let count = 0;
+  for (const id in cardWins) {
+    const w = cardWins[id];
+    if (!w || w.isDestroyed() || !w.isVisible()) continue;
+    try { w.hide(); } catch {}
+    scheduleReap(id);
+    if (config.cards[id]) config.cards[id].open = false;
+    count++;
+  }
+  if (count) saveConfig();
+  broadcastOpenStates();
+  if (count) { try { ctx.olog('🧹 已一键收起 ' + count + ' 张卡片'); } catch (e) {} }
+  return { ok: true, count };
+});
 
 ipcMain.handle('get-modules', () => ctx.MODULES_ALL || MODULES);   // 控制台要看到学员特供占位（灰气泡）
 

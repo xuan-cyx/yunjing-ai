@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #000; cursor: crosshair;
+  }
+  :root {
+    --accent: #38bdf8;
+  }
+  #bg {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    object-fit: fill; pointer-events: none;
+  }
+  .shade {
+    position: fixed; background: rgba(0, 0, 0, 0.48); pointer-events: none;
+  }
+  #shadeFull { inset: 0; }
+  #shadeTop, #shadeBot, #shadeLeft, #shadeRight { display: none; }
+
+  #tip {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+    padding: 7px 14px; border-radius: 999px;
+    background: rgba(16, 18, 24, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 12px; letter-spacing: 0.3px;
+    white-space: nowrap; pointer-events: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+    z-index: 20;
+  }
+
+  #sel {
+    display: none; position: fixed;
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    z-index: 10; cursor: move;
+  }
+  #dimBadge {
+    position: absolute; top: -26px; left: 0;
+    padding: 2px 8px; border-radius: 6px;
+    background: rgba(16, 18, 24, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #fff; font-size: 11px; font-variant-numeric: tabular-nums;
+    white-space: nowrap; pointer-events: none;
+  }
+  #dimBadge.inside { top: 6px; left: 6px; }
+
+  #toolbar {
+    display: none; position: fixed; z-index: 30;
+    align-items: center; gap: 6px;
+    padding: 5px 7px; border-radius: 12px;
+    background: rgba(18, 20, 26, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+  }
+  #toolbar.on { display: flex; }
+  .tbtn {
+    height: 28px; padding: 0 11px; border: none; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.10); color: rgba(255, 255, 255, 0.94);
+    font-size: 12px; font-weight: 500; cursor: pointer;
+    white-space: nowrap; flex-shrink: 0;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .tbtn:hover { background: rgba(255, 255, 255, 0.2); }
+  .tbtn:active { transform: scale(0.96); }
+  .tbtn.primary {
+    background: var(--accent); color: #fff; font-weight: 600;
+  }
+  .tbtn.primary:hover { filter: brightness(1.12); }
+  .tbtn.cancel { width: 28px; padding: 0; text-align: center; }
+</style>
+</head>
+<body>
+<img id="bg" alt="" />
+<div id="shadeFull" class="shade"></div>
+<div id="shadeTop" class="shade"></div>
+<div id="shadeBot" class="shade"></div>
+<div id="shadeLeft" class="shade"></div>
+<div id="shadeRight" class="shade"></div>
+<div id="tip">按住拖拽框选画面 · 右键或 Esc 取消 · 双击选区 / Enter 确认</div>
+<div id="sel"><div id="dimBadge">0 × 0</div></div>
+<div id="toolbar">
+  <button class="tbtn primary" id="btnPrimary" type="button">✓ 加为参考图</button>
+  <button class="tbtn" id="btnRead" type="button">AI识图</button>
+  <button class="tbtn" id="btnPrompt" type="button">反推提示词</button>
+  <button class="tbtn cancel" id="btnCancel" type="button" title="取消 (Esc)">✕</button>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const bg = $('bg'), sel = $('sel'), toolbar = $('toolbar'), dimBadge = $('dimBadge');
+  const shadeFull = $('shadeFull'), shadeTop = $('shadeTop'), shadeBot = $('shadeBot'), shadeLeft = $('shadeLeft'), shadeRight = $('shadeRight');
+  const btnPrimary = $('btnPrimary'), btnRead = $('btnRead'), btnPrompt = $('btnPrompt'), btnCancel = $('btnCancel');
+
+  let mode = 'ref';
+  let sf = 1;
+  let vpW = window.innerWidth, vpH = window.innerHeight;
+  let drawing = false, startX = 0, startY = 0;
+  let rect = null; // { x, y, w, h }
+
+  function applyMode(m) {
+    mode = m === 'chat' ? 'chat' : 'ref';
+    if (mode === 'chat') {
+      btnPrimary.textContent = '✓ 贴入对话';
+      btnRead.textContent = '立即识图';
+      btnPrompt.textContent = '反推提示词';
+    } else {
+      btnPrimary.textContent = '✓ 加为参考图';
+      btnRead.textContent = 'AI识图';
+      btnPrompt.textContent = '反推提示词';
+    }
+  }
+
+  function updateOverlay() {
+    vpW = window.innerWidth;
+    vpH = window.innerHeight;
+    if (!rect || rect.w < 2 || rect.h < 2) {
+      shadeFull.style.display = 'block';
+      shadeTop.style.display = 'none';
+      shadeBot.style.display = 'none';
+      shadeLeft.style.display = 'none';
+      shadeRight.style.display = 'none';
+      sel.style.display = 'none';
+      toolbar.classList.remove('on');
+      return;
+    }
+    const x = Math.round(rect.x), y = Math.round(rect.y), w = Math.round(rect.w), h = Math.round(rect.h);
+    shadeFull.style.display = 'none';
+    shadeTop.style.display = 'block';
+    shadeBot.style.display = 'block';
+    shadeLeft.style.display = 'block';
+    shadeRight.style.display = 'block';
+
+    shadeTop.style.cssText = 'left:0;top:0;width:' + vpW + 'px;height:' + y + 'px;';
+    shadeBot.style.cssText = 'left:0;top:' + (y + h) + 'px;width:' + vpW + 'px;height:' + Math.max(0, vpH - y - h) + 'px;';
+    shadeLeft.style.cssText = 'left:0;top:' + y + 'px;width:' + x + 'px;height:' + h + 'px;';
+    shadeRight.style.cssText = 'left:' + (x + w) + 'px;top:' + y + 'px;width:' + Math.max(0, vpW - x - w) + 'px;height:' + h + 'px;';
+
+    sel.style.display = 'block';
+    sel.style.left = x + 'px';
+    sel.style.top = y + 'px';
+    sel.style.width = w + 'px';
+    sel.style.height = h + 'px';
+
+    dimBadge.textContent = Math.round(w * sf) + ' × ' + Math.round(h * sf);
+    dimBadge.classList.toggle('inside', y < 30);
+  }
+
+  function positionToolbar() {
+    if (!rect || rect.w < 6 || rect.h < 6) {
+      toolbar.classList.remove('on');
+      return;
+    }
+    toolbar.classList.add('on');
+    const tw = toolbar.offsetWidth || 280;
+    const th = toolbar.offsetHeight || 40;
+    const gap = 8;
+    let tx = rect.x + rect.w - tw;
+    if (tx < 8) tx = Math.min(Math.max(8, rect.x), Math.max(8, vpW - tw - 8));
+    if (tx + tw > vpW - 8) tx = Math.max(8, vpW - tw - 8);
+    let ty = rect.y + rect.h + gap;
+    if (ty + th > vpH - 8) {
+      ty = rect.y - th - gap;
+      if (ty < 8) ty = Math.max(8, rect.y + rect.h - th - gap);
+    }
+    toolbar.style.left = Math.round(tx) + 'px';
+    toolbar.style.top = Math.round(ty) + 'px';
+  }
+
+  function finish(action) {
+    if (window.yunjing && window.yunjing.snipFinish) {
+      window.yunjing.snipFinish({ action, rect });
+    }
+  }
+
+  function clampPt(x, y) {
+    return {
+      x: Math.max(0, Math.min(window.innerWidth, x)),
+      y: Math.max(0, Math.min(window.innerHeight, y)),
+    };
+  }
+
+  document.addEventListener('mousedown', (e) => {
+    if (e.button === 2) { e.preventDefault(); finish('cancel'); return; }
+    if (e.button !== 0) return;
+    if (toolbar.contains(e.target)) return;
+    const p = clampPt(e.clientX, e.clientY);
+    drawing = true;
+    startX = p.x;
+    startY = p.y;
+    rect = { x: p.x, y: p.y, w: 0, h: 0 };
+    toolbar.classList.remove('on');
+    updateOverlay();
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!drawing) return;
+    const p = clampPt(e.clientX, e.clientY);
+    rect = {
+      x: Math.min(startX, p.x),
+      y: Math.min(startY, p.y),
+      w: Math.abs(p.x - startX),
+      h: Math.abs(p.y - startY),
+    };
+    updateOverlay();
+  });
+
+  document.addEventListener('mouseup', (e) => {
+    if (!drawing || e.button !== 0) return;
+    drawing = false;
+    if (rect && rect.w >= 6 && rect.h >= 6) {
+      positionToolbar();
+    } else {
+      rect = null;
+      updateOverlay();
+    }
+  });
+
+  sel.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    if (rect && rect.w >= 6 && rect.h >= 6) finish(mode === 'chat' ? 'chat' : 'ref');
+  });
+
+  document.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    finish('cancel');
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); finish('cancel'); }
+    else if (e.key === 'Enter' && rect && rect.w >= 6 && rect.h >= 6) {
+      e.preventDefault();
+      finish(mode === 'chat' ? 'chat' : 'ref');
+    }
+  });
+
+  btnPrimary.addEventListener('click', (e) => { e.stopPropagation(); finish(mode === 'chat' ? 'chat' : 'ref'); });
+  btnRead.addEventListener('click', (e) => { e.stopPropagation(); finish('read'); });
+  btnPrompt.addEventListener('click', (e) => { e.stopPropagation(); finish('prompt'); });
+  btnCancel.addEventListener('click', (e) => { e.stopPropagation(); finish('cancel'); });
+
+  if (window.yunjing && window.yunjing.onSnipInit) {
+    window.yunjing.onSnipInit((d) => {
+      if (!d) return;
+      if (d.accent) document.documentElement.style.setProperty('--accent', d.accent);
+      if (d.sf) sf = Number(d.sf) || 1;
+      applyMode(d.mode);
+      if (d.imgUrl) bg.src = d.imgUrl;
+    });
+  }
+</script>
+</body>
+</html>

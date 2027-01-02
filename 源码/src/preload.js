@@ -36,6 +36,8 @@ const API = {
   // --- 主面板/卡片 ---
   getModules: () => ipcRenderer.invoke('get-modules'),
   openCard: (id) => ipcRenderer.send('open-card', id),
+  openSettingsTab: (tab) => ipcRenderer.send('open-settings-tab', tab || ''),
+  onSettingsTab: (cb) => ipcRenderer.on('settings-tab', (_e, d) => cb(d)),
   showCard: (id) => ipcRenderer.send('show-card', id),
   focusCard: (id) => ipcRenderer.send('focus-card', id),
   sendPromptForceFill: (txt) => ipcRenderer.send('prompt-force-fill-request', txt),   // 进度卡等"点击填入"向主进程发起，主进程广播给所有窗口（0919）
@@ -158,6 +160,14 @@ const API = {
   autoCleanNow: () => ipcRenderer.invoke('auto-clean-now'),   // 0913：按当前档位立刻清一次（改档位后即时生效用）
   pickFolder: () => ipcRenderer.invoke('pick-folder'),   // 0911：设置卡「缓存文件夹」选目录
   captureRef: () => ipcRenderer.invoke('capture-ref'),
+  refPaste: () => ipcRenderer.invoke('ref-paste'),
+  refImportUrl: (payload) => ipcRenderer.invoke('ref-import-url', payload || {}),
+  refImportFiles: (paths) => ipcRenderer.invoke('ref-import-files', { paths: Array.isArray(paths) ? paths : [] }),
+  refImportDataUrl: (dataUrl, name) => ipcRenderer.invoke('ref-import-dataurl', { dataUrl, name }),
+  screenSnip: (opts) => ipcRenderer.invoke('screen-snip', opts || {}),
+  onSnipInit: (cb) => ipcRenderer.on('snip-init', (_e, d) => cb(d)),
+  snipFinish: (payload) => ipcRenderer.send('snip-finish', payload || {}),
+  refSendToChat: (file, chip) => ipcRenderer.invoke('ref-send-to-chat', { file, chip: chip || null }),
   onBilling: (cb) => ipcRenderer.on('billing', (_e, b) => cb(b)),
   getOlog: () => ipcRenderer.invoke('get-olog'),
   onOlog: (cb) => ipcRenderer.on('olog', (_e, l) => cb(l)),
@@ -230,7 +240,9 @@ const API = {
   comfyInterrupt: (url) => ipcRenderer.send('comfy-interrupt', { url }),
   onComfyProgress: (cb) => ipcRenderer.on('comfy-progress', (_e, p) => cb(p)),
   // --- AI对话 ---
-  chatSend: (message, image, sessionId) => ipcRenderer.invoke('chat-send', { message, image, sessionId }),
+  chatSend: (message, images, sessionId) => ipcRenderer.invoke('chat-send', { message, images: Array.isArray(images) ? images : [], sessionId }),
+  onChatAttachFile: (cb) => ipcRenderer.on('chat-attach-file', (_e, d) => cb(d)),
+  imageToDataUrl: (filePath, maxEdge) => ipcRenderer.invoke('image-to-dataurl', { path: filePath, maxEdge }),
   chatClear: () => ipcRenderer.invoke('chat-clear'),
   chatGetHistory: () => ipcRenderer.invoke('chat-get-history'),
   chatSessionsGet: () => ipcRenderer.invoke('chat-sessions-get'),
@@ -262,6 +274,8 @@ const API = {
   layoutSetDefault: () => ipcRenderer.invoke('layout-set-default'),
   layoutNext: () => ipcRenderer.invoke('layout-next'),   // 球中键：循环切到下一个布局
   tidyWorkbench: () => ipcRenderer.invoke('tidy-workbench'),   // 一键整理：按功能把当前打开的卡片摆开（不融合堆叠）
+  launchWorkflow: (preset) => ipcRenderer.invoke('launch-workflow', preset),
+  hideAllCards: () => ipcRenderer.invoke('hide-all-cards'),
   onLayoutsChanged: (cb) => ipcRenderer.on('layouts-changed', () => cb()),
 
   // --- 尿尿提醒 ---

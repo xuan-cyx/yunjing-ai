@@ -5,10 +5,10 @@
 
 :root {
   /* ---- 深色液态玻璃 ---- */
-  --text: #f2f2f5;
-  --text-dim: rgba(255,255,255,0.55);
+  --text: #f4f5f8;
+  --text-dim: rgba(255,255,255,0.70);
   --inset-bg: rgba(0,0,0,0.28);
-  --inset-border: rgba(255,255,255,0.14);
+  --inset-border: rgba(255,255,255,0.16);
   --btn-bg: rgba(255,255,255,0.10);
   --btn-bg-hover: rgba(255,255,255,0.22);
   --chip-bg: rgba(255,255,255,0.10);
@@ -48,7 +48,7 @@
 body.light {
   /* ---- 白色液态玻璃 ---- */
   --text: #1d1d1f;
-  --text-dim: rgba(0,0,0,0.45);
+  --text-dim: rgba(0,0,0,0.58);
   --inset-bg: rgba(255,255,255,0.55);
   --inset-border: rgba(0,0,0,0.10);
   --btn-bg: rgba(0,0,0,0.06);
@@ -672,9 +672,9 @@ body.light .lg-tile {
   50% { box-shadow: 0 0 10px 2px var(--accent); }
 }
 
-/* ============ 全局标题区收敛：所有卡片左上角logo与文字统一缩小 ============ */
-.lg #head .title { font-size: 11px; letter-spacing: 0.5px; }
-.lg #head .title svg { width: 13px; height: 13px; }
+/* ============ 全局标题区收敛：清晰易读且不过大 ============ */
+.lg #head .title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.4px; }
+.lg #head .title svg { width: 14.5px; height: 14.5px; }
 
 /* ============ 盲人修图模式：极简界面（设置里切换，glass.js挂body.blindmode；控制台整卡豁免） ============ */
 /* 卡牌标题只留logo去文字（font-size:0收掉文本节点，svg有显式尺寸不受影响） */
@@ -687,10 +687,10 @@ body.blindmode #tip { display: none !important; }
 /* ============ 两态模型：未锁定=手柄随时可用；锁定=手柄隐藏（glass.js挂body.lockedon） ============ */
 body.lockedon .lg-grip, body.lockedon .lg-edge { display: none; }
 
-/* 卡片本地关闭钮：悬停标题栏才现身的弱化× */
-.lg-close { opacity: 0; transition: opacity 0.15s, background 0.2s; font-size: 14px; }
-#head:hover .lg-close { opacity: 0.85; }
-.lg-close:hover { background: rgba(255, 80, 80, 0.28); color: #ff9a9a; }
+/* 卡片本地关闭钮：平时微淡可见，悬停标题栏清晰现身 */
+.lg-close { opacity: 0.28; transition: opacity 0.16s, background 0.18s, color 0.18s; font-size: 14px; }
+#head:hover .lg-close { opacity: 0.92; }
+.lg-close:hover { background: rgba(255, 80, 80, 0.28); color: #ffb3b0; }
 
 /* ============ 缩放手柄（0908 放大；云景 X1.00 再平衡：给按钮和手柄之间留出中间安全带）============
    窗口外沿 0-12px 是透明边距(.lg 在 inset:12px 内)。四边热区收到 16px（12px 透明边距 + 4px 玻璃描边），
@@ -822,6 +822,14 @@ input[type="range"] { cursor: pointer; min-width: 0; max-width: 100%; }
   --r-btn: 10px;
 }
 .lg { border-radius: var(--r-card) !important; overflow-wrap: anywhere; }
+.lg input:focus-visible, .lg textarea:focus-visible, .lg select:focus-visible {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.lg ::-webkit-scrollbar { width: 5px; height: 5px; }
+.lg ::-webkit-scrollbar-track { background: transparent; }
+.lg ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.20); border-radius: 999px; }
+.lg ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.36); }
 .lg img, .lg video, .lg canvas { max-width: 100%; }
 .lg #body, .lg #wrap, .lg .row { min-width: 0; }
 .lg #head { min-width: 0; }

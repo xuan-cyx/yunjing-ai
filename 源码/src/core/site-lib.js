@@ -100,7 +100,7 @@ function httpJson(urlStr, opts = {}, redirects = 0) {
     const mod = u.protocol === 'https:' ? https : http;
     const headers = Object.assign({
       'Accept': 'application/json',
-      'User-Agent': 'YunjingAI-Plugin/1.1.0',
+      'User-Agent': 'YunjingAI-Plugin/1.1.11',
     }, opts.headers || {});
     let bodyBuf = null;
     if (opts.body !== undefined) {

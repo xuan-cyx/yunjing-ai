@@ -12,7 +12,7 @@ const { ipcMain } = require('electron');
 const ctx = require('./ctx');
 
 const CC_ID = 'cc_yunjing';
-const POLL_MS = 20000;
+const POLL_MS = 60000;   // 用户裁定：一分钟软查一次（原来是 20 秒）
 const SOFT_MIN_MS = 12000;
 const PUSH_DEBOUNCE_MS = 900;
 

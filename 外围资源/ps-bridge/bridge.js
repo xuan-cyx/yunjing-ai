@@ -308,7 +308,15 @@ const handlers = {
   // 无选区时只返回文档ID（纯文生图）
   // 列出PS当前打开的全部文档（批处理用）
   async listDocs() {
-    return { docs: app.documents.map((d) => ({ id: d.id, name: d.title || ('文档' + d.id) })) };
+    let aid = null;
+    try { aid = app.activeDocument ? app.activeDocument.id : null; } catch (e) {}
+    return {
+      docs: app.documents.map((d) => {
+        let w = 0, h = 0;
+        try { w = Math.round(d.width || 0); h = Math.round(d.height || 0); } catch (e2) {}
+        return { id: d.id, name: d.title || ('文档' + d.id), active: d.id === aid, w, h };
+      }),
+    };
   },
 
   // 只读：整个图层栈（含组内，带深度与父名）。1013 加给"色卡曲线剪贴到哪层"这类排查用
@@ -1236,7 +1244,7 @@ function connect() {
     // 版本握手：软件端据此判断桥接件是否为旧版（提醒Reload）
     try {
       ws.send(JSON.stringify({
-        hello: true, version: 69,
+        hello: true, version: 70,
         presetImport: presetImportState,
         colorcal: Object.keys(hostRegistry).join(','),
         hostErr: hostLoadErr || undefined,

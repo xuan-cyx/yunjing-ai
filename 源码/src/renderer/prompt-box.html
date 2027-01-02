@@ -20,17 +20,42 @@
     cursor: grab;
   }
   #head:active { cursor: grabbing; }
-  #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; }
-  #head .title svg { width: 16px; height: 16px; color: var(--accent-text); }
+  #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; white-space: nowrap; flex-shrink: 0; }
+  #head .title svg { width: 16px; height: 16px; color: var(--accent-text); flex-shrink: 0; }
   #head .sp { flex: 1; }
   .hbtn {
     -webkit-app-region: no-drag;
-    width: 26px; height: 26px; border-radius: 10px;
+    width: 26px; height: 26px; border-radius: 10px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
     font-size: 12px; cursor: pointer;
     background: var(--btn-bg);
   }
   .hbtn:hover { background: var(--btn-bg-hover); }
+  #refPill {
+    -webkit-app-region: no-drag;
+    height: 24px; padding: 0 8px; border: 1px solid var(--inset-border); border-radius: 999px;
+    background: var(--btn-bg); color: var(--text-dim);
+    font-size: 10.5px; font-variant-numeric: tabular-nums;
+    display: inline-flex; align-items: center; gap: 3px;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  #refPill:hover { background: var(--btn-bg-hover); color: #fff; }
+  #refPill.has {
+    background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); font-weight: 600;
+  }
+  #btnQuickGen {
+    height: 26px; padding: 0 10px; flex: none;
+    border: 1px solid var(--accent-border); border-radius: var(--r-btn, 10px);
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    background: var(--accent); color: #fff;
+    font-size: 11px; font-weight: 600; cursor: pointer;
+    white-space: nowrap; flex-shrink: 0;
+    transition: filter 0.15s, opacity 0.15s, transform 0.1s;
+  }
+  #btnQuickGen:hover { filter: brightness(1.12); }
+  #btnQuickGen:active { transform: scale(0.96); }
+  #btnQuickGen.busy { opacity: 0.55; pointer-events: none; }
 
   #body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 0 14px 12px; }
   #prompt {
@@ -167,6 +192,7 @@
 <div id="card" class="lg">
   <div id="head">
     <span class="title"><span id="ico"></span>提示词</span>
+    <button id="refPill" data-pass type="button" tabindex="-1" title="点击打开/切换参考图卡片（可截图、粘贴或拖入浏览器图片）">图 0</button>
     <div class="sp"></div>
     <div class="hbtn" id="btnCopy" data-pass tabindex="-1" title="一键复制当前提示词"></div>
     <div class="hbtn" id="btnSave" data-pass tabindex="-1" title="保存提示词：翻面命名+选分组，存进提示词库"></div>
@@ -183,6 +209,7 @@
             <button id="btnSwap" tabindex="-1" title="在转换前的原文和转换后的JSON之间切换（两边都可编辑，各自记住）"></button>
             <button id="btnJson" tabindex="-1" title="转JSON：把上面的自然语言需求转成JSON格式提示词（用AI对话配置的模型+内置语料工法）"></button>
             <button id="btnClear" tabindex="-1" title="清空提示词"></button>
+            <button id="btnQuickGen" data-pass type="button" tabindex="-1" title="立即按当前提示词与参数生成（Ctrl+Enter）">▶ 生成</button>
           </div>
         </div>
         <div class="face hidden" id="faceB">
@@ -451,10 +478,68 @@
     }
   });
 
+  // ---------- 快速生图（Ctrl+Enter 或点 ▶ 生成，省去切换到独立生成卡） ----------
+  let curGenCount = 1;
+  let curRefCount = 0;
+  const btnQuickGen = $('btnQuickGen');
+  const refPill = $('refPill');
+  function syncQuickMeta(g) {
+    if (!g) return;
+    if (g.count != null) {
+      curGenCount = Math.max(1, Math.min(100, Number(g.count) || 1));
+      btnQuickGen.textContent = curGenCount > 1 ? ('▶ ×' + curGenCount) : '▶ 生成';
+    }
+    if (Array.isArray(g.refs)) {
+      curRefCount = g.refs.length;
+      refPill.textContent = '图 ' + curRefCount;
+      refPill.classList.toggle('has', curRefCount > 0);
+      refPill.title = curRefCount > 0
+        ? ('已挂 ' + curRefCount + ' 张参考图 · 点击打开参考图卡片管理')
+        : '点击打开参考图卡片（可截图、粘贴或拖入浏览器图片）';
+    }
+  }
+  refPill.addEventListener('click', () => {
+    if (window.yunjing.showCard) window.yunjing.showCard('refs');
+    else window.yunjing.openCard('refs');
+  });
+  async function fireQuickGen() {
+    if (btnQuickGen.classList.contains('busy')) return;
+    const text = ta.value.trim();
+    if (!text) { jmsg('先写提示词再生成', 'err'); setTimeout(() => jmsg(''), 2000); return; }
+    clearTimeout(saveTimer);
+    await window.yunjing.setConfig({ gen: { prompt: ta.value } });
+    if (pair) savePair();
+    if (window.yunjing.armModule) window.yunjing.armModule('ai-gen');
+    btnQuickGen.classList.add('busy');
+    jmsg('正在提交生成…');
+    try {
+      const r = await window.yunjing.fireArmed(curGenCount);
+      if (r && r.ok) {
+        jmsg('✓ 已提交生成（×' + curGenCount + '）', 'ok');
+        setTimeout(() => jmsg(''), 2600);
+      } else {
+        jmsg('✗ ' + ((r && r.error) || '请先在生图模式卡选择模型'), 'err');
+        setTimeout(() => jmsg(''), 3200);
+      }
+    } catch (e) {
+      jmsg('✗ ' + ((e && e.message) || String(e)), 'err');
+    } finally {
+      btnQuickGen.classList.remove('busy');
+    }
+  }
+  btnQuickGen.addEventListener('click', fireQuickGen);
+  ta.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      fireQuickGen();
+    }
+  });
+
   (async () => {
     const cfg = await window.yunjing.getConfig();
     ta.value = (cfg.gen && cfg.gen.prompt) || '';
     updateCount();
+    syncQuickMeta(cfg.gen);
     // 内联控件：已调值从config恢复后首渲
     pcCtl = (cfg.gen && cfg.gen.ctl) || { params: {}, blanks: {} };
     if (!pcCtl.params) pcCtl.params = {};
@@ -479,6 +564,7 @@
   // 注意：activeElement在窗口失焦后仍指向输入框，必须配合hasFocus判断，否则同步被永久跳过
   if (window.yunjing.onGenVars) {
     window.yunjing.onGenVars((g) => {
+      syncQuickMeta(g);
       if (g && typeof g.prompt === 'string' && g.prompt !== ta.value
           && !(document.hasFocus() && document.activeElement === ta)) {
         ta.value = g.prompt;

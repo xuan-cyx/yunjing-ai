@@ -9,298 +9,276 @@
 
   #panel {
     position: absolute; inset: calc(12px * var(--zi, 1));
-    border-radius: 26px;
+    border-radius: 24px;
     display: flex; flex-direction: column;
     overflow: hidden;
     color: var(--text);
   }
 
   #head {
-    display: flex; align-items: center; gap: 8px;
+    display: flex; align-items: center; gap: 6px;
     padding: 12px 14px 8px;
-    cursor: grab;
+    cursor: grab; flex-shrink: 0;
   }
   #head:active { cursor: grabbing; }
-  #head .title { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 700; letter-spacing: 0.6px; color: #fff; white-space: nowrap; }
-  #head .title svg { width: 19px; height: 19px; color: var(--accent-text); }
-  #head .title .yj-logo-chip { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 25px; height: 25px; padding: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
-  #head .title .yj-logo-chip img { display: block; width: 25px; height: 25px; object-fit: contain; filter: drop-shadow(0 0 4px rgba(90,232,242,0.38)) drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
+  #head .title {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 14px; font-weight: 700; letter-spacing: 0.4px; color: #fff;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .yj-logo-chip {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; flex: 0 0 auto;
+  }
+  .yj-logo-chip img {
+    display: block; width: 24px; height: 24px; object-fit: contain;
+    filter: drop-shadow(0 0 4px rgba(90,232,242,0.38)) drop-shadow(0 1px 1px rgba(0,0,0,0.35));
+  }
   #head .sp { flex: 1; }
   .hbtn {
     -webkit-app-region: no-drag;
-    width: 26px; height: 26px; border-radius: 10px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 13px; cursor: pointer;
+    height: 26px; min-width: 26px; padding: 0 9px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: var(--text);
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
     background: var(--btn-bg);
-    transition: background 0.2s;
+    transition: background 0.16s, border-color 0.16s, color 0.16s;
   }
-  .hbtn:hover { background: var(--btn-bg-hover); }
-  #btnClose { font-size: 15px; color: #fff; line-height: 1; }
-  #btnTidy, #btnStatement { width: auto; padding: 0 9px; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; color: #fff; white-space: nowrap; }
-  #btnStatement.open { background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-text); }
-  #btnStatement { position: relative; }
-  #btnStatement.has-update::after {
-    content: ''; position: absolute; top: -2px; right: -2px;
-    width: 7px; height: 7px; border-radius: 50%;
-    background: #34d399; box-shadow: 0 0 6px rgba(52, 211, 153, 0.85);
-    border: 1px solid rgba(0, 0, 0, 0.45);
+  .hbtn:hover { background: var(--btn-bg-hover); border-color: rgba(255, 255, 255, 0.22); color: #fff; }
+  #btnClose { padding: 0; width: 26px; font-size: 15px; }
+
+  /* 精简快捷条：2 个最高频直达入口 */
+  #quickBar {
+    display: flex; align-items: center; gap: 7px;
+    padding: 0 14px 10px; flex-shrink: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .qbtn {
+    -webkit-app-region: no-drag;
+    height: 30px; padding: 0 12px;
+    border: 1px solid var(--inset-border); border-radius: 10px;
+    background: var(--btn-bg); color: var(--text);
+    font-size: 11.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    transition: background 0.16s, border-color 0.16s, color 0.16s, transform 0.1s;
+  }
+  .qbtn:hover { background: var(--btn-bg-hover); color: #fff; }
+  .qbtn:active { transform: scale(0.96); }
+  .qbtn.primary {
+    flex: 1; min-width: 0;
+    background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text);
+  }
+  .qbtn.primary:hover { background: var(--accent); color: #fff; }
+
+  #body {
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: 12px 14px 14px;
+    display: flex; flex-direction: column; gap: 11px;
   }
 
-
-  /* 网格与气泡全部用vw定尺：窗口拉多窄，图标/文字/间距同步等比缩小，永远一排4个 */
-  #grid {
-    flex: 1; overflow-y: auto;
+  /* 2×3 核心大卡网格 */
+  #coreGrid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 2.3vw 2.85vw;
-    padding: 0.8vw 3.8vw 3.6vw;
-    align-content: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
   }
-  #grid::-webkit-scrollbar { width: 0; }
-  .hub-sec {
-    grid-column: 1 / -1;
-    display: flex; align-items: center; gap: 1.8vw;
-    font-size: 2.25vw; font-weight: 600; letter-spacing: 0.16vw;
-    color: var(--text-dim); opacity: 0.86;
-    padding-top: 1.1vw; margin-bottom: -0.6vw;
-  }
-  .hub-sec::after {
-    content: ''; flex: 1; height: 1px;
-    background: linear-gradient(90deg, rgba(255,255,255,0.16), rgba(255,255,255,0.03));
-  }
-  .hub-sec.first { padding-top: 0.2vw; }
-  .hub-sec.hidden-pro { display: none; }
-
-  /* ---------- 方形功能气泡（液态玻璃小方块，真模糊面板基底） ---------- */
-  .bubble {
+  .core-card {
     position: relative;
-    aspect-ratio: 1.1;
-    border-radius: 4.4vw;
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    gap: 1.25vw;
-    cursor: grab;
-    transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), background 0.2s;
+    padding: 13px 12px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    display: flex; align-items: center; gap: 10px;
+    cursor: grab; min-width: 0;
+    transition: transform 0.16s cubic-bezier(0.34,1.4,0.64,1), background 0.16s, border-color 0.16s;
   }
-  .bubble:hover {
+  .core-card:hover {
     background: var(--lg-tile-hover);
-    transform: translateY(-3px);
+    border-color: var(--accent-border);
+    transform: translateY(-2px);
   }
-  .bubble:active { cursor: grabbing; transform: scale(0.94); }
-  .bubble .ico { display: flex; color: var(--accent-text); }
-  .bubble .ico svg { width: 5.95vw; height: 5.95vw; }
-  .bubble .lab { font-size: 2.62vw; color: #fff; letter-spacing: 0.12vw; white-space: nowrap; }
-  .bubble.stub .ico { opacity: 0.55; }
-  /* 已打开的模块：主题色内部填充 + 边缘发光 */
-  .bubble.open {
+  .core-card:active { cursor: grabbing; transform: scale(0.97); }
+  .core-card.open {
     background: var(--accent-soft);
-    border: 1px solid var(--accent-border);
-    box-shadow: 0 0 10px var(--accent-soft), 0 0 3px var(--accent-border);
+    border-color: var(--accent-border);
+    box-shadow: 0 0 12px var(--accent-soft);
   }
-  .bubble.open .lab { color: var(--accent-text); }
-  /* 学员特供占位（阉割版）：阉割板块的气泡永久置灰，不可点不可拖；只用颜色/透明度压灰，不用 filter（透明窗铁律1） */
-  .bubble.locked { cursor: not-allowed; background: rgba(140, 140, 140, 0.10); border: 1px dashed rgba(255, 255, 255, 0.16); }
-  .bubble.locked:hover { background: rgba(140, 140, 140, 0.10); transform: none; }
-  .bubble.locked:active { transform: none; cursor: not-allowed; }
-  .bubble.locked .ico { color: #8d8d8d; opacity: 0.45; }
-  .bubble.locked .lab { color: #8d8d8d; }
-  .bubble.locked .badge { background: rgba(120, 120, 120, 0.35); color: #d6d6d6; border-color: rgba(255, 255, 255, 0.22); }
-  /* 点灰气泡的说明气泡：一闪即隐，不占位（学员反馈"点了没反应"，得说清是版本没有而不是坏了） */
+  .core-card.batch-live {
+    border-color: #ff5f57;
+    box-shadow: 0 0 12px rgba(255, 59, 48, 0.35);
+  }
+  .core-ico {
+    width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0;
+    background: rgba(0, 0, 0, 0.22); color: var(--accent-text);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .core-ico svg { width: 20px; height: 20px; }
+  .core-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .core-name { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .core-card.open .core-name { color: var(--accent-text); }
+  .core-sub { font-size: 10.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .core-card.has-update::after {
+    content: ''; position: absolute; top: 8px; right: 8px;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #34d399; box-shadow: 0 0 7px rgba(52, 211, 153, 0.9);
+  }
+
+  /* 扩展区（仅在用户启用后出现） */
+  .ext-sec { display: flex; flex-direction: column; gap: 7px; }
+  .ext-sec.hidden { display: none; }
+  .sec-label {
+    font-size: 10.5px; font-weight: 600; color: var(--text-dim);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .sec-label::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.10); }
+  #extGrid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;
+  }
+  .ext-tile {
+    padding: 8px 4px; border-radius: 11px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    cursor: pointer; min-width: 0;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .ext-tile:hover { background: var(--lg-tile-hover); border-color: var(--accent-border); }
+  .ext-tile.open { background: var(--accent-soft); border-color: var(--accent-border); }
+  .ext-tile .ei { color: var(--accent-text); display: flex; }
+  .ext-tile .ei svg { width: 17px; height: 17px; }
+  .ext-tile .el { font-size: 10.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  #extHint {
+    margin-top: auto;
+    padding: 8px 10px; border-radius: 10px;
+    border: 1px dashed rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.02);
+    font-size: 10.5px; color: var(--text-dim); text-align: center;
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  #extHint:hover { border-color: var(--accent-border); color: var(--accent-text); background: var(--accent-soft); }
+
   #lockTip {
-    position: fixed; left: 50%; bottom: 2.5vw; transform: translateX(-50%);
-    max-width: 88%; padding: 1.1vw 2.2vw; border-radius: 2vw;
-    background: rgba(30, 30, 30, 0.92); color: #e8e8e8; font-size: 2.1vw; line-height: 1.5;
-    text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.18s ease;
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+    max-width: 88%; padding: 6px 12px; border-radius: 10px;
+    background: rgba(20, 22, 28, 0.94); border: 1px solid rgba(255,255,255,0.14);
+    color: #fff; font-size: 11px; text-align: center;
+    pointer-events: none; opacity: 0; transition: opacity 0.18s;
   }
   #lockTip.on { opacity: 1; }
-  /* 批处理已激活：气泡持续呼吸强闪——批模式一开生成就连跑N张图，必须一眼看见 */
-  .bubble.batch-live {
-    background: var(--accent-soft);
-    border: 1px solid var(--accent-border);
-    animation: batchPulse 1.1s ease-in-out infinite;
+
+  @media (max-width: 340px) {
+    .core-card { padding: 10px 9px; gap: 7px; }
+    .core-ico { width: 32px; height: 32px; }
+    .core-sub { display: none; }
+    #extGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
-  .bubble.batch-live .lab { color: var(--accent-text); }
-  @keyframes batchPulse {
-    0%, 100% { box-shadow: 0 0 3px var(--accent-border); }
-    50% { box-shadow: 0 0 16px 4px var(--accent); }
-  }
-  .bubble .badge {
-    position: absolute; top: 1.67vw; right: 1.67vw;
-    font-size: 1.9vw; padding: 0.24vw 1.19vw; border-radius: 1.67vw;
-    line-height: 1.4; white-space: nowrap;
-    background: var(--accent-soft); color: var(--accent-text);
-    border: 1px solid var(--accent-border);
-  }
-  .bubble.hidden-pro { display: none; }
-  .morebtn {
-    grid-column: 1 / -1;
-    margin-top: 0.6vw; padding: 1.45vw 0; border-radius: 2.4vw;
-    text-align: center; font-size: 2.35vw; letter-spacing: 0.1vw;
-    color: var(--text-dim); background: var(--btn-bg); cursor: pointer;
-    transition: background 0.18s, color 0.18s;
-  }
-  .morebtn:hover { background: var(--btn-bg-hover); color: var(--accent-text); }
-  .morebtn:active { transform: scale(0.98); }
 </style>
 </head>
 <body>
 <script src="icons.js"></script>
-<svg width="0" height="0" style="position:absolute">
-  <defs>
-    <filter id="waterEdge" x="-20%" y="-20%" width="140%" height="140%">
-      <feTurbulence type="turbulence" baseFrequency="0.012 0.03" numOctaves="2" seed="7" result="n"/>
-      <feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G" result="d"/>
-      <feGaussianBlur in="d" stdDeviation="3"/>
-    </filter>
-  </defs>
-</svg>
 <div id="panel" class="lg">
   <div id="head">
-    <span class="title" title="点击气泡展开/收回 · 按住拖出可钉在任意位置"><span id="logoIco" class="yj-logo-chip"><img src="../yunjing-mark.png" alt="云景"></span><span>云景 AI · 控制台</span></span>
+    <span class="title"><span class="yj-logo-chip"><img src="../yunjing-mark.png" alt="云景"></span><span>云景 AI</span></span>
     <div class="sp"></div>
-    <div class="hbtn" id="btnStatement" title="使用说明、快捷键与授权许可">说明</div>
-    <div class="hbtn" id="btnTidy" title="一键整理：把当前打开的卡片按生图 / 回图 / 工具分区摆开（不融合堆叠），并收起控制台">整理</div>
-    <div class="hbtn" id="btnClose" title="收起控制台（软件继续后台运行，右键小球→控制台 可再次打开）">×</div>
+    <button class="hbtn" id="btnTidy" type="button" title="一键整理已打开卡片">整理</button>
+    <button class="hbtn" id="btnHideAll" type="button" title="一键收起所有卡片">收起</button>
+    <button class="hbtn" id="btnClose" type="button" title="收起控制台">×</button>
   </div>
-  <div id="grid"></div>
+  <div id="quickBar">
+    <button class="qbtn primary" id="qbGen" type="button" title="一键展开 AI 生图 + 生图进度并自动排齐">▶ 生图工作台</button>
+    <button class="qbtn" id="qbSnip" type="button" title="全屏框选截屏（直接加入参考图或 AI 识图）">框选截屏</button>
+  </div>
+  <div id="body">
+    <div id="coreGrid"></div>
+    <div class="ext-sec hidden" id="extSec">
+      <div class="sec-label">已启用扩展</div>
+      <div id="extGrid"></div>
+    </div>
+    <div id="extHint" title="在配置后台按需开启打光 / 辉光 / 特效 / 自动修图 / Forge / ComfyUI">需要打光 / Forge / ComfyUI 等扩展？前往配置后台开启 →</div>
+  </div>
   <div id="lockTip"></div>
 </div>
 
 <script>
-  const grid = document.getElementById('grid');
+  const $ = (id) => document.getElementById(id);
+  const I = window.YUNJING_ICONS || {};
+  const CORE_SUBS = {
+    'ai-gen': '生图 · 词 · 参考图',
+    progress: '实时 · 画廊 · 贴回',
+    portrait: '本地离线美型肤质',
+    chat: '识图 · 反推 · 问答',
+    prompts: '云端与本地词库',
+    settings: '渠道 · 账号 · 扩展',
+  };
 
-  // 灰气泡点击说明：2.2秒后自己消失（不用弹窗——控制台是无边框玻璃窗，弹窗会抢焦点）
-  let lockTipTimer = null;
-  function showLockTip(msg) {
-    const el = document.getElementById('lockTip');
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.add('on');
-    clearTimeout(lockTipTimer);
-    lockTipTimer = setTimeout(() => el.classList.remove('on'), 2200);
+  let tipTimer = null;
+  function showTip(msg) {
+    const el = $('lockTip');
+    el.textContent = msg; el.classList.add('on');
+    clearTimeout(tipTimer); tipTimer = setTimeout(() => el.classList.remove('on'), 2000);
   }
 
-  // ---------- 收起控制台：只是隐藏面板，软件继续后台运行（右键小球可再次打开） ----------
-  document.getElementById('btnClose').addEventListener('click', () => {
-    window.yunjing.closeSelf();
+  $('btnClose').addEventListener('click', () => window.yunjing.closeSelf());
+  $('btnTidy').addEventListener('click', async () => {
+    const r = await window.yunjing.tidyWorkbench();
+    if (r && !r.ok && r.error) showTip(r.error);
+  });
+  $('btnHideAll').addEventListener('click', async () => {
+    if (!window.yunjing.hideAllCards) return;
+    const r = await window.yunjing.hideAllCards();
+    showTip(r && r.count ? ('已收起 ' + r.count + ' 张卡片') : '当前没有打开的卡片');
+  });
+  $('qbGen').addEventListener('click', () => window.yunjing.launchWorkflow && window.yunjing.launchWorkflow('gen'));
+  $('qbSnip').addEventListener('click', () => {
+    if (window.yunjing.screenSnip) window.yunjing.screenSnip({ mode: 'ref', autoAppend: true });
+  });
+  $('extHint').addEventListener('click', () => {
+    if (window.yunjing.openSettingsTab) window.yunjing.openSettingsTab('extensions');
+    else window.yunjing.openCard('settings');
   });
 
-  // ---------- 说明快捷入口（原气泡移至顶栏，保持 4×4 工整网格） ----------
-  const btnStatement = document.getElementById('btnStatement');
-  btnStatement.addEventListener('click', (e) => {
-    e.stopPropagation();
-    window.yunjing.openCard('statement');
-  });
-
-  // ---------- 一键整理：把当前卡片按功能分区摆开（不融合堆叠），整理完自动收起控制台 ----------
-  document.getElementById('btnTidy').addEventListener('click', async (e) => {
-    e.stopPropagation();
-    const btn = e.currentTarget;
-    if (btn.dataset.busy) return;
-    btn.dataset.busy = '1';
-    btn.style.opacity = '.55';
-    try {
-      const r = await window.yunjing.tidyWorkbench();
-      if (r && !r.ok && r.error) showLockTip(r.error);
-    } catch (_) {}
-    delete btn.dataset.busy;
-    btn.style.opacity = '';
-  });
-
-  // ---------- 气泡网格 + 拖出逻辑 ----------
-  // 点击=原地打开卡片；拖动超过阈值=卡片跟手拖出，松手落位
   (async () => {
-    // 只显示实用入口：停用(retired)、伴生隐藏(hidden)与顶栏入口(hubHeader)不进网格；"更多工具"专业项折叠
     const allMods = await window.yunjing.getModules();
-    const mods = allMods.filter((m) => !m.hidden && !m.retired && !m.hubHeader);
-    const proMods = mods.filter((m) => m.pro);
-    const proEls = [];
-    let proOpen = false;
-    const bubbleById = {};
-    const GROUP_LABELS = {
-      create: '核心生图',
-      retouch: '修图后期',
-      flow: '流程控制',
-      tools: '词库效率',
-      pro_fx: '特效与光影',
-      pro_adv: '进阶与布局',
-    };
-    const GROUP_ORDER = ['create', 'retouch', 'flow', 'tools', 'pro_fx', 'pro_adv'];
-    // 单例手势状态（防穿透吞 mouseup 搁浅）
-    let gest = null;   // { id, sx, sy, draggedOut }
+    const coreMods = (allMods || []).filter((m) => m.core && !m.hidden);
+    const extMods = (allMods || []).filter((m) => m.extension && !m.hidden);
+    const cardEls = {};
+    let gest = null;
 
-    const renderBubble = (m) => {
+    const coreGrid = $('coreGrid');
+    coreMods.forEach((m) => {
       const el = document.createElement('div');
-      el.className = 'bubble lg-tile' + (m.locked ? ' locked' : (m.ready ? '' : ' stub')) + (m.pro ? ' hidden-pro' : '');
-      if (m.pro) proEls.push(el);
-      bubbleById[m.id] = el;
-      const icoSvg = (window.YUNJING_ICONS && window.YUNJING_ICONS[m.id]) || m.icon;
-      el.innerHTML = '<div class="ico">' + icoSvg + '</div><div class="lab">' + m.label + '</div>'
-        + (m.locked ? '<div class="badge">学员特供</div>' : (m.ready ? '' : '<div class="badge">开发中</div>'));
-      if (m.locked) {
-        el.title = '学员特供：此功能仅完整版提供';
-        el.addEventListener('mousedown', () => showLockTip('「' + m.label + '」是完整版功能，学员特供版没有这块'));
-        grid.appendChild(el);
-        return;
-      }
-      el.addEventListener('mousedown', (e) => {
-        gest = { id: m.id, sx: e.screenX, sy: e.screenY, draggedOut: false };
-      });
-      if (m.id === 'lock') el.title = '点击：打开/收回锁定卡片（在卡片里点锁头开关锁定）';
-      if (m.id === 'batchall') el.title = '批处理卡：卡上开关点亮后，点「生成」=顺序跑遍PS里每张打开的图（有选区跑选区，无选区跑全图，结果各回各图）';
-      if (m.id === 'portrait') el.title = '人像精修工作台：本地离线识脸/美型/肤质精修 + 羽化蒙版回贴 PS';
-      grid.appendChild(el);
-    };
-
-    const addSectionHeader = (label, isPro, isFirst) => {
-      const sec = document.createElement('div');
-      sec.className = 'hub-sec' + (isPro ? ' hidden-pro' : '') + (isFirst ? ' first' : '');
-      sec.textContent = label;
-      if (isPro) proEls.push(sec);
-      grid.appendChild(sec);
-    };
-
-    // 主区 4 组（4×4 = 16 个核心气泡，整齐无落单）
-    let moreBtn = null;
-    const mainGroups = GROUP_ORDER.filter((gk) => !gk.startsWith('pro_'));
-    const proGroups = GROUP_ORDER.filter((gk) => gk.startsWith('pro_'));
-    let renderedCount = 0;
-    mainGroups.forEach((gk) => {
-      const list = mods.filter((m) => !m.pro && m.hubGroup === gk);
-      if (!list.length) return;
-      addSectionHeader(GROUP_LABELS[gk] || gk, false, renderedCount === 0);
-      list.forEach(renderBubble);
-      renderedCount += list.length;
+      el.className = 'core-card';
+      el.dataset.id = m.id;
+      el.title = m.desc || m.label;
+      el.innerHTML =
+        '<div class="core-ico">' + (I[m.id] || m.icon || '') + '</div>'
+        + '<div class="core-meta"><div class="core-name">' + m.label + '</div><div class="core-sub">' + (CORE_SUBS[m.id] || '') + '</div></div>';
+      el.addEventListener('mousedown', (e) => { gest = { id: m.id, sx: e.screenX, sy: e.screenY, draggedOut: false }; });
+      cardEls[m.id] = el;
+      coreGrid.appendChild(el);
     });
-    const ungroupedMain = mods.filter((m) => !m.pro && !mainGroups.includes(m.hubGroup));
-    if (ungroupedMain.length) {
-      addSectionHeader('其他工具', false, renderedCount === 0);
-      ungroupedMain.forEach(renderBubble);
-    }
 
-    // 更多工具折叠按钮：默认收起 2×4 专业工具
-    if (proMods.length) {
-      moreBtn = document.createElement('div');
-      moreBtn.className = 'morebtn';
-      moreBtn.textContent = '更多工具（' + proMods.length + '） ▾';
-      moreBtn.title = '展开/收起专业工具：' + proMods.map((m) => m.label).join(' · ');
-      moreBtn.addEventListener('click', () => {
-        proOpen = !proOpen;
-        proEls.forEach((pe) => pe.classList.toggle('hidden-pro', !proOpen));
-        moreBtn.textContent = proOpen ? '收起更多工具 ▴' : '更多工具（' + proMods.length + '） ▾';
+    function renderEnabledExts(ids) {
+      const list = Array.isArray(ids) ? ids : [];
+      const active = extMods.filter((m) => list.includes(m.id));
+      $('extSec').classList.toggle('hidden', active.length === 0);
+      const grid = $('extGrid');
+      grid.innerHTML = '';
+      active.forEach((m) => {
+        const el = document.createElement('div');
+        el.className = 'ext-tile';
+        el.title = m.desc || m.label;
+        el.innerHTML = '<div class="ei">' + (I[m.id] || m.icon || '') + '</div><div class="el">' + m.label + '</div>';
+        el.addEventListener('click', () => window.yunjing.openCard(m.id));
+        cardEls[m.id] = el;
+        grid.appendChild(el);
       });
-      grid.appendChild(moreBtn);
-      proGroups.forEach((gk) => {
-        const list = proMods.filter((m) => m.hubGroup === gk);
-        if (!list.length) return;
-        addSectionHeader(GROUP_LABELS[gk] || gk, true, false);
-        list.forEach(renderBubble);
-      });
-      const ungroupedPro = proMods.filter((m) => !proGroups.includes(m.hubGroup));
-      if (ungroupedPro.length) {
-        addSectionHeader('其他专业工具', true, false);
-        ungroupedPro.forEach(renderBubble);
-      }
+      if (window.yunjing.getCardStates) window.yunjing.getCardStates().then(applyStates).catch(() => {});
     }
 
     window.addEventListener('mousemove', (e) => {
@@ -317,39 +295,33 @@
     window.addEventListener('mouseup', () => {
       if (!gest) return;
       if (gest.draggedOut) window.yunjing.bubbleDragEnd();
-      // 锁定气泡=普通卡牌开关（用户裁定0903）：点击开/收锁定卡片，锁定开关在卡片里点锁头
-      else window.yunjing.openCard(gest.id);   // 纯点击=打开（恢复到上次位置）
+      else window.yunjing.openCard(gest.id);
       gest = null;
     });
-    // 窗口失焦=手势作废（穿透翻转吞mouseup的兜底：绝不让按压状态过夜）
     window.addEventListener('blur', () => {
       if (gest && gest.draggedOut) window.yunjing.bubbleDragEnd();
       gest = null;
     });
 
-    // 打开状态点亮：初始化拉一次 + 订阅广播（锁定气泡同款：点亮=锁定卡片开着）
     function applyStates(st) {
-      for (const id in bubbleById) {
-        bubbleById[id].classList.toggle('open', !!st[id]);
-      }
-      if (btnStatement) btnStatement.classList.toggle('open', !!st.statement);
+      if (!st) return;
+      for (const id in cardEls) cardEls[id].classList.toggle('open', !!st[id]);
     }
     window.yunjing.getCardStates().then(applyStates);
     if (window.yunjing.onCardStates) window.yunjing.onCardStates(applyStates);
-    // 批处理气泡状态灯：跟随批处理开关
-    function applyBatchBubble(on) {
-      if (bubbleById.batchall) bubbleById.batchall.classList.toggle('batch-live', !!on);
+
+    const cfg = await window.yunjing.getConfig();
+    renderEnabledExts(cfg && cfg.ui && cfg.ui.enabledExtensions);
+    if (cardEls['ai-gen']) cardEls['ai-gen'].classList.toggle('batch-live', !!(cfg && cfg.gen && cfg.gen.batchAll === '1'));
+
+    if (window.yunjing.onUIVars) {
+      window.yunjing.onUIVars((u) => { if (u && Array.isArray(u.enabledExtensions)) renderEnabledExts(u.enabledExtensions); });
     }
-    window.yunjing.getConfig().then((c) => applyBatchBubble(c.gen && c.gen.batchAll === '1'));
-    if (window.yunjing.onGenVars) window.yunjing.onGenVars((g) => { if (g) applyBatchBubble(g.batchAll === '1'); });
-    // 在线版本检查小红点：仅当发现新版本时在「说明」按钮右上角亮绿点
+    if (window.yunjing.onGenVars) {
+      window.yunjing.onGenVars((g) => { if (g && cardEls['ai-gen']) cardEls['ai-gen'].classList.toggle('batch-live', g.batchAll === '1'); });
+    }
     function applyUpdateDot(st) {
-      if (!btnStatement) return;
-      const has = !!(st && st.hasUpdate);
-      btnStatement.classList.toggle('has-update', has);
-      btnStatement.title = has
-        ? ('发现新版本 v' + st.latest + '（当前 v' + st.current + '）· 点开查看与下载')
-        : '使用说明、快捷键与授权许可';
+      if (cardEls.settings) cardEls.settings.classList.toggle('has-update', !!(st && st.hasUpdate));
     }
     if (window.yunjing.appUpdateState) window.yunjing.appUpdateState().then(applyUpdateDot).catch(() => {});
     if (window.yunjing.onUpdateState) window.yunjing.onUpdateState(applyUpdateDot);

@@ -9,313 +9,520 @@
 
   #card {
     position: absolute; inset: calc(12px * var(--zi, 1));
-    border-radius: 24px;
+    border-radius: 22px;
     display: flex; flex-direction: column;
     overflow: hidden;
     color: var(--text);
+    transition: box-shadow 0.16s ease;
+  }
+  #card.drop-over {
+    box-shadow: inset 0 0 0 2px var(--accent), 0 0 18px var(--accent-soft);
   }
 
+  /* ---- 顶栏 ---- */
   #head {
     display: flex; align-items: center; gap: 6px;
-    padding: 12px 14px 8px;
-    cursor: grab;
+    padding: 10px 12px 7px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: grab; flex-shrink: 0;
   }
   #head:active { cursor: grabbing; }
-  #head .sp { flex: 1; }
+  .head-title {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 600; color: #fff;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .head-title svg { width: 16px; height: 16px; color: var(--accent-text); flex-shrink: 0; }
+  #psDot {
+    width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+    background: var(--err);
+    box-shadow: 0 0 0 2px rgba(255, 107, 96, 0.18);
+  }
+  #psDot.on {
+    background: var(--ok);
+    box-shadow: 0 0 6px rgba(48, 209, 88, 0.72);
+  }
+  #head .sp { flex: 1; min-width: 4px; }
   .hbtn {
-    width: 34px; height: 34px; border-radius: 10px;
+    -webkit-app-region: no-drag;
+    width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.09);
     display: flex; align-items: center; justify-content: center;
     cursor: pointer;
-    background: var(--btn-bg);
-    color: var(--accent-text);
-    transition: background 0.2s;
-  }
-  .hbtn:hover { background: var(--btn-bg-hover); }
-  .hbtn.on { background: var(--accent-soft); }
-  /* 自动回传开关（0905用户裁定）：未激活明确变暗压灰，激活恢复彩色主题光——一眼分清 */
-  #btnReturn { opacity: 0.32; filter: grayscale(0.7); }
-  #btnReturn.on {
-    opacity: 1; filter: none;
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent-border), 0 0 8px var(--accent-soft);
-  }
-  .hbtn svg { width: 17px; height: 17px; }
-  #psDot { width: 8px; height: 8px; border-radius: 50%; background: var(--err); margin-left: 4px; }
-  #psDot.on { background: var(--ok); }
-
-  #body { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 12px; overflow-y: auto; overflow-x: hidden; }
-
-  /* 设置页：打开时替换整个生图区域（这里是设置区不是生图区） */
-  #settings { display: none; flex-direction: column; gap: 12px; }
-  #settings.show { display: flex; }
-  #body.setmode #pills, #body.setmode #modelMenu { display: none; }
-  .setLabel { font-size: 11px; color: var(--accent-text); letter-spacing: 1.5px; }
-  #settings input {
-    width: 100%; height: 32px;
-    border: 1px solid var(--inset-border); border-radius: 10px;
-    background: var(--inset-bg); color: var(--text);
-    font-size: 12px; padding: 0 10px; outline: none; user-select: text;
-  }
-  #settings input:focus { border-color: var(--accent-border); }
-  #settings select {
-    width: 100%; height: 32px;
-    border: 1px solid var(--inset-border); border-radius: 10px;
-    background: var(--inset-bg); color: var(--text);
-    font-size: 12px; padding: 0 8px; outline: none;
-  }
-  #settings select option { background: var(--option-bg); }
-  .setRow { display: flex; align-items: center; gap: 8px; }
-  .setRow .grow { flex: 1; min-width: 0; }
-  /* 渠道两列并排（0908用户裁定）：AJI|GRS 一横排，其后自定义/用户新增渠道两两一排 */
-  #provGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .provBox { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px; border-radius: 12px; background: var(--inset-bg); border: 1px solid var(--inset-border); }
-  .provBox.off { opacity: 0.45; }
-  .provHead { display: flex; align-items: center; gap: 6px; min-height: 22px; }
-  .provHead .nm { flex: 1; min-width: 0; font-size: 11.5px; color: var(--accent-text); letter-spacing: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .provHead .nm input { height: 22px; font-size: 11px; padding: 0 6px; border-radius: 6px; }
-  .eye, .xdel { width: 22px; height: 22px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; cursor: pointer; background: var(--btn-bg); color: var(--text-dim); }
-  .eye svg { width: 13px; height: 13px; }
-  .eye.on { color: var(--accent-text); background: var(--accent-soft); }
-  .eye:hover, .xdel:hover { background: var(--btn-bg-hover); }
-  .xdel { font-size: 12px; }
-  .xdel:hover { color: var(--err); }
-  .provBox input, .provBox select { height: 28px; font-size: 11.5px; }
-  #btnAddProv { border: 1px dashed var(--inset-border); background: transparent; color: var(--text-dim); height: 34px; border-radius: 12px; cursor: pointer; font-size: 12px; }
-  #btnAddProv:hover { border-color: var(--accent-border); color: var(--accent-text); }
-  .presetRow { display: flex; gap: 6px; align-items: stretch; }
-  .presetRow select { flex: 1; min-width: 0; height: 34px; font-size: 11.5px; border-radius: 12px; background: var(--inset-bg); color: var(--text); border: 1px solid var(--inset-border); padding: 0 8px; }
-  #btnAddPreset { flex: none; border: 1px solid var(--accent-border); background: var(--btn-bg, transparent); color: var(--accent-text); height: 34px; border-radius: 12px; cursor: pointer; font-size: 12px; padding: 0 10px; }
-  #btnAddPreset:hover { background: var(--btn-bg-hover); }
-  .presetHint { font-size: 10.5px; color: var(--text-dim); line-height: 1.5; padding: 0 2px; }
-  .mi .msub { opacity: 0.55; font-size: 10.5px; margin-left: 6px; }
-  .mini {
-    height: 32px; padding: 0 12px; border: none; border-radius: 10px;
     background: var(--btn-bg); color: var(--text);
-    font-size: 12px; cursor: pointer; white-space: nowrap;
+    transition: background 0.16s, border-color 0.16s, color 0.16s;
   }
-  .mini:hover { background: var(--btn-bg-hover); }
-  #btnSaveApi { background: var(--accent-soft); color: var(--accent-text); }
-  #cachePath {
-    flex: 1; min-width: 0;
-    font-size: 10.5px; color: var(--text-dim);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    user-select: text;
+  .hbtn:hover { background: var(--btn-bg-hover); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+  .hbtn svg { width: 15px; height: 15px; }
+  #btnReturn { opacity: 0.45; }
+  #btnReturn.on {
+    opacity: 1; color: var(--accent-text);
+    background: var(--accent-soft); border-color: var(--accent-border);
   }
-  /* 胶囊：无文字标注，滚轮/点击调参 */
-  #pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+
+  /* ---- 主体区 ---- */
+  #body {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column; gap: 9px;
+    padding: 9px 12px 10px;
+    overflow-y: auto; overflow-x: hidden;
+  }
+
+  /* ---- 2×3 紧凑参数胶囊 ---- */
+  #pills {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+    flex-shrink: 0;
+  }
   .pill {
-    height: 46px; border-radius: 14px;
-    background: var(--btn-bg);
-    border: 1px solid var(--glass-border);
+    height: 36px; border-radius: 10px;
+    background: var(--inset-bg);
+    border: 1px solid var(--inset-border);
     display: flex; align-items: center; justify-content: center;
-    font-size: 12px; letter-spacing: 1px;   /* 0908 对齐控制台字号档(11-12)：原 14 是全软件最大的正文基准 */
-    color: var(--text);
-    cursor: pointer;
+    font-size: 11.5px; color: var(--text);
+    cursor: pointer; padding: 0 7px; min-width: 0;
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-    padding: 0 8px;
-    transition: background 0.18s;
+    transition: background 0.15s, border-color 0.15s;
   }
-  .pill:hover { background: var(--btn-bg-hover); }
-  .pill > span { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill:hover { background: var(--btn-bg-hover); border-color: var(--accent-border); }
   .pill:active { transform: scale(0.97); }
+  .pill > span { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pBalanceVal { color: var(--accent-text); font-variant-numeric: tabular-nums; }
 
   #modelMenu {
     display: none;
-    position: absolute; left: 14px; right: 14px; top: 112px;
-    max-height: 220px; overflow-y: auto;
-    border-radius: 14px;
+    position: absolute; left: 12px; right: 12px; top: 96px;
+    max-height: 240px; overflow-y: auto;
+    border-radius: 12px;
     background: var(--option-bg);
-    border: 1px solid var(--glass-border);
-    z-index: 20;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    border: 1px solid var(--inset-border);
+    z-index: 30;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   }
   #modelMenu.show { display: block; }
-  #modelMenu .mi { padding: 10px 14px; font-size: 12.5px; cursor: pointer; color: var(--text); }
+  #modelMenu .mi { padding: 9px 12px; font-size: 12px; cursor: pointer; color: var(--text); border-bottom: 1px solid rgba(255,255,255,0.04); }
   #modelMenu .mi:hover { background: var(--accent-soft); color: var(--accent-text); }
-  #modelMenu .mi.pull { color: var(--accent-text); border-bottom: 1px solid var(--inset-border); }
+  #modelMenu .mi.pull { color: var(--accent-text); font-weight: 600; border-bottom: 1px solid var(--inset-border); }
+  .mi .msub { opacity: 0.65; font-size: 10.5px; margin-left: 6px; }
 
+  /* ---- 提示词工作区 ---- */
+  #promptSec {
+    flex: 1; min-height: 150px;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 8px 9px; border-radius: 13px;
+    background: rgba(255, 255, 255, 0.032);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .sec-head {
+    display: flex; align-items: center; gap: 5px;
+    flex-shrink: 0; min-width: 0;
+  }
+  .sec-title {
+    font-size: 11px; font-weight: 600; color: #fff; letter-spacing: 0.3px;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .sec-meta {
+    font-size: 10.5px; color: var(--text-dim); font-variant-numeric: tabular-nums;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .sec-head .sp { flex: 1; min-width: 2px; }
+  .tbtn {
+    -webkit-app-region: no-drag;
+    height: 23px; padding: 0 7px;
+    border: 1px solid transparent; border-radius: 7px;
+    background: var(--btn-bg); color: var(--text);
+    font-size: 10.5px; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    white-space: nowrap; flex-shrink: 0;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+  }
+  .tbtn:hover { background: var(--btn-bg-hover); color: #fff; }
+  .tbtn.ico { width: 23px; padding: 0; }
+  .tbtn.accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  .tbtn.accent:hover { background: var(--accent); color: #fff; }
+  .tbtn.danger:hover { color: var(--err); background: rgba(239, 68, 68, 0.16); }
+  .tbtn.busy { opacity: 0.55; pointer-events: none; }
+  .tbtn svg { width: 12px; height: 12px; flex-shrink: 0; }
+  #btnFlip { display: none; }
+  #btnFlip.on { display: inline-flex; }
+  #btnFlip.back { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  #btnSave.back { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  #btnSwap { display: none; }
+  #btnSwap.on { display: inline-flex; }
+  #btnClearRefs { display: none; }
+  #btnClearRefs.on { display: inline-flex; color: var(--err); }
+  #btnJson.busy svg { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
-  #status { font-size: 11.5px; color: var(--text-dim); text-align: center; min-height: 15px; }
+  /* 翻牌容器 */
+  #flip { flex: 1; min-height: 92px; position: relative; }
+  .face { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; }
+  .face.hidden { display: none; }
+  .face.flipin { animation: flipin 0.2s ease-out; }
+  @keyframes flipin { 0% { transform: scaleX(0.08); opacity: 0.4; } 100% { transform: scaleX(1); opacity: 1; } }
+
+  #prompt {
+    flex: 1; width: 100%; min-height: 80px; resize: none;
+    border: 1px solid var(--inset-border); border-radius: 10px;
+    background: var(--inset-bg); color: var(--text);
+    font-size: 12.5px; line-height: 1.55; padding: 8px 10px;
+    outline: none; user-select: text;
+  }
+  #prompt:focus { border-color: var(--accent-border); }
+
+  #pcTitle { font-size: 10.5px; color: var(--text-dim); flex-shrink: 0; }
+  #pcTitle .cnt { color: var(--accent-text); }
+  #pcList {
+    flex: 1; min-height: 0; overflow-y: auto;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: min-content; gap: 6px;
+  }
+  #pcFoot { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; }
+
+  #svName {
+    width: 100%; height: 30px; flex: none;
+    border: 1px solid var(--inset-border); border-radius: 8px;
+    background: var(--inset-bg); color: var(--text);
+    font-size: 12px; padding: 0 9px; outline: none; user-select: text;
+  }
+  #svGroups {
+    flex: 1; min-height: 0; overflow-y: auto;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+    grid-auto-rows: minmax(42px, 1fr); gap: 5px;
+  }
+  .gpick {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; padding: 3px; border-radius: 8px;
+    background: var(--btn-bg); border: 1px solid transparent; cursor: pointer;
+    min-width: 0; min-height: 0;
+  }
+  .gpick:hover { background: var(--btn-bg-hover); }
+  .gpick.cur { background: var(--accent-soft); border-color: var(--accent-border); }
+  .gpick svg { width: 18px; height: 18px; color: var(--text); flex-shrink: 0; }
+  .gpick.cur svg, .gpick.cur .gplab { color: var(--accent-text); }
+  .gplab { font-size: 9.5px; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #svBtns { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+  #svHint { font-size: 10px; color: var(--text-dim); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---- 参考图紧凑区 ---- */
+  #refSec {
+    flex-shrink: 0;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 8px 9px; border-radius: 13px;
+    background: rgba(255, 255, 255, 0.032);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: border-color 0.16s, box-shadow 0.16s;
+  }
+  #refSec.has-refs {
+    border-color: rgba(255, 95, 87, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(255, 59, 48, 0.22);
+  }
+  #refEmpty {
+    height: 44px; border-radius: 9px;
+    border: 1px dashed rgba(255, 255, 255, 0.20);
+    background: rgba(0, 0, 0, 0.16);
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 10px; font-size: 11px; color: var(--text-dim);
+    cursor: pointer; text-align: center;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+  #refEmpty:hover { border-color: var(--accent-border); background: var(--accent-soft); color: var(--text); }
+  #refSlots {
+    display: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    max-height: 112px; overflow-y: auto;
+  }
+  #refSlots.on { display: grid; }
+  .slot {
+    position: relative; width: 100%; aspect-ratio: 1;
+    border-radius: 8px; overflow: hidden;
+    background: var(--btn-bg); border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .slot img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+  .slot-act {
+    position: absolute; width: 18px; height: 18px; padding: 0; border: none; border-radius: 5px;
+    background: rgba(14, 16, 22, 0.84); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; opacity: 0; transition: opacity 0.12s, background 0.12s;
+    font-size: 10px; line-height: 1;
+  }
+  .slot:hover .slot-act, .slot-act:focus-visible { opacity: 1; }
+  .slot-rm { top: 2px; right: 2px; }
+  .slot-rm:hover { background: rgba(239, 68, 68, 0.9); }
+  .slot-ai { bottom: 2px; left: 2px; }
+  .slot-ai:hover { background: var(--accent); }
+  .slot-ai svg { width: 10px; height: 10px; }
+
+  /* ---- 底部一体化控制与生成栏 ---- */
+  #actionBar {
+    display: flex; align-items: center; gap: 6px;
+    flex-shrink: 0;
+  }
+  #quickCtrls {
+    display: flex; align-items: center; gap: 4px;
+    min-width: 0; flex: 1; overflow-x: auto;
+  }
+  #quickCtrls::-webkit-scrollbar { height: 0; }
+  .cchip {
+    -webkit-app-region: no-drag;
+    height: 32px; padding: 0 8px;
+    border: 1px solid var(--inset-border); border-radius: 9px;
+    background: var(--btn-bg); color: var(--text-dim);
+    font-size: 11px; font-weight: 500; cursor: pointer;
+    white-space: nowrap; flex-shrink: 0;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+  }
+  .cchip:hover { background: var(--btn-bg-hover); color: #fff; }
+  .cchip.on {
+    background: var(--accent-soft); border-color: var(--accent-border);
+    color: var(--accent-text); font-weight: 600;
+  }
+  .cchip.warn {
+    background: rgba(255, 59, 48, 0.22); border-color: rgba(255, 59, 48, 0.65);
+    color: #ff9c97; font-weight: 600;
+  }
+  #btnGen {
+    -webkit-app-region: no-drag;
+    height: 34px; padding: 0 15px; flex-shrink: 0;
+    border: 1px solid var(--accent-border); border-radius: 10px;
+    background: var(--accent); color: #fff;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.3px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 32%, transparent);
+    transition: filter 0.14s, transform 0.1s, opacity 0.14s;
+  }
+  #btnGen:hover { filter: brightness(1.12); }
+  #btnGen:active { transform: scale(0.96); }
+  #btnGen.busy { opacity: 0.55; pointer-events: none; }
+
+  #status {
+    font-size: 10.5px; color: var(--text-dim); text-align: center;
+    min-height: 14px; line-height: 1.3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    flex-shrink: 0;
+  }
   #status.err { color: var(--err); }
   #status.ok { color: var(--ok); }
 
-  .sq {
-    width: 52px; height: 52px; border-radius: 16px;
-    background: var(--btn-bg);
-    border: 1px solid var(--glass-border);
-    display: flex; align-items: center; justify-content: center;
-    color: var(--accent-text); cursor: pointer;
-    transition: background 0.2s;
+  #refPrev {
+    display: none; position: fixed; inset: 8px; margin: auto;
+    max-width: min(92vw, 280px); max-height: min(92vh, 280px);
+    object-fit: contain; border-radius: 12px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+    z-index: 60; pointer-events: none; background: rgba(0, 0, 0, 0.55);
   }
-  .sq:hover { background: var(--btn-bg-hover); }
-  .sq svg { width: 20px; height: 20px; }
 
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .spinner {
-    display: inline-block; width: 11px; height: 11px;
-    border: 2px solid var(--btn-bg-hover);
-    border-top-color: var(--accent-text); border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    vertical-align: -2px; margin-right: 5px;
-  }
-  /* 云景 X1.00：生图卡缩成扁平工具条时，自动收紧顶栏和胶囊高度，两行参数完整露出不裁切 */
-  @media (max-height: 180px) {
-    #head { padding: 2px 12px 0; }
-    .hbtn { width: 26px; height: 26px; border-radius: 8px; }
-    .hbtn svg { width: 14px; height: 14px; }
-    #psDot { width: 6px; height: 6px; margin-left: 2px; }
-    #body { gap: 5px; padding: 2px 12px 5px; }
-    #pills { gap: 5px; }
-    .pill { height: 30px; border-radius: 9px; padding: 0 6px; }
-  }
-  @media (max-height: 135px) {
-    #head { padding: 0 10px; gap: 4px; }
-    .hbtn { width: 22px; height: 22px; border-radius: 7px; }
-    .hbtn svg { width: 12px; height: 12px; }
-    #body { gap: 4px; padding: 0 10px 4px; }
-    #pills { gap: 4px; }
-    .pill { height: 27px; border-radius: 8px; padding: 0 5px; font-size: 11.5px; }
-  }
-  /* 125% 界面字号 / 高 DPI 自动放大：再收一档，两行参数始终完整露出 */
-  @media (max-height: 115px) {
-    #head { height: 20px; padding: 0 8px; gap: 3px; }
-    .hbtn { width: 20px; height: 20px; border-radius: 6px; }
-    .hbtn svg { width: 11px; height: 11px; }
-    #body { gap: 2px; padding: 0 8px 0; }
-    #pills { gap: 3px; }
-    .pill { height: 26px; border-radius: 7px; padding: 0 4px; font-size: 11px; letter-spacing: 0; }
+  /* 窄卡片自适应：参考图按钮隐藏文字只留图标，避免溢出 */
+  @media (max-width: 390px) {
+    #refSec .tbtn .lbl { display: none; }
+    #refSec .tbtn { width: 23px; padding: 0; }
+    .cchip { padding: 0 6px; font-size: 10.5px; }
+    #btnGen { padding: 0 11px; font-size: 11.5px; }
   }
 </style>
 </head>
 <body data-arm-id="ai-gen">
 <script src="icons.js"></script>
+<script src="param-controls.js"></script>
 <div id="card" class="lg">
   <div id="head">
-    <span style="color:var(--accent-text);display:flex" id="logoIco"></span>
-    <div id="psDot"></div>
+    <span class="head-title"><span id="logoIco"></span><span>AI 生图</span></span>
+    <div id="psDot" title="PS 连接状态"></div>
     <div class="sp"></div>
-    <div class="hbtn" id="btnRefresh" title="刷新生成页面"></div>
-    <div class="hbtn" id="btnReturn" title="自动回传：生成完自动贴回PS"></div>
-    <div class="hbtn" id="btnSettings" title="设置"></div>
+    <div class="hbtn" id="btnReturn" data-pass title="自动回传：生成完自动贴回 PS"></div>
+    <div class="hbtn" id="btnProgress" data-pass title="打开 / 聚焦生图进度"></div>
+    <div class="hbtn" id="btnPrompts" data-pass title="打开 / 聚焦提示词库"></div>
+    <div class="hbtn" id="btnSettings" data-pass title="前往配置后台（渠道 Key / 缓存 / 选区规则）"></div>
   </div>
 
   <div id="body">
-    <div id="settings">
-      <div class="setLabel">渠道（小眼睛=渠道胶囊是否显示；AJI/GRS 内置；支持 Nano Banana 3 / GPT Image 2.6 等最新生图模型）</div>
-      <div id="provGrid"></div>
-      <div class="presetRow">
-        <select id="presetSel" data-pass title="云景提示词站同款预制生图接口（只列官方/中转生图站）"></select>
-        <button id="btnAddPreset" data-pass title="一键添加预制生图接口，填 Key 后拉取模型即可">＋ 添加预制接口</button>
-      </div>
-      <div class="presetHint" id="presetHint"></div>
-      <button id="btnAddProv" data-pass>＋ 新增自定义渠道（手动填地址）</button>
-
-      <div class="setLabel">生成超时（秒）</div>
-      <div class="setRow">
-        <input type="number" id="inpGenTimeout" data-pass min="30" max="3600" style="width:90px" title="生成请求超时时间（秒）；批处理时每张都受此限制" />
-        <span style="font-size:10.5px;color:var(--text-dim);flex:1;min-width:0">云端生图、打光、ComfyUI 等请求的超时时间；批处理时每张单独计时</span>
-      </div>
-
-      <div class="setLabel">图片缓存文件夹</div>
-      <div class="setRow">
-        <span id="cachePath">…</span>
-      </div>
-      <div class="setRow">
-        <button class="mini" id="btnOpenCache">打开文件夹</button>
-        <button class="mini" id="btnClearCache">清除缓存图片</button>
-        <button class="mini" id="btnPickCache" data-pass title="生图结果/进度卡/参考图/Forge出图都存这里；改了位置后已有的进度记录仍指向原文件">更改位置</button>
-        <button class="mini" id="btnResetCache" data-pass title="恢复到系统临时目录\yunjing-ai">恢复默认</button>
-      </div>
-      <div class="setRow" style="margin-top:6px">
-        <span style="font-size:11px;color:var(--text-dim)">自动清理（天）</span>
-        <input type="number" id="inpAutoClean" data-pass min="0" max="365" style="width:90px" title="缓存图片保留天数；0=永不清理；不区分是否已贴回，到期全删" />
-        <span id="autoCleanHint" style="font-size:10.5px;color:var(--text-dim);flex:1;min-width:0"></span>
-      </div>
-
-      <button class="mini" id="btnSaveApi">保存设置</button>
-    </div>
-
     <div id="pills">
-      <div class="pill" id="pChannel" title="渠道">momo</div>
-      <div class="pill" id="pModel" title="模型 · 点击选择 / 滚轮切换"><span id="pModelName">未选择</span></div>
-      <div class="pill" id="pSize" title="分辨率 · 点击或滚轮切换"><span id="pSizeVal">2K</span></div>
-      <div class="pill" id="pRatio" title="比例 · 点击或滚轮切换"><span id="pRatioVal">Auto</span></div>
-      <div class="pill" id="pCount" title="数量 · 滚轮调节(Shift×10) 最多100"><span id="pCountVal">1</span></div>
-      <div class="pill" id="pBalance" title="余额 · 点击刷新"><span id="pBalanceVal">—</span></div>
+      <div class="pill" id="pChannel" data-pass title="渠道 · 点击或滚轮切换"><span id="pChannelVal">AJI</span></div>
+      <div class="pill" id="pModel" data-pass title="模型 · 点击选择 / 滚轮切换"><span id="pModelName">未选择</span></div>
+      <div class="pill" id="pBalance" data-pass title="余额 · 点击刷新"><span id="pBalanceVal">—</span></div>
+      <div class="pill" id="pSize" data-pass title="分辨率 · 点击或滚轮切换"><span id="pSizeVal">2K</span></div>
+      <div class="pill" id="pRatio" data-pass title="比例 · 点击或滚轮切换（联动 PS 选框）"><span id="pRatioVal">Auto</span></div>
+      <div class="pill" id="pCount" data-pass title="数量 · 点击 +1 / 滚轮 ±1 (Shift ×10)"><span id="pCountVal">1</span></div>
     </div>
 
-    <div id="modelMenu"></div>
+    <div id="promptSec">
+      <div class="sec-head">
+        <span class="sec-title">提示词</span>
+        <span class="sec-meta" id="pCountTxt">0 字</span>
+        <div class="sp"></div>
+        <button class="tbtn" id="btnSwap" data-pass type="button" title="切换原文与 JSON"></button>
+        <button class="tbtn ico" id="btnJson" data-pass type="button" title="AI 转 JSON 提示词"></button>
+        <button class="tbtn ico" id="btnFlip" data-pass type="button" title="翻牌：提示词 ⇄ 滑块控件"></button>
+        <button class="tbtn ico" id="btnCopy" data-pass type="button" title="复制提示词"></button>
+        <button class="tbtn ico" id="btnSave" data-pass type="button" title="保存到提示词库"></button>
+        <button class="tbtn ico danger" id="btnClear" data-pass type="button" title="清空提示词"></button>
+      </div>
+      <div id="flip">
+        <div class="face" id="faceF">
+          <textarea id="prompt" data-pass placeholder="描述你想生成的画面…（自动保存，Ctrl+Enter 立即生成）"></textarea>
+        </div>
+        <div class="face hidden" id="faceB">
+          <div id="pcTitle">控件 <span class="cnt" id="pcCnt"></span> · 右上翻回提示词</div>
+          <div id="pcList"></div>
+          <div id="pcFoot">
+            <button class="tbtn ico danger" id="pcClear" data-pass type="button" title="清除提示词并翻回正面"></button>
+          </div>
+        </div>
+        <div class="face hidden" id="faceS">
+          <input id="svName" data-pass data-nodrag placeholder="给提示词起个名字（留空取前12字）" />
+          <div id="svGroups" data-pass></div>
+          <div id="svBtns">
+            <span id="svHint">选分组存入本地词库</span>
+            <button class="tbtn" id="svCancel" data-pass type="button">取消</button>
+            <button class="tbtn accent" id="svOk" data-pass type="button">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
+    <div id="refSec">
+      <div class="sec-head">
+        <span class="sec-title">参考图</span>
+        <span class="sec-meta" id="refCount">0/10</span>
+        <div class="sp"></div>
+        <button class="tbtn" id="btnCapPs" data-pass type="button" title="抓取 PS 选区"><span class="lbl">选区</span></button>
+        <button class="tbtn accent" id="btnSnip" data-pass type="button" title="框选屏幕截图（可加参考图或送 AI 识图/反推词）"><span class="lbl">截图</span></button>
+        <button class="tbtn" id="btnPaste" data-pass type="button" title="粘贴截图 / 浏览器复制图片 / 链接 / 本地文件"><span class="lbl">粘贴</span></button>
+        <button class="tbtn" id="btnPick" data-pass type="button" title="选择本地图片"><span class="lbl">选图</span></button>
+        <button class="tbtn danger" id="btnClearRefs" data-pass type="button" title="清空参考图"><span class="lbl">清空</span></button>
+      </div>
+      <div id="refEmpty" data-pass title="点击选图，或直接拖入本地/网页图片">拖入本地或网页图片 · 点上方「截图」或「粘贴」</div>
+      <div id="refSlots"></div>
+    </div>
+
+    <div id="actionBar">
+      <div id="quickCtrls">
+        <button class="cchip" id="btnBatch" data-pass type="button" title="批处理：依次跑遍 PS 里每张打开的文档">批处理</button>
+        <button class="cchip" id="btnAnti" data-pass type="button" title="抗截断模式循环切换（关 / 翻转 / 色相 / 全开）">抗截断</button>
+        <button class="cchip" id="btnAlign" data-pass type="button" title="自动对齐当前图层到下方基准层">对齐</button>
+        <button class="cchip" id="btnColorCal" data-pass type="button" title="点击：校色匹配下方图层 · 右键：开关色卡校准">校色</button>
+      </div>
+      <button id="btnGen" data-pass type="button" title="立即生成（Ctrl+Enter）">▶ 生成</button>
+    </div>
 
     <div id="status"></div>
   </div>
+
+  <div id="modelMenu"></div>
+  <img id="refPrev" alt="" />
 </div>
 
 <script>
   const $ = (id) => document.getElementById(id);
-  const RATIOS = ['Auto', '1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '21:9', '2.35:1'];
-  const SIZES = ['1K', '2K', '4K'];   // 0908用户裁定：分辨率去掉Auto，一律明选（老配置的Auto由MIGRATIONS v16改成2K）
-
   const S24 = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
-  $('logoIco').innerHTML = window.YUNJING_ICONS.brand;
-  $('btnRefresh').innerHTML = S24('<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>');
+  const I = window.YUNJING_ICONS || {};
+  const PI = window.PLIB_ICONS || {};
+
+  // 图标装载
+  $('logoIco').innerHTML = I.brand || '';
   $('btnReturn').innerHTML = S24('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>');
-  $('btnSettings').innerHTML = window.YUNJING_ICONS.settings;
-  let cfg = null;
-  let runningBatches = 0;
+  $('btnProgress').innerHTML = I.progress || S24('<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>');
+  $('btnPrompts').innerHTML = I.prompts || S24('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>');
+  $('btnSettings').innerHTML = I.settings || S24('<circle cx="12" cy="12" r="3"/>');
 
-  function setStatus(t, cls) { const s = $('status'); s.className = cls || ''; s.innerHTML = t; }
-  function toast(t) { setStatus(t, ''); setTimeout(() => { if ($('status').innerHTML === t) setStatus(''); }, 1600); }
+  const I_COPY = S24('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>');
+  const I_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  const I_JSON = S24('<path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1"/><path d="M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/>');
+  const I_SPIN = S24('<path d="M21 12a9 9 0 1 1-6.2-8.56"/>');
+  const I_SEARCH = S24('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>');
 
-  // ---------- 参数：点击循环 + 滚轮上下 ----------
+  $('btnJson').innerHTML = I_JSON;
+  $('btnFlip').innerHTML = I.params || S24('<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/>');
+  $('btnCopy').innerHTML = I_COPY;
+  $('btnSave').innerHTML = S24('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>');
+  $('btnClear').innerHTML = I.trash || S24('<polyline points="3 6 5 6 21 6"/>');
+  $('pcClear').innerHTML = I.trash || S24('<polyline points="3 6 5 6 21 6"/>');
+  $('btnCapPs').innerHTML = S24('<path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/><rect x="8" y="8" width="8" height="8" rx="1"/>') + '<span class="lbl">选区</span>';
+  $('btnSnip').innerHTML = S24('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/>') + '<span class="lbl">截图</span>';
+  $('btnPaste').innerHTML = S24('<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>') + '<span class="lbl">粘贴</span>';
+  $('btnPick').innerHTML = S24('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>') + '<span class="lbl">选图</span>';
+  $('btnClearRefs').innerHTML = (I.trash || '') + '<span class="lbl">清空</span>';
+
+  const RATIOS = ['Auto', '1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '21:9', '2.35:1'];
+  const SIZES = ['1K', '2K', '4K'];
+  const BUILTIN = ['aji', 'grs', 'custom'];
+  const MAX_SLOTS = 10;
+  const ANTI_LABELS = ['抗截断', '抗截:翻转', '抗截:色相', '抗截:全开'];
+
+  let PROV = null;
+  let curProv = 'aji';
+  let curModelId = '';
+  let count = 1;
+  let refs = [];
+  let antiMode = 0;
+  let batchAll = false;
+  let chartOn = false;
+  let statusTimer = null;
+
+  function setStatus(t, cls, ms) {
+    const s = $('status');
+    s.className = cls || '';
+    s.textContent = t || '';
+    clearTimeout(statusTimer);
+    if (ms) statusTimer = setTimeout(() => { if (s.textContent === t) { s.textContent = ''; s.className = ''; } }, ms);
+  }
+  function toast(t, cls) { setStatus(t, cls, 2400); }
+
   function cycle(list, cur, dir) {
     const i = list.indexOf(cur);
     return list[((i + dir) % list.length + list.length) % list.length];
   }
+
+  // ---- 顶栏导航 ----
+  $('btnSettings').addEventListener('click', () => {
+    if (window.yunjing.openSettingsTab) window.yunjing.openSettingsTab('gen-api');
+    else window.yunjing.openCard('settings');
+  });
+  $('btnProgress').addEventListener('click', () => window.yunjing.openCard('progress'));
+  $('btnPrompts').addEventListener('click', () => window.yunjing.openCard('prompts'));
+  $('btnReturn').addEventListener('click', async () => {
+    const on = !$('btnReturn').classList.contains('on');
+    $('btnReturn').classList.toggle('on', on);
+    await window.yunjing.setConfig({ gen: { autoReturn: on } });
+    toast(on ? '自动回传已开启' : '自动回传已关闭（生成完可去进度卡手贴）', on ? 'ok' : '');
+  });
+
+  // ---- 参数胶囊 ----
   function bindWheelCycle(pillId, valId, list, key, onStep) {
     const step = (dir) => {
       const v = cycle(list, $(valId).textContent, dir);
       $(valId).textContent = v;
-      const patch = {}; patch[key] = v;
-      window.yunjing.setConfig({ gen: patch });
+      window.yunjing.setConfig({ gen: { [key]: v } });
       if (onStep) onStep();
     };
     $(pillId).addEventListener('click', () => step(1));
-    // 滚轮上下切档（0908用户裁定恢复）：pill 是调参控件，滚轮=调参；preventDefault 防页面/切牌抢滚轮
     $(pillId).addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); step(e.deltaY > 0 ? 1 : -1); }, { passive: false });
   }
   bindWheelCycle('pSize', 'pSizeVal', SIZES, 'size');
-  bindWheelCycle('pRatio', 'pRatioVal', RATIOS, 'ratio', () => queueRatioSync());
+  bindWheelCycle('pRatio', 'pRatioVal', RATIOS, 'ratio', queueRatioSync);
 
-  // 比例联动PS矩形选框工具：切比例 → 桥接件按名选工具预设（tpl自带"云景预设_<比例>"，跨PS版本稳定）
-  // 首次切比例前先让桥接件把插件内 presets/marquee.tpl 导入一次（老插件同款机制；本会话只导一次）
-  // 防抖300ms——点击/滚轮快速滑过中间档位时不逐个下发（滚轮从bindWheelCycle的onStep进来）
   let ratioSyncTimer = null, presetsImported = false;
   function queueRatioSync() {
     clearTimeout(ratioSyncTimer);
     ratioSyncTimer = setTimeout(async () => {
+      if (!window.yunjing.psExec) return;
       const aspect = $('pRatioVal').textContent;
       if (!presetsImported) {
-        const imp = await window.yunjing.psExec('importMarqueePresets', {}, 20000).catch((e) => ({ ok: false, error: String(e) }));
+        const imp = await window.yunjing.psExec('importMarqueePresets', {}, 20000).catch(() => ({ ok: false }));
         presetsImported = !!(imp && imp.ok);
-        try { window.yunjing.glassLog('[ratioSync] 预设导入 ' + JSON.stringify(imp).slice(0, 300)); } catch (e) {}
       }
-      const r = await window.yunjing.psExec('syncMarqueeAspect', { aspect }, 20000);
-      // 完整结果(含桥接件自诊断diag)落glass日志，联动排查全靠它
-      try { window.yunjing.glassLog('[ratioSync ' + aspect + '] ' + JSON.stringify(r).slice(0, 1800)); } catch (e) {}
-      // 报错不上卡面（0905用户裁定）：一律进生图日志卡
-      if (!r.ok) window.yunjing.ologWrite && window.yunjing.ologWrite('选框比例同步失败: ' + (r.error || ''), 'err');
-      else if (r.result && r.result.note && r.result.note.indexOf('未生效') !== -1) {
-        window.yunjing.ologWrite && window.yunjing.ologWrite('选框联动未生效（诊断已记录在glass日志）', 'err');
-      }
+      await window.yunjing.psExec('syncMarqueeAspect', { aspect }, 20000).catch(() => {});
     }, 300);
   }
 
-  // 数量：1-100，滚轮±1，Shift滚轮±10，点击+1（值存config.gen.count，生成气泡跑图时读）
-  let count = 1;
-  function setCount(v) {
-    count = Math.max(1, Math.min(100, v));
+  function syncCountUI() {
     $('pCountVal').textContent = count;
+    $('btnGen').textContent = count > 1 ? ('▶ 生成 ×' + count) : '▶ 生成';
+  }
+  function setCount(v) {
+    count = Math.max(1, Math.min(100, Number(v) || 1));
+    syncCountUI();
     window.yunjing.setConfig({ gen: { count } });
   }
   $('pCount').addEventListener('click', () => setCount(count >= 100 ? 1 : count + 1));
@@ -323,57 +530,49 @@
     e.preventDefault();
     const step = e.shiftKey ? 10 : 1;
     setCount(count + (e.deltaY > 0 ? -step : step));
-  });
+  }, { passive: false });
 
-  // ---------- 渠道系统：AJI / GRS(静态模型+价格表) / custom + cus_*(动态模型，Gemini兼容中转) ----------
-  let PROV = null;
-  let curProv = 'aji';
-  let curModelId = '';
-  const BUILTIN = ['aji', 'grs', 'custom'];   // momo已休眠不进列表
-  // 渠道胶囊可轮换的集合：内置+自定义里没被小眼睛关掉的（0908）
+  // ---- 渠道 / 模型 / 余额 ----
   function provOrder() {
-    const all = BUILTIN.concat(Object.keys(PROV.conf).filter((k) => /^cus_/.test(k)));
+    if (!PROV) return ['aji'];
+    const all = BUILTIN.concat(Object.keys(PROV.conf || {}).filter((k) => /^cus_/.test(k)));
     const vis = all.filter((k) => PROV.meta[k] && !(PROV.conf[k] && PROV.conf[k].hidden));
     return vis.length ? vis : ['aji'];
   }
-  function provLabel(k) { return (PROV.conf[k] && PROV.conf[k].label) || (PROV.meta[k] && PROV.meta[k].label) || k; }
-
+  function provLabel(k) { return ((PROV && PROV.conf[k] && PROV.conf[k].label) || (PROV && PROV.meta[k] && PROV.meta[k].label) || k); }
   function modelList() {
+    if (!PROV || !PROV.meta[curProv]) return [];
     if (PROV.meta[curProv].dynamicModels) {
-      const mm = PROV.conf[curProv].modelMeta || {};
-      return (PROV.conf[curProv].models || []).map((id) => {
+      const mm = (PROV.conf[curProv] && PROV.conf[curProv].modelMeta) || {};
+      return ((PROV.conf[curProv] && PROV.conf[curProv].models) || []).map((id) => {
         const m = mm[id] || {};
-        const raw = id;
         const nice = m.name && m.name !== id ? m.name : id;
         const p = (m.price != null && Number.isFinite(Number(m.price))) ? Number(m.price) : null;
-        const priceTxt = p != null ? '¥' + String(Number(p.toFixed ? p.toFixed(2) : p)) + '/张参考' : '';
-        const tag = m.api === 'gemini' ? 'Gemini 接口' : (m.api === 'openrouter' ? 'OpenRouter Image' : (m.api === 'siliconflow' ? 'SiliconFlow' : (m.api === 'openai' ? 'OpenAI 图片接口' : '')));
-        return { id, name: nice, sub: nice !== raw ? raw : '', priceTxt, tag };
+        return { id, name: nice, sub: nice !== id ? id : '', priceTxt: p != null ? ('¥' + p.toFixed(2) + '/张') : '' };
       });
     }
-    const m = PROV.meta[curProv].models;
+    const m = PROV.meta[curProv].models || {};
     return Object.keys(m).map((id) => {
       const c = m[id];
-      const ps = Object.values(c.prices);
-      const lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps);
-      // GRS 计费单位是积分（如 1200/张），带上官网换算的人民币参考（cny 字段，¥=积分/20000）免得看不懂
+      const ps = Object.values(c.prices || {});
+      const lo = ps.length ? Math.min.apply(null, ps) : 0, hi = ps.length ? Math.max.apply(null, ps) : 0;
       const cnyTxt = c.cny != null ? ' ≈¥' + c.cny : '';
-      return { id, name: c.name, sub: '', priceTxt: PROV.meta[curProv].currency + (lo === hi ? lo : lo + '~' + hi) + '/张' + cnyTxt, tag: '' };
+      return { id, name: c.name || id, sub: '', priceTxt: (PROV.meta[curProv].currency || '') + (lo === hi ? lo : lo + '~' + hi) + '/张' + cnyTxt };
     });
   }
   function modelDisplay(id) {
+    if (!PROV || !PROV.meta[curProv]) return id || '未选择';
     const mm = PROV.meta[curProv].models && PROV.meta[curProv].models[id];
-    const dm = (PROV.conf[curProv].modelMeta || {})[id];
+    const dm = (PROV.conf[curProv] && PROV.conf[curProv].modelMeta || {})[id];
     return (mm && mm.name) || (dm && dm.name) || id || '未选择';
   }
   function applyProviderUI() {
+    if (!PROV) return;
     if (!PROV.meta[curProv]) curProv = provOrder()[0];
-    $('pChannel').textContent = provLabel(curProv);
-    curModelId = PROV.conf[curProv].model || '';
+    $('pChannelVal').textContent = provLabel(curProv);
+    curModelId = (PROV.conf[curProv] && PROV.conf[curProv].model) || '';
     $('pModelName').textContent = modelDisplay(curModelId);
     $('pModel').title = curModelId || '选择模型';
-    PROV.conf[curProv].model && (PROV.meta[curProv] || {}).dynamicModels && modelDisplay(curModelId) !== curModelId && ($('pModel').title = modelDisplay(curModelId) + ' · ' + curModelId);
-    $('pBalanceVal').textContent = '…';
     refreshBalance();
   }
   function setProvider(p) {
@@ -382,243 +581,81 @@
     applyProviderUI();
   }
   $('pChannel').addEventListener('click', () => setProvider(cycle(provOrder(), curProv, 1)));
-  $('pChannel').addEventListener('wheel', (e) => { e.preventDefault(); setProvider(cycle(provOrder(), curProv, e.deltaY > 0 ? 1 : -1)); });
-
-  // ---------- 设置页渠道网格：两列并排 + 小眼睛显隐 + 自定义渠道增删（0908用户裁定） ----------
-  const EYE = window.YUNJING_ICONS && window.YUNJING_ICONS.eye;
-  function provBox(k) {
-    const conf = PROV.conf[k] || {};
-    const isCus = /^cus_/.test(k);
-    const box = document.createElement('div');
-    box.className = 'provBox' + (conf.hidden ? ' off' : '');
-    box.dataset.prov = k;
-    const head = document.createElement('div');
-    head.className = 'provHead';
-    const nm = document.createElement('div');
-    nm.className = 'nm';
-    if (isCus) {
-      const ni = document.createElement('input');
-      ni.value = conf.label || k; ni.placeholder = '渠道名'; ni.dataset.field = 'label'; ni.setAttribute('data-pass', '');
-      nm.appendChild(ni);
-    } else nm.textContent = provLabel(k);
-    const eye = document.createElement('div');
-    eye.className = 'eye' + (conf.hidden ? '' : ' on');
-    eye.title = conf.hidden ? '已隐藏：点击显示到渠道胶囊' : '显示中：点击从渠道胶囊隐藏';
-    eye.innerHTML = EYE || '◉';
-    eye.dataset.act = 'eye';
-    eye.setAttribute('data-pass', '');
-    head.appendChild(nm); head.appendChild(eye);
-    if (isCus) {
-      const x = document.createElement('div');
-      x.className = 'xdel'; x.textContent = '✕'; x.title = '删除此渠道（需再点一次确认）'; x.dataset.act = 'del'; x.setAttribute('data-pass', '');
-      head.appendChild(x);
-    }
-    box.appendChild(head);
-    if (k === 'grs') {
-      const sel = document.createElement('select');
-      sel.dataset.field = 'base'; sel.setAttribute('data-pass', '');
-      sel.innerHTML = '<option value="https://grsai.dakka.com.cn">国内直连 · grsai.dakka.com.cn</option><option value="https://grsaiapi.com">海外 · grsaiapi.com</option>';
-      sel.value = conf.base || 'https://grsai.dakka.com.cn';
-      box.appendChild(sel);
-    } else {
-      const b = document.createElement('input');
-      b.dataset.field = 'base'; b.placeholder = k === 'aji' ? '网址（默认 https://ai.ajiai.top）' : '网址 https://…'; b.value = conf.base || ''; b.setAttribute('data-pass', '');
-      box.appendChild(b);
-    }
-    const key = document.createElement('input');
-    key.type = 'password'; key.dataset.field = 'key';
-    const pst = (PROV.presets || []).find((x) => x.id === conf.preset);
-    key.placeholder = pst ? ('API Key（' + pst.label + '）') : 'API Key'; key.value = conf.key || ''; key.setAttribute('data-pass', '');
-    if (pst) box.title = pst.label + ' · ' + pst.kind + ' — ' + pst.desc;
-    box.appendChild(key);
-    return box;
-  }
-  function renderPresetSelect() {
-    const sel = $('presetSel'); if (!sel) return;
-    const ps = (PROV && PROV.presets) || [];
-    sel.innerHTML = '';
-    ps.forEach((p) => {
-      const o = document.createElement('option');
-      o.value = p.id; o.textContent = p.label + ' · ' + p.kind; o.title = p.base;
-      sel.appendChild(o);
-    });
-    const hint = $('presetHint');
-    const upd = () => {
-      const p = ps.find((x) => x.id === sel.value);
-      if (hint) hint.textContent = p ? (p.desc + '　' + p.base) : '';
-    };
-    if (!sel.dataset.bound) { sel.addEventListener('change', upd); sel.dataset.bound = '1'; }
-    upd();
-  }
-  function renderProvGrid() {
-    const g = $('provGrid');
-    g.innerHTML = '';
-    const ks = BUILTIN.concat(Object.keys(PROV.conf).filter((k) => /^cus_/.test(k)));
-    for (const k of ks) if (PROV.meta[k]) g.appendChild(provBox(k));
-  }
-  // 事件委托（铁律13）：小眼睛/删除按 data-act 寻址，字段改动即时落库
-  let delArm = null;
-  $('provGrid').addEventListener('click', async (e) => {
-    const box = e.target.closest('.provBox'); if (!box) return;
-    const k = box.dataset.prov;
-    const act = e.target.closest('[data-act]') && e.target.closest('[data-act]').dataset.act;
-    if (act === 'eye') {
-      const hidden = !(PROV.conf[k].hidden);
-      // 至少留一个可见渠道，不然胶囊没得切
-      if (hidden && provOrder().length <= 1) { setStatus('至少保留一个可见渠道', 'err'); return; }
-      PROV.conf[k].hidden = hidden;
-      const patch = {}; patch[k] = { hidden };
-      await window.yunjing.setConfig({ providers: patch });
-      renderProvGrid();
-      if (hidden && curProv === k) setProvider(provOrder()[0]);
-      else $('pChannel').textContent = provLabel(curProv);
-    } else if (act === 'del') {
-      const x = e.target.closest('[data-act]');
-      if (delArm !== k) { delArm = k; x.textContent = '确认'; x.style.color = 'var(--err)'; setTimeout(() => { if (delArm === k) { delArm = null; renderProvGrid(); } }, 3000); return; }
-      delArm = null;
-      const patch = {}; patch[k] = null;
-      delete PROV.conf[k]; delete PROV.meta[k];
-      await window.yunjing.setConfig({ providers: patch });
-      if (curProv === k) setProvider(provOrder()[0]);
-      renderProvGrid();
-      setStatus('渠道已删除', 'ok');
-    }
-  });
-  let fieldTimer = null;
-  $('provGrid').addEventListener('input', (e) => {
-    const box = e.target.closest('.provBox'); const f = e.target.dataset.field; if (!box || !f) return;
-    const k = box.dataset.prov;
-    const v = e.target.value.trim();
-    PROV.conf[k][f] = (f === 'base' && k === 'aji' && !v) ? 'https://ai.ajiai.top' : v;
-    clearTimeout(fieldTimer);
-    fieldTimer = setTimeout(async () => {
-      const patch = {}; patch[k] = {}; patch[k][f] = PROV.conf[k][f];
-      await window.yunjing.setConfig({ providers: patch });
-      if (f === 'label') { PROV.meta[k].label = v || k; if (curProv === k) $('pChannel').textContent = provLabel(k); }
-      if (f === 'key' && curProv === k) refreshBalance();
-    }, 400);
-  });
-  $('provGrid').addEventListener('change', (e) => {   // select(GRS线路)不触发input
-    if (e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  $('btnAddProv').addEventListener('click', async () => {
-    const k = 'cus_' + Math.random().toString(36).slice(2, 8);
-    const n = Object.keys(PROV.conf).filter((x) => /^cus_/.test(x)).length + 1;
-    const patch = {}; patch[k] = { base: '', key: '', model: '', models: [], modelMeta: {}, label: '自定义' + n, hidden: false, preset: '', protocol: 'auto', apiStyle: '' };
-    await window.yunjing.setConfig({ providers: patch });
-    PROV = await window.yunjing.getProviders();
-    renderProvGrid();
-    setStatus('已新增渠道「自定义' + n + '」：填网址和Key，模型用胶囊里的↻拉取', 'ok');
-  });
-  $('btnAddPreset').addEventListener('click', async () => {
-    const pid = $('presetSel') && $('presetSel').value;
-    const p = (PROV.presets || []).find((x) => x.id === pid);
-    if (!p) { setStatus('请先选择一个预制接口', 'err'); return; }
-    const exists = Object.keys(PROV.conf).find((k) => /^cus_/.test(k) && PROV.conf[k] && PROV.conf[k].preset === pid);
-    if (exists) {
-      setProvider(exists);
-      setStatus('已存在预制接口「' + p.label + '」，已切换过去：直接填 Key 后拉取模型', 'ok');
-      return;
-    }
-    const k = 'cus_' + Math.random().toString(36).slice(2, 8);
-    const patch = {};
-    patch[k] = { base: p.base, key: '', model: '', models: [], modelMeta: {}, label: p.label, hidden: false, preset: p.id, protocol: p.protocol || 'auto', apiStyle: p.apiStyle || '' };
-    await window.yunjing.setConfig({ providers: patch });
-    PROV = await window.yunjing.getProviders();
-    renderProvGrid();
-    setProvider(k);
-    setStatus('已添加预制接口「' + p.label + '」：填 Key → 点模型栏 → 拉取模型列表', 'ok');
-  });
-  // 别的窗口改了渠道（对话设置等）→ 重拉表刷新
-  if (window.yunjing.onProvidersChanged) window.yunjing.onProvidersChanged(async () => {
-    const wasOpen = $('settings').classList.contains('show');
-    PROV = await window.yunjing.getProviders();
-    if (!PROV.meta[curProv]) curProv = provOrder()[0];
-    if (wasOpen) renderProvGrid();
-    $('pChannel').textContent = provLabel(curProv);
-  });
+  $('pChannel').addEventListener('wheel', (e) => { e.preventDefault(); setProvider(cycle(provOrder(), curProv, e.deltaY > 0 ? 1 : -1)); }, { passive: false });
 
   function pickModel(id) {
     curModelId = id;
     $('pModelName').textContent = modelDisplay(id);
-    $('pModel').title = (modelDisplay(id) !== id ? modelDisplay(id) + ' · ' + id : id);
-    PROV.conf[curProv].model = id;
-    const patch = {}; patch[curProv] = { model: id };
-    window.yunjing.setConfig({ providers: patch });
+    if (PROV && PROV.conf[curProv]) PROV.conf[curProv].model = id;
+    window.yunjing.setConfig({ providers: { [curProv]: { model: id } } });
   }
   $('pModel').addEventListener('wheel', (e) => {
     e.preventDefault();
     const ids = modelList().map((x) => x.id);
     if (!ids.length) return;
     pickModel(cycle(ids, ids.includes(curModelId) ? curModelId : ids[0], e.deltaY > 0 ? 1 : -1));
-  });
+  }, { passive: false });
 
-  // ---------- 余额：切渠道/跑图后自动刷新；momo实时接口，AJI/GRS本地扣费 ----------
   async function refreshBalance() {
-    const r = await window.yunjing.aiBalance();
-    if (!r.ok) { $('pBalanceVal').textContent = '—'; return; }
-    if (r.credits != null) { $('pBalanceVal').textContent = r.credits + '积分' + (Number.isFinite(r.credits) ? ' ≈¥' + (r.credits / 20000).toFixed(2) : ''); return; }   // GRS 官网口径 ¥=积分/20000
-    if (r.unlimited) { $('pBalanceVal').textContent = '∞'; return; }
-    if (r.cny != null) { $('pBalanceVal').textContent = '¥' + Number(r.cny).toFixed(2); return; }
-    if (r.usd != null) { $('pBalanceVal').textContent = '$' + Number(r.usd).toFixed(2); return; }
-    $('pBalanceVal').textContent = '—';
+    if (!window.yunjing.aiBalance) return;
+    $('pBalanceVal').textContent = '…';
+    try {
+      const r = await window.yunjing.aiBalance();
+      if (!r || !r.ok) { $('pBalanceVal').textContent = '—'; return; }
+      if (r.credits != null) { $('pBalanceVal').textContent = r.credits + '分'; return; }
+      if (r.unlimited) { $('pBalanceVal').textContent = '∞'; return; }
+      if (r.cny != null) { $('pBalanceVal').textContent = '¥' + Number(r.cny).toFixed(2); return; }
+      if (r.usd != null) { $('pBalanceVal').textContent = '$' + Number(r.usd).toFixed(2); return; }
+      $('pBalanceVal').textContent = '—';
+    } catch { $('pBalanceVal').textContent = '—'; }
   }
-  $('pBalance').addEventListener('click', () => { $('pBalanceVal').textContent = '…'; refreshBalance(); });
-  setInterval(refreshBalance, 60000);
+  $('pBalance').addEventListener('click', refreshBalance);
 
-  // 0915：不再显示"本次扣费"——报错未出图时部分渠道不扣钱，显示金额会冤枉渠道；
-  // 余额刷新+批末响铃由下方统一的 onBilling 订阅处理（余额是唯一真账）
-
-  // ---------- 模型下拉（静态渠道带价格；momo带拉取） ----------
   function renderModelMenu() {
     const menu = $('modelMenu');
     menu.innerHTML = '';
-    if (PROV.meta[curProv].dynamicModels) {
+    if (PROV && PROV.meta[curProv] && PROV.meta[curProv].dynamicModels) {
       const pull = document.createElement('div');
       pull.className = 'mi pull';
-      pull.textContent = '↻ 拉取模型列表';
+      pull.textContent = '↻ 拉取生图模型列表';
       pull.addEventListener('click', async () => {
         pull.textContent = '拉取中…';
         const r = await window.yunjing.aiModels();
-        if (r.ok) {
-          PROV.conf[curProv].models = r.models;
+        if (r && r.ok) {
+          PROV.conf[curProv].models = r.models || [];
           if (r.meta) PROV.conf[curProv].modelMeta = r.meta;
-          if (!r.models.includes(PROV.conf[curProv].model)) PROV.conf[curProv].model = '';   // 主进程已清掉不合格的选中模型，本地镜像同步
-          // 首次拉取自动选最合适的：Nano Banana 3 > GPT Image 2.6/2.1 > 其他；同款按参考价从低到高挑
-          if (!PROV.conf[curProv].model && r.models.length) {
-            const priceOf = (id) => { const m = (r.meta || {})[id]; return (m && m.price != null && Number.isFinite(Number(m.price))) ? Number(m.price) : 9999; };
-            const pickFrom = (re) => r.models.filter((id) => re.test(id)).sort((a, b) => priceOf(a) - priceOf(b))[0];
-            const pick = pickFrom(/nano[-_ ]?banana[-_ ]?3/i)
-              || pickFrom(/gpt-image-2\.6/i)
-              || pickFrom(/gpt-image-2\.1/i)
-              || pickFrom(/gpt-image/i)
-              || r.models[0];
-            PROV.conf[curProv].model = pick;
-            await window.yunjing.setConfig({ providers: { [curProv]: { model: pick } } });
+          if (!r.models.includes(PROV.conf[curProv].model) && r.models.length) {
+            PROV.conf[curProv].model = r.models[0];
+            await window.yunjing.setConfig({ providers: { [curProv]: { model: r.models[0] } } });
           }
           renderModelMenu();
           applyProviderUI();
-          // 只列生图模型；拉到的语言等其他模型不列入，明说数量免得用户以为"拉少了"
-          const dropped = (r.total || 0) - r.models.length;
-          const extra = r.models.includes('gpt-image-2.6-flare') || r.models.some((x) => /nano.?banana[-_ ]?3/i.test(x)) ? '（已识别 Nano Banana 3 / GPT Image 2.6 系）' : '';
-          setStatus(r.models.length ? ('已拉取生图模型 ' + r.models.length + ' 个' + extra + (dropped > 0 ? '（另 ' + dropped + ' 个非生图模型不列入）' : '')) : ('拉到 ' + (r.total || 0) + ' 个模型，没有一个是生图模型'), r.models.length ? 'ok' : 'err');
+          toast('已拉取 ' + (r.models || []).length + ' 个生图模型', 'ok');
+        } else {
+          pull.textContent = '拉取失败：' + ((r && r.error) || '请检查渠道 Key');
         }
-        else { pull.textContent = '拉取失败: ' + r.error; }
       });
       menu.appendChild(pull);
     }
-    modelList().forEach((m) => {
+    const items = modelList();
+    if (!items.length) {
+      const tip = document.createElement('div');
+      tip.className = 'mi';
+      tip.textContent = '暂无可用模型，点右上齿轮配置渠道 Key';
+      tip.addEventListener('click', () => { menu.classList.remove('show'); if (window.yunjing.openSettingsTab) window.yunjing.openSettingsTab('gen-api'); });
+      menu.appendChild(tip);
+      return;
+    }
+    items.forEach((m) => {
       const d = document.createElement('div');
       d.className = 'mi';
-      d.textContent = m.name + (m.priceTxt ? '　·　' + m.priceTxt : '');
+      d.textContent = m.name + (m.priceTxt ? '  ·  ' + m.priceTxt : '');
       if (m.sub) { const s = document.createElement('span'); s.className = 'msub'; s.textContent = m.sub; d.appendChild(s); }
-      if (m.tag) d.title = m.tag;
       d.addEventListener('click', () => { pickModel(m.id); menu.classList.remove('show'); });
       menu.appendChild(d);
     });
   }
   $('pModel').addEventListener('click', async () => {
-    // 打开模型菜单前先从主进程刷新一次渠道/模型元数据（外部拉取过模型、刚重启、配置被别处更新时也能看到最新列表）
     try { PROV = await window.yunjing.getProviders(); applyProviderUI(); } catch {}
     renderModelMenu();
     $('modelMenu').classList.toggle('show');
@@ -626,189 +663,498 @@
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#pModel') && !e.target.closest('#modelMenu')) $('modelMenu').classList.remove('show');
   });
-
-  // ---------- 顶部按钮 ----------
-  // 设置页：打开时隐藏所有生图控件（设置区≠生图区）
-  function setSettingsMode(open) {
-    $('settings').classList.toggle('show', open);
-    $('body').classList.toggle('setmode', open);
+  if (window.yunjing.onProvidersChanged) {
+    window.yunjing.onProvidersChanged(async () => {
+      PROV = await window.yunjing.getProviders();
+      applyProviderUI();
+    });
   }
-  $('btnSettings').addEventListener('click', () => setSettingsMode(!$('settings').classList.contains('show')));
-  // 卡片收回再展开/布局切换复用窗口时，自动退回生图区（设置页状态不残留）
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) setSettingsMode(false); });
-  $('btnRefresh').addEventListener('click', () => location.reload());
-  $('btnReturn').addEventListener('click', async () => {
-    const on = !$('btnReturn').classList.contains('on');
-    $('btnReturn').classList.toggle('on', on);
-    await window.yunjing.setConfig({ gen: { autoReturn: on } });
-    toast(on ? '自动回传已开启' : '自动回传已关闭（手动点图贴回）');
-  });
-  $('btnSaveApi').addEventListener('click', async () => {
-    // 字段已在 input 时即时落库；这里只收口：退出设置页 + 重查余额
-    setSettingsMode(false);
-    setStatus('设置已保存', 'ok');
-    refreshBalance();
+
+  // ---- 提示词 + 滑块翻面 + 存词库 + 转 JSON ----
+  const ta = $('prompt'), pcList = $('pcList'), pcCnt = $('pcCnt'), btnFlip = $('btnFlip'), btnSave = $('btnSave');
+  const btnJson = $('btnJson'), btnSwap = $('btnSwap'), btnCopy = $('btnCopy');
+  let pcCtl = { params: {}, blanks: {} }, pcSig = null, pcCount = 0, pcSaveTimer = null;
+  let flipped = false, svOpen = false, svGid = null, svGroupsCache = [];
+  let pair = null, pmode = 'json', saveTimer = null, libFillAt = 0;
+
+  function updateCount() { $('pCountTxt').textContent = ta.value.length + ' 字'; }
+  function showFace(el) {
+    for (const f of [$('faceF'), $('faceB'), $('faceS')]) if (f !== el) f.classList.add('hidden');
+    el.classList.remove('hidden');
+    el.classList.remove('flipin');
+    void el.offsetWidth;
+    el.classList.add('flipin');
+  }
+  function setFlipped(on) {
+    on = !!on && pcCount > 0;
+    if (on === flipped && !svOpen) return;
+    flipped = on;
+    btnFlip.classList.toggle('back', on);
+    if (svOpen) { svOpen = false; btnSave.classList.remove('back'); }
+    showFace(on ? $('faceB') : $('faceF'));
+    if (on) ta.blur();
+  }
+  function pcSave() {
+    clearTimeout(pcSaveTimer);
+    pcSaveTimer = setTimeout(() => window.yunjing.setConfig({ gen: { ctl: pcCtl } }), 300);
+  }
+  function renderControls(text, autoFlip) {
+    if (!window.YUNJING_PARAM_CTL) return;
+    const sig = window.YUNJING_PARAM_CTL.signature(text);
+    if (sig !== pcSig) {
+      pcSig = sig;
+      pcCount = window.YUNJING_PARAM_CTL.render(pcList, text, pcCtl, pcSave).count;
+      btnFlip.classList.toggle('on', pcCount > 0);
+      pcCnt.textContent = pcCount ? pcCount + '个' : '';
+      if (!pcCount) setFlipped(false);
+    }
+    if (autoFlip && pcCount > 0 && !(document.hasFocus() && document.activeElement === ta)) setFlipped(true);
+  }
+  btnFlip.addEventListener('click', () => { if (!flipped && svOpen) { svOpen = false; btnSave.classList.remove('back'); } setFlipped(!flipped); });
+
+  function renderSvGroups() {
+    const box = $('svGroups');
+    box.innerHTML = '';
+    svGroupsCache.forEach((grp) => {
+      const el = document.createElement('div');
+      el.className = 'gpick' + (svGid === grp.id ? ' cur' : '');
+      el.setAttribute('data-pass', '');
+      const icon = (grp.icon && PI[grp.icon]) || (grp.id === 'factory' ? I.brand : PI.tag) || '';
+      el.innerHTML = icon + '<span class="gplab"></span>';
+      el.querySelector('.gplab').textContent = grp.name || grp.id;
+      el.addEventListener('click', () => { svGid = grp.id; renderSvGroups(); });
+      box.appendChild(el);
+    });
+  }
+  async function openSaveFace() {
+    if (!ta.value.trim()) { toast('提示词为空，暂无可存内容', 'err'); return; }
+    const lib = await window.yunjing.plibGet();
+    svGroupsCache = ((lib && lib.groups) || []).filter((g) => g.id !== 'forge');
+    if (!svGroupsCache.length) svGroupsCache = [{ id: 'other', name: '其他', icon: 'other' }];
+    if (!svGid || !svGroupsCache.find((g) => g.id === svGid)) svGid = (svGroupsCache.find((g) => g.id === 'other') || svGroupsCache[0]).id;
+    $('svName').value = '';
+    svOpen = true;
+    btnSave.classList.add('back');
+    renderSvGroups();
+    showFace($('faceS'));
+    ta.blur();
+    $('svName').focus();
+  }
+  function closeSaveFace() {
+    if (!svOpen) return;
+    svOpen = false;
+    btnSave.classList.remove('back');
+    showFace(flipped && pcCount > 0 ? $('faceB') : $('faceF'));
+  }
+  btnSave.addEventListener('click', () => svOpen ? closeSaveFace() : openSaveFace());
+  $('svCancel').addEventListener('click', closeSaveFace);
+  $('svName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('svOk').click(); });
+  $('svOk').addEventListener('click', async () => {
+    const text = ta.value.trim();
+    if (!text) { closeSaveFace(); return; }
+    const lib = await window.yunjing.plibGet();
+    const gid = lib.groups.find((g) => g.id === svGid) ? svGid : 'other';
+    lib.prompts.push({ id: 'p' + Date.now(), name: $('svName').value.trim() || text.slice(0, 12), text, group: gid, fav: false, ts: Date.now() });
+    await window.yunjing.plibSet(lib);
+    closeSaveFace();
+    toast('✓ 已存入提示词库', 'ok');
   });
 
-  // ---------- 生图音效（开关/音量/自定义音效都在「设置」卡里调，本卡只负责播放） ----------
-  let soundOn = true;
-  let soundVol = 60;
-  let soundFile = '';       // 自定义音效文件名（空=内置合成音）
-  let soundDirPath = '';    // 文档目录云景AI/sounds
-  if (window.yunjing.soundList) window.yunjing.soundList().then((r) => { soundDirPath = r.dir || ''; });
-  function playCustom() {
+  function syncSwapBtn() {
+    btnSwap.classList.toggle('on', !!pair);
+    if (pair) btnSwap.textContent = pmode === 'json' ? '⇄ 原文' : '⇄ JSON';
+  }
+  function savePair() { window.yunjing.setConfig({ gen: { jsonPair: pair ? { src: pair.src, json: pair.json, mode: pmode } : null } }); }
+  function clearPair() { pair = null; syncSwapBtn(); savePair(); }
+  btnSwap.addEventListener('click', () => {
+    if (!pair) return;
+    pmode = pmode === 'json' ? 'src' : 'json';
+    ta.value = pair[pmode];
+    updateCount(); renderControls(ta.value);
+    window.yunjing.setConfig({ gen: { prompt: ta.value } });
+    syncSwapBtn(); savePair();
+  });
+  btnJson.addEventListener('click', async () => {
+    if (btnJson.classList.contains('busy')) return;
+    const raw = ta.value.trim();
+    if (!raw) { toast('先写一句自然语言需求', 'err'); return; }
+    btnJson.classList.add('busy'); btnJson.innerHTML = I_SPIN;
+    setStatus('按语料工法转 JSON 中…');
     try {
-      const a = new Audio('file:///' + (soundDirPath + '/' + soundFile).replace(/\\/g, '/'));
-      a.volume = Math.max(0, Math.min(1, soundVol / 100));
-      a.play().catch(() => {});
-    } catch (e) {}
+      const r = await window.yunjing.chatToJson(raw);
+      if (r && r.ok && r.prompt) {
+        pair = { src: raw, json: r.prompt }; pmode = 'json';
+        ta.value = r.prompt;
+        updateCount(); renderControls(r.prompt, true);
+        window.yunjing.setConfig({ gen: { prompt: r.prompt } });
+        syncSwapBtn(); savePair();
+        toast('✓ 已转 JSON（' + r.prompt.length + '字）', 'ok');
+      } else toast('✗ ' + ((r && r.error) || '转换失败'), 'err');
+    } catch (e) { toast('✗ ' + ((e && e.message) || String(e)), 'err'); }
+    finally { btnJson.classList.remove('busy'); btnJson.innerHTML = I_JSON; }
+  });
+
+  btnCopy.addEventListener('click', async () => {
+    if (!ta.value) { toast('提示词是空的', 'err'); return; }
+    try { await navigator.clipboard.writeText(ta.value); } catch {
+      try { ta.select(); document.execCommand('copy'); window.getSelection().removeAllRanges(); } catch {}
+    }
+    btnCopy.innerHTML = I_CHECK;
+    setTimeout(() => { btnCopy.innerHTML = I_COPY; }, 1100);
+  });
+
+  function clearPrompt() {
+    ta.value = '';
+    updateCount(); renderControls('');
+    window.yunjing.setConfig({ gen: { prompt: '' } });
+    clearPair();
   }
-  function playTones(tones, type) {
+  $('btnClear').addEventListener('click', clearPrompt);
+  $('pcClear').addEventListener('click', clearPrompt);
+
+  ta.addEventListener('input', () => {
+    updateCount(); renderControls(ta.value);
+    if (pair) pair[pmode] = ta.value;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      window.yunjing.setConfig({ gen: { prompt: ta.value } });
+      if (pair) savePair();
+    }, 280);
+  });
+  ta.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); fireGen(); }
+  });
+
+  // ---- 参考图（PS 选区 / 框选截图 / 粘贴 / 选图 / 拖拽本地或网页图 / AI 反推） ----
+  function saveRefs() { window.yunjing.setConfig({ gen: { refs: refs.slice() } }); }
+  function addRefFiles(files, okLabel) {
+    const list = (Array.isArray(files) ? files : []).filter(Boolean);
+    if (!list.length) return 0;
+    const room = MAX_SLOTS - refs.length;
+    if (room <= 0) { toast('参考图已满（最多 10 张）', 'err'); return 0; }
+    const added = list.slice(0, room);
+    refs.push(...added);
+    saveRefs();
+    renderRefs();
+    toast(okLabel || ('已添加 ' + added.length + ' 张参考图'), 'ok');
+    return added.length;
+  }
+  function renderRefs() {
+    $('refCount').textContent = refs.length + '/' + MAX_SLOTS;
+    $('refSec').classList.toggle('has-refs', refs.length > 0);
+    $('btnClearRefs').classList.toggle('on', refs.length > 0);
+    $('refEmpty').style.display = refs.length > 0 ? 'none' : 'flex';
+    const box = $('refSlots');
+    box.classList.toggle('on', refs.length > 0);
+    box.innerHTML = '';
+    refs.forEach((fp, i) => {
+      const d = document.createElement('div');
+      d.className = 'slot'; d.setAttribute('data-pass', '');
+      const fullUrl = 'file:///' + String(fp).replace(/\\/g, '/');
+      const img = document.createElement('img');
+      img.src = fullUrl; img.loading = 'lazy'; img.decoding = 'async';
+      img.title = '悬停预览 · 右键 AI 反推提示词';
+      if (window.yunjing.readImageThumb) {
+        window.yunjing.readImageThumb(fp, 140).then((data) => { if (data && img.isConnected) img.src = data; }).catch(() => {});
+      }
+      img.addEventListener('mouseenter', () => { $('refPrev').src = fullUrl; $('refPrev').style.display = 'block'; });
+      img.addEventListener('mouseleave', () => { $('refPrev').style.display = 'none'; });
+      img.addEventListener('contextmenu', (e) => { e.preventDefault(); sendRefToChat(fp, 'prompt'); });
+
+      const btnAi = document.createElement('button');
+      btnAi.type = 'button'; btnAi.className = 'slot-act slot-ai';
+      btnAi.title = '送 AI 对话反推提示词'; btnAi.innerHTML = I_SEARCH;
+      btnAi.addEventListener('click', (e) => { e.stopPropagation(); $('refPrev').style.display = 'none'; sendRefToChat(fp, 'prompt'); });
+
+      const btnRm = document.createElement('button');
+      btnRm.type = 'button'; btnRm.className = 'slot-act slot-rm';
+      btnRm.title = '移除'; btnRm.textContent = '✕';
+      btnRm.addEventListener('click', (e) => { e.stopPropagation(); refs.splice(i, 1); saveRefs(); renderRefs(); $('refPrev').style.display = 'none'; });
+
+      d.appendChild(img); d.appendChild(btnAi); d.appendChild(btnRm);
+      box.appendChild(d);
+    });
+  }
+  async function sendRefToChat(fp, chip) {
+    if (!window.yunjing.refSendToChat) return;
+    const r = await window.yunjing.refSendToChat(fp, chip);
+    if (r && r.ok) toast('已送 AI 对话反推提示词', 'ok');
+    else toast((r && r.error) || '打开 AI 对话失败', 'err');
+  }
+  async function withBusy(btn, msg, fn) {
+    if (btn && btn.classList.contains('busy')) return;
+    if (btn) btn.classList.add('busy');
+    if (msg) setStatus(msg);
+    try { await fn(); }
+    catch (e) { toast((e && e.message) || String(e), 'err'); }
+    finally { if (btn) btn.classList.remove('busy'); }
+  }
+
+  $('btnCapPs').addEventListener('click', () => withBusy($('btnCapPs'), '抓取 PS 选区…', async () => {
+    const r = await window.yunjing.captureRef();
+    if (r && r.ok && r.file) addRefFiles([r.file], '已添加 PS 选区');
+    else toast((r && r.error) || '抓取失败', 'err');
+  }));
+  $('btnSnip').addEventListener('click', () => withBusy($('btnSnip'), '', async () => {
+    if (!window.yunjing.screenSnip) return;
+    const r = await window.yunjing.screenSnip({ mode: 'ref' });
+    if (!r || r.canceled) return;
+    if (r.ok && r.file) addRefFiles([r.file], r.action === 'ref' ? '已添加截屏参考图' : '已截屏并送 AI 处理');
+    else toast((r && r.error) || '截屏失败', 'err');
+  }));
+  $('btnPaste').addEventListener('click', () => withBusy($('btnPaste'), '读取剪贴板…', async () => {
+    const r = await window.yunjing.refPaste();
+    if (r && r.ok && r.files && r.files.length) addRefFiles(r.files, '已粘贴参考图 ×' + r.files.length);
+    else toast((r && r.error) || '剪贴板里没有图片', 'err');
+  }));
+  const doPickRefs = () => withBusy($('btnPick'), '', async () => {
+    const paths = await window.yunjing.pickImages();
+    if (!paths || !paths.length) return;
+    if (window.yunjing.refImportFiles) {
+      const r = await window.yunjing.refImportFiles(paths);
+      if (r && r.ok && r.files) addRefFiles(r.files, '已导入 ' + r.files.length + ' 张');
+      else toast((r && r.error) || '导入失败', 'err');
+    } else addRefFiles(paths);
+  });
+  $('btnPick').addEventListener('click', doPickRefs);
+  $('refEmpty').addEventListener('click', doPickRefs);
+  $('btnClearRefs').addEventListener('click', () => {
+    refs = []; saveRefs(); renderRefs(); $('refPrev').style.display = 'none'; toast('已清空参考图', 'ok');
+  });
+
+  // 整卡拖拽本地或浏览器网页图片
+  const cardEl = $('card');
+  let dragDepth = 0;
+  function hasDrop(dt) {
+    if (!dt) return false;
+    const ts = Array.from(dt.types || []);
+    return ts.includes('Files') || ts.includes('text/uri-list') || ts.includes('text/html');
+  }
+  cardEl.addEventListener('dragenter', (e) => { if (!hasDrop(e.dataTransfer)) return; e.preventDefault(); dragDepth++; cardEl.classList.add('drop-over'); });
+  cardEl.addEventListener('dragover', (e) => { if (hasDrop(e.dataTransfer)) e.preventDefault(); });
+  cardEl.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) cardEl.classList.remove('drop-over'); });
+  cardEl.addEventListener('drop', async (e) => {
+    dragDepth = 0; cardEl.classList.remove('drop-over');
+    const dt = e.dataTransfer; if (!dt) return;
+    e.preventDefault();
+    const rawFiles = Array.from(dt.files || []);
+    const paths = rawFiles.map((f) => f && f.path).filter(Boolean);
+    if (paths.length) {
+      const r = window.yunjing.refImportFiles ? await window.yunjing.refImportFiles(paths) : { ok: true, files: paths };
+      if (r && r.ok && r.files) addRefFiles(r.files, '已拖入 ' + r.files.length + ' 张');
+      else toast((r && r.error) || '导入失败', 'err');
+      return;
+    }
+    const url = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').trim();
+    const html = (dt.getData('text/html') || '').trim();
+    if ((url || html) && window.yunjing.refImportUrl) {
+      setStatus('拉取网页图片…');
+      const r = await window.yunjing.refImportUrl({ url, html });
+      if (r && r.ok && r.files) addRefFiles(r.files, '已拖入网页图片');
+      else toast((r && r.error) || '未识别到网页图片', 'err');
+    }
+  });
+
+  // ---- 底部一体化控制 ----
+  function syncQuickCtrls() {
+    $('btnBatch').classList.toggle('warn', batchAll);
+    $('btnBatch').textContent = batchAll ? '批处理:开' : '批处理';
+    $('btnAnti').classList.toggle('on', antiMode > 0);
+    $('btnAnti').textContent = ANTI_LABELS[antiMode] || '抗截断';
+    $('btnColorCal').classList.toggle('on', chartOn);
+    $('btnColorCal').textContent = chartOn ? '校色+卡' : '校色';
+  }
+  $('btnBatch').addEventListener('click', () => {
+    batchAll = !batchAll;
+    syncQuickCtrls();
+    window.yunjing.setConfig({ gen: { batchAll: batchAll ? '1' : '0' } });
+    toast(batchAll ? '批处理已开：将跑遍 PS 全部打开文档' : '批处理已关闭', batchAll ? 'ok' : '');
+  });
+  $('btnAnti').addEventListener('click', () => {
+    antiMode = (antiMode + 1) % 4;
+    syncQuickCtrls();
+    window.yunjing.setConfig({ gen: { antiMode } });
+    toast('已切换为 ' + ANTI_LABELS[antiMode]);
+  });
+  $('btnAlign').addEventListener('click', async () => {
+    if (!window.yunjing.alignLayers) return;
+    setStatus('对齐图层中…');
+    const r = await window.yunjing.alignLayers();
+    if (r && r.ok) toast('✓ 对齐完成', 'ok');
+    else toast((r && r.error) || '对齐失败', 'err');
+  });
+  $('btnColorCal').addEventListener('click', async () => {
+    if (!window.yunjing.psExec) return;
+    setStatus('校色匹配中…');
+    const r = await window.yunjing.psExec('colorCalibrate', {}, 60000);
+    if (r && r.ok) toast('✓ 校色完成', 'ok');
+    else toast((r && r.error) || '校色失败', 'err');
+  });
+  $('btnColorCal').addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    chartOn = !chartOn;
+    syncQuickCtrls();
+    window.yunjing.setConfig({ gen: { chartOn } });
+    toast(chartOn ? '已开启色卡校准保护' : '已关闭色卡校准');
+  });
+
+  // ---- 统一生成触发 & __getGenPayload ----
+  async function fireGen() {
+    const btn = $('btnGen');
+    if (btn.classList.contains('busy')) return;
+    const prompt = ta.value.trim();
+    if (!prompt) { toast('先输入提示词再生成', 'err'); ta.focus(); return; }
+    if (!curModelId) { toast('请先选择模型，或点右上齿轮配置渠道 Key', 'err'); return; }
+    clearTimeout(saveTimer);
+    await window.yunjing.setConfig({ gen: { prompt: ta.value } });
+    if (pair) savePair();
+    if (window.yunjing.armModule) window.yunjing.armModule('ai-gen');
+    btn.classList.add('busy');
+    setStatus('正在提交生成…');
+    try {
+      const r = await window.yunjing.fireArmed(count);
+      if (r && r.ok) toast('✓ 已提交生成（×' + count + '）', 'ok');
+      else toast('✗ ' + ((r && r.error) || '生成失败'), 'err');
+    } catch (e) {
+      toast('✗ ' + ((e && e.message) || String(e)), 'err');
+    } finally {
+      btn.classList.remove('busy');
+    }
+  }
+  $('btnGen').addEventListener('click', fireGen);
+
+  window.__getGenPayload = async () => {
+    const prompt = ta.value.trim();
+    if (!prompt || !curModelId) return null;
+    if (window.yunjing.showCard) window.yunjing.showCard('progress');
+    return {
+      prompt,
+      provider: curProv,
+      model: curModelId,
+      antiMode,
+      chartOn,
+      ratio: $('pRatioVal').textContent,
+      size: $('pSizeVal').textContent,
+      refs: refs.slice(),
+    };
+  };
+
+  // ---- 提示音 ----
+  let soundOn = true, soundVol = 60, soundFile = '', soundDirPath = '';
+  if (window.yunjing.soundList) window.yunjing.soundList().then((r) => { soundDirPath = (r && r.dir) || ''; }).catch(() => {});
+  function playChime() {
     if (!soundOn || soundVol <= 0) return;
+    if (soundFile && soundDirPath) {
+      try {
+        const a = new Audio('file:///' + (soundDirPath + '/' + soundFile).replace(/\\/g, '/'));
+        a.volume = Math.max(0, Math.min(1, soundVol / 100));
+        a.play().catch(() => {});
+      } catch {}
+      return;
+    }
     try {
-      const ac = new AudioContext();
-      const t0 = ac.currentTime;
-      const peak = 0.32 * (soundVol / 100);
-      tones.forEach(([f, dt, dur]) => {
+      const ac = new AudioContext(), t0 = ac.currentTime, peak = 0.32 * (soundVol / 100);
+      [[880, 0], [1318.5, 0.12]].forEach(([f, dt]) => {
         const o = ac.createOscillator(), g = ac.createGain();
-        o.frequency.value = f; o.type = type || 'sine';
+        o.frequency.value = f; o.type = 'sine';
         g.gain.setValueAtTime(0.0001, t0 + dt);
         g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), t0 + dt + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + (dur || 0.35));
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.35);
         o.connect(g); g.connect(ac.destination);
-        o.start(t0 + dt); o.stop(t0 + dt + (dur || 0.35) + 0.05);
+        o.start(t0 + dt); o.stop(t0 + dt + 0.4);
       });
-      setTimeout(() => ac.close(), 1200);
-    } catch (e) {}
+      setTimeout(() => { try { ac.close(); } catch {} }, 1200);
+    } catch {}
   }
-  // 成功：自定义音效优先，没有则内置上行双音；失败恒为内置下行低音（听声辨结果）
-  const playChime = () => {
-    if (!soundOn || soundVol <= 0) return;
-    if (soundFile) playCustom();
-    else playTones([[880, 0], [1318.5, 0.12]], 'sine');
-  };
-  const playFail = () => playTones([[330, 0, 0.28], [196, 0.2, 0.45]], 'triangle'); // 失败：下行低音
+  if (window.yunjing.onBilling) window.yunjing.onBilling(() => { playChime(); refreshBalance(); });
 
-  // 设置卡里改动实时跟随（gen-vars广播）
+  // ---- 外部同步监听 ----
+  if (window.yunjing.onPromptLibFill) window.yunjing.onPromptLibFill(() => { libFillAt = Date.now(); });
   if (window.yunjing.onGenVars) {
     window.yunjing.onGenVars((g) => {
       if (!g) return;
       if (g.sound !== undefined) soundOn = g.sound !== false;
       if (g.soundVol != null) soundVol = Number(g.soundVol);
       if (g.soundFile !== undefined) soundFile = g.soundFile || '';
+      if (g.batchAll !== undefined) batchAll = g.batchAll === '1';
+      if (g.antiMode != null) antiMode = Number(g.antiMode) || 0;
+      if (g.chartOn !== undefined) chartOn = !!g.chartOn;
+      syncQuickCtrls();
+      if (g.count != null && Number(g.count) !== count) { count = Math.max(1, Math.min(100, Number(g.count) || 1)); syncCountUI(); }
+      if (Array.isArray(g.refs) && JSON.stringify(g.refs) !== JSON.stringify(refs)) { refs = g.refs.slice(); renderRefs(); }
+      if (typeof g.prompt === 'string' && g.prompt !== ta.value && !(document.hasFocus() && document.activeElement === ta)) {
+        ta.value = g.prompt; updateCount();
+        const fromLib = Date.now() - libFillAt < 1500;
+        libFillAt = 0;
+        renderControls(g.prompt, fromLib);
+        if (!fromLib) setFlipped(false);
+        if (pair) {
+          if (g.prompt === pair.src) { pmode = 'src'; syncSwapBtn(); }
+          else if (g.prompt === pair.json) { pmode = 'json'; syncSwapBtn(); }
+          else clearPair();
+        }
+      }
+      if (g.ctl && !(document.hasFocus() && pcList.contains(document.activeElement))) {
+        pcCtl = g.ctl;
+        if (!pcCtl.params) pcCtl.params = {};
+        if (!pcCtl.blanks) pcCtl.blanks = {};
+        pcSig = null;
+        renderControls(ta.value);
+      }
     });
   }
-
-  // ---------- 缓存文件夹 ----------
-  $('btnOpenCache').addEventListener('click', () => window.yunjing.openCache());
-  $('btnClearCache').addEventListener('click', async () => {
-    const r = await window.yunjing.clearCache();
-    setStatus('已清除缓存图片 ' + r.count + ' 个', 'ok');
-  });
-  // 0911 用户要求：缓存位置可自选（生图结果/进度卡/参考图/Forge 出图同一个文件夹，改这里全体跟着走）
-  const refreshCachePath = () => window.yunjing.cacheInfo().then((d) => { $('cachePath').textContent = d; });
-  $('btnPickCache').addEventListener('click', async () => {
-    if (!window.yunjing.pickFolder) return;
-    const r = await window.yunjing.pickFolder();
-    if (!r || !r.ok) { if (r && r.error) setStatus(r.error, 'err'); return; }
-    await window.yunjing.setConfig({ cacheDir: r.path });
-    await refreshCachePath();
-    setStatus('缓存文件夹已改为 ' + r.path + '（之前的进度记录仍指向原文件，可照常贴回）', 'ok');
-  });
-  $('btnResetCache').addEventListener('click', async () => {
-    await window.yunjing.setConfig({ cacheDir: '' });
-    await refreshCachePath();
-    setStatus('缓存文件夹已恢复默认位置', 'ok');
-  });
-
-  // 生成超时（输入秒数）
-  // ⚠0919 用户实报"改了时间后出现30秒、怎么都删不掉"：原写法在 input 事件里回写 .value，
-  // 用户每敲一个字符就被钳一次——想输 600，刚敲下 "6" 就被改成 30（6<30）并写进输入框，
-  // 此后光标怎么也删不掉那个 30（删一下又触发 input，空值兜底成 600 再钳回 30 的循环）。
-  // 修法：输入过程**不回写**，只在失焦/回车(change)时钳一次并落库；非法输入恢复上次的值。
-  let genTimeoutSaved = 600;
-  function commitGenTimeout() {
-    const raw = String($('inpGenTimeout').value || '').trim();
-    const n = Number(raw);
-    const v = (raw === '' || !Number.isFinite(n)) ? genTimeoutSaved : Math.max(30, Math.min(3600, Math.round(n)));
-    genTimeoutSaved = v;
-    $('inpGenTimeout').value = v;
-    window.yunjing.setConfig({ gen: { genTimeout: v } });
+  if (window.yunjing.onPromptForceFill) {
+    window.yunjing.onPromptForceFill((txt) => {
+      if (typeof txt !== 'string' || txt === ta.value) return;
+      ta.value = txt; updateCount(); renderControls(txt, false); setFlipped(false);
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => window.yunjing.setConfig({ gen: { prompt: txt } }), 250);
+    });
   }
-  $('inpGenTimeout').addEventListener('change', commitGenTimeout);
-  $('inpGenTimeout').addEventListener('blur', commitGenTimeout);
-  $('inpGenTimeout').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitGenTimeout(); $('inpGenTimeout').blur(); } });
+  if (window.yunjing.onPSStatus) window.yunjing.onPSStatus((s) => $('psDot').classList.toggle('on', !!(s && s.connected)));
 
-  // 自动清理（输入天数）——同生成超时：输入过程不回写，只在失焦/回车时钳一次并落库
-  function updateAutoCleanHint(days) {
-    $('autoCleanHint').textContent = days > 0 ? '开机 + 每天各清一次 ' + days + ' 天的图（含已贴回）' : '';
-  }
-  let autoCleanSaved = 0;
-  function commitAutoClean() {
-    const raw = String($('inpAutoClean').value || '').trim();
-    const n = Number(raw);
-    const v = (raw === '' || !Number.isFinite(n)) ? autoCleanSaved : Math.max(0, Math.min(365, Math.round(n)));
-    autoCleanSaved = v;
-    $('inpAutoClean').value = v;
-    updateAutoCleanHint(v);
-    window.yunjing.setConfig({ gen: { autoCleanDays: v } });
-  }
-  $('inpAutoClean').addEventListener('change', commitAutoClean);
-  $('inpAutoClean').addEventListener('blur', commitAutoClean);
-  $('inpAutoClean').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitAutoClean(); $('inpAutoClean').blur(); } });
-
-  // ---------- 生成负载：总控▶生成时向本卡收取（渠道/模型/比例/尺寸/参考图全参数） ----------
-  window.__getGenPayload = async () => {
-    const fresh = await window.yunjing.getConfig();
-    const prompt = (fresh.gen && fresh.gen.prompt || '').trim();
-    if (!prompt || !curModelId) return null;
-    window.yunjing.showCard('progress');   // 自动弹出生图进度卡
-    return {
-      prompt,
-      provider: curProv,
-      model: curModelId,
-      antiMode: Number(fresh.gen && fresh.gen.antiMode) || 0,   // 抗截断状态在「抗截断」卡里设置
-      chartOn: !!(fresh.gen && fresh.gen.chartOn),
-      ratio: $('pRatioVal').textContent,
-      size: $('pSizeVal').textContent,
-      refs: (fresh.gen && fresh.gen.refs) || [],   // 参考图由「参考图」卡维护
-    };
-  };
-  // 批次结束的提示音：监听计费广播（批末必发）
-  if (window.yunjing.onBilling) window.yunjing.onBilling(() => { playChime(); refreshBalance(); });
-
-  // ---------- 初始化 ----------
+  // ---- 初始化 ----
   (async () => {
-    cfg = await window.yunjing.getConfig();
+    const cfg = await window.yunjing.getConfig();
+    const g = cfg.gen || {};
     PROV = await window.yunjing.getProviders();
-    curProv = PROV.current || 'momo';
-    $('pSizeVal').textContent = SIZES.includes(cfg.gen.size) ? cfg.gen.size : '2K';
-    $('pRatioVal').textContent = cfg.gen.ratio || 'Auto';
-    if (cfg.gen.count) { count = Math.max(1, Math.min(100, Number(cfg.gen.count))); $('pCountVal').textContent = count; }
-    $('btnReturn').classList.toggle('on', cfg.gen.autoReturn !== false);   // 默认开启
+    curProv = (PROV && PROV.current) || 'aji';
+    $('pSizeVal').textContent = SIZES.includes(g.size) ? g.size : '2K';
+    $('pRatioVal').textContent = g.ratio || 'Auto';
+    count = g.count ? Math.max(1, Math.min(100, Number(g.count))) : 1;
+    syncCountUI();
+    $('btnReturn').classList.toggle('on', g.autoReturn !== false);
+    batchAll = g.batchAll === '1';
+    antiMode = Number(g.antiMode) || 0;
+    chartOn = !!g.chartOn;
+    syncQuickCtrls();
+    soundOn = g.sound !== false;
+    soundVol = g.soundVol != null ? Number(g.soundVol) : 60;
+    soundFile = g.soundFile || '';
+
+    ta.value = g.prompt || '';
+    updateCount();
+    pcCtl = g.ctl || { params: {}, blanks: {} };
+    if (!pcCtl.params) pcCtl.params = {};
+    if (!pcCtl.blanks) pcCtl.blanks = {};
+    renderControls(ta.value, false);
+
+    if (g.jsonPair && g.jsonPair.src != null && g.jsonPair.json != null) {
+      pair = { src: g.jsonPair.src, json: g.jsonPair.json };
+      pmode = g.jsonPair.mode === 'src' ? 'src' : 'json';
+      if (ta.value !== pair.src && ta.value !== pair.json) pair = null;
+      syncSwapBtn();
+    }
+
+    refs = Array.isArray(g.refs) ? g.refs.slice() : [];
+    renderRefs();
     applyProviderUI();
-    // 设置页初始填充：渠道网格（两列+小眼睛+增删）+ 预制生图接口下拉
-    renderProvGrid();
-    renderPresetSelect();
-    soundOn = cfg.gen.sound !== false;
-    soundVol = cfg.gen.soundVol != null ? cfg.gen.soundVol : 60;
-    soundFile = cfg.gen.soundFile || '';
-    window.yunjing.cacheInfo().then((d) => { $('cachePath').textContent = d; });
-    // 生成超时 + 自动清理初始值（同时初始化内存缓存值）
-    genTimeoutSaved = cfg.gen.genTimeout != null ? cfg.gen.genTimeout : 600;
-    $('inpGenTimeout').value = genTimeoutSaved;
-    autoCleanSaved = cfg.gen.autoCleanDays || 0;
-    $('inpAutoClean').value = autoCleanSaved;
-    updateAutoCleanHint(autoCleanSaved);
-    if (!PROV.conf[curProv].key) { setSettingsMode(true); setStatus('请先在设置里填写渠道Key'); }
+    if (PROV && PROV.conf[curProv] && !PROV.conf[curProv].key) {
+      setStatus('尚未填写渠道 Key · 点击右上角齿轮前往配置后台', 'err');
+    }
     const on = await window.yunjing.isPSConnected();
-    $('psDot').classList.toggle('on', on);
+    $('psDot').classList.toggle('on', !!on);
   })();
-  window.yunjing.onPSStatus((s) => {
-    $('psDot').classList.toggle('on', s.connected);
-    // 旧版插件警告已删（0905）：握手前广播bridgeVer=0被误判成旧版=常驻红字假警报；
-    // 真旧版的提醒主进程bridge.js已按curBridgeVer正确判定并写进生图日志
-  });
 </script>
 <script src="glass.js"></script>
 </body>

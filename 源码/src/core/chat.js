@@ -86,7 +86,8 @@ async function callLLM({ base, key, model, contents, genCfg, image, protocol }, 
         content = [];
         for (const p of parts) {
           if (p.inlineData && p.inlineData.data) {
-            content.push({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + (image || p.inlineData.data) } });
+            // 用 inlineData 里真实的 mime + 已编码的 base64（v1.1.10 修：老代码把文件路径当 base64 拼进去，OpenAI 协议渠道的图会坏）
+            content.push({ type: 'image_url', image_url: { url: 'data:' + ((p.inlineData && p.inlineData.mimeType) || 'image/jpeg') + ';base64,' + p.inlineData.data } });
             if (p.text) content.push({ type: 'text', text: p.text });
           } else if (p.text != null) content.push({ type: 'text', text: p.text });
         }
@@ -240,6 +241,10 @@ function normalizeLocalMsg(m, sid, idx) {
     role, content, ts: Number(m.ts) || Date.now(),
   };
   if (m.img) out.img = String(m.img);
+  if (Array.isArray(m.imgs) && m.imgs.length) {   // v1.1.10：附图缩略图（几十 KB 级）随消息落盘，重开软件后仍能显示
+    const tt = m.imgs.filter((x) => x && typeof x.thumb === 'string' && /^data:image\//.test(x.thumb)).slice(0, 4).map((x) => ({ thumb: x.thumb, w: Number(x.w) || 0, h: Number(x.h) || 0, name: String(x.name || '').slice(0, 80) }));
+    if (tt.length) out.imgs = tt;
+  }
   if (m.error) out.error = true;
   if (m.siteRaw && typeof m.siteRaw === 'object') out.siteRaw = m.siteRaw;
   return out;
@@ -520,6 +525,15 @@ const BUILTIN_ROLES = [
   { id: 'b_corpus', name: '云景语料（阉割版）', file: 'corpus-20260726.txt', hidden: true },
 ];
 let rolesCache = null;
+// 本轮带图时追加到系统提示词的「看图规则」：先看图再说、文字逐字认、五层理解、修图五步拆解（v1.1.10）
+const VISION_GUIDE = [
+  '【看图规则（本轮用户带了图片）】',
+  '1. 先仔细看图再回答：只写图中真实可见的内容；看不清、拿不准的直说，不要脑补。',
+  '2. 图里有文字/数字/符号/水印/界面文案时，先逐字认出来（保持原文，不翻译、不改正、不补全），再解释含义。',
+  '3. 理解一张图按五层说清：主体与场景 → 构图与视角（景别、机位、留白、视线）→ 光线与色彩（光源方向、明暗、色调、饱和度）→ 画质/细节/瑕疵（清晰度、噪点、穿帮、液化痕迹、肤色、边缘）→ 风格判断（写实 / cos / 古风 / 胶片 等）。',
+  '4. 用户要修图、改图、出方案或写提示词时，按五步拆：① 复述目标（有歧义先说明你的理解）② 现状问题与可提升点 ③ 2-3 个可选方案（写清各自效果和取舍）④ 推荐方案的步骤清单 ⑤ 可直接复制的提示词（放代码块）。',
+  '5. 用简洁中文分点回答，术语说人话；提示词要说清「对图里哪些特征做了什么改动」，不要堆空泛形容词；写 AI 修图/生图提示词时优先给 JSON 结构（含中英文提示词与负面词）。',
+].join('\n');
 function loadBuiltinRoles() {
   if (rolesCache) return rolesCache;
   rolesCache = BUILTIN_ROLES.map((r) => {
@@ -534,8 +548,9 @@ ipcMain.handle('chat-builtin-roles', () => loadBuiltinRoles().map((r) => ({
   id: r.id, name: r.name, hidden: r.hidden, prompt: r.hidden ? '' : r.prompt,
 })));
 
-ipcMain.handle('chat-send', async (_e, { message, image, sessionId }) => {
-  if ((!message || !message.trim()) && !image) return { ok: false, error: '消息不能为空' };
+ipcMain.handle('chat-send', async (_e, { message, image, images, sessionId }) => {
+  const hasImages = (Array.isArray(images) && images.length > 0) || !!image;
+  if ((!message || !message.trim()) && !hasImages) return { ok: false, error: '消息不能为空' };
 
   // 0908 对话渠道独立：按当前角色解析（角色专属模型优先，否则全局对话渠道/模型），与生图渠道零关系
   const { base, key, model, label, protocol, siteChat } = resolveChat();
@@ -574,6 +589,28 @@ ipcMain.handle('chat-send', async (_e, { message, image, sessionId }) => {
   if (!sys) sys = ((loadBuiltinRoles()[0] || {}).prompt || '').trim();
   // 一次性清理：老版本曾把内置角色文本镜像进config.chat.systemPrompt（语料全文躺配置文件里），擦掉
   if (bi && config.chat.systemPrompt) { config.chat.systemPrompt = ''; ctx.saveConfig(); }
+  // 本轮图片（v1.1.10）：images=[{dataUrl,thumb,w,h,name}] 多图（渲染端已把长边压到 ≤2048）；老参数 image=文件路径 兼容
+  const imgList = [];
+  if (Array.isArray(images)) {
+    for (const it of images.slice(0, 4)) {
+      const du = it && typeof it.dataUrl === 'string' ? it.dataUrl : '';
+      const m = du.match(/^data:(image\/[\w.+-]+);base64,([\s\S]+)$/);
+      if (!m || m[2].length < 64 || m[2].length > 4500000) continue;
+      imgList.push({ mime: m[1], data: m[2], thumb: (typeof it.thumb === 'string' && /^data:image\//.test(it.thumb)) ? it.thumb : '', w: Math.max(0, it.w | 0), h: Math.max(0, it.h | 0), name: String(it.name || '').slice(0, 80) });
+    }
+  } else if (image) {
+    try {
+      const buf = fs.readFileSync(image);
+      const ext = path.extname(image).toLowerCase();
+      const mime = (ext === '.png') ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg');
+      imgList.push({ mime, data: buf.toString('base64'), thumb: '', w: 0, h: 0, name: path.basename(image) });
+    } catch (e) {}
+  }
+  // 本轮带图：系统提示词追加「看图规则」+ 图片张数与原始尺寸（让模型知道是原图多大、已被压到长边 2048）
+  if (imgList.length) {
+    const sizes = imgList.map((im, i) => '图' + (i + 1) + (im.w && im.h ? ' ' + im.w + '×' + im.h : '')).join('；');
+    sys = (sys ? sys + '\n\n' : '') + VISION_GUIDE + '\n本轮图片：' + imgList.length + ' 张（' + sizes + '；发送前已等比压缩到长边 ≤2048 像素）';
+  }
   if (sys) {
     contents.push({ role: 'user', parts: [{ text: sys }] });
     contents.push({ role: 'model', parts: [{ text: '好的，我明白了。' }] });
@@ -581,25 +618,22 @@ ipcMain.handle('chat-send', async (_e, { message, image, sessionId }) => {
   for (const h of sess.messages.filter((m) => !m.error).slice(-CTX_CAP)) {
     contents.push({ role: h.role === 'user' ? 'user' : 'model', parts: [{ text: h.content }] });
   }
-  // 本轮用户消息：文字+可选图片（PS选区截图）；历史里的旧图不重发（控token）
+  // 本轮用户消息：文字 + 图片（v1.1.10：最多 4 张）；历史里的旧图不重发（控token）
   const userParts = [];
   const msgText = (message || '').trim();
   if (msgText) userParts.push({ text: msgText });
-  if (image) {
-    try {
-      const buf = fs.readFileSync(image);
-      const ext = path.extname(image).toLowerCase();
-      const mime = (ext === '.png') ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg');
-      userParts.push({ inlineData: { mimeType: mime, data: buf.toString('base64') } });
-    } catch (e) {}
-  }
+  for (const im of imgList) userParts.push({ inlineData: { mimeType: im.mime, data: im.data } });
   if (!userParts.length) return { ok: false, error: '消息不能为空' };
   contents.push({ role: 'user', parts: userParts });
 
   // 先把用户消息落进当前会话（失败也能在历史里看到）
   const uts = Date.now();
-  const userMsg = { id: newChatId('m'), role: 'user', content: msgText || '[图片]', ts: uts };
-  if (image) userMsg.img = image;
+  const userMsg = { id: newChatId('m'), role: 'user', content: msgText || (imgList.length > 1 ? '[图片×' + imgList.length + ']' : '[图片]'), ts: uts };
+  if (image) userMsg.img = image;   // 老路径（PS 选区文件）保留引用
+  if (imgList.length && !image) {
+    const thumbs = imgList.map((im) => ({ thumb: im.thumb, w: im.w, h: im.h, name: im.name })).filter((x) => x.thumb);
+    if (thumbs.length) userMsg.imgs = thumbs;   // 只存缩略图（几十 KB 级），不把整张 base64 塞进聊天记录
+  }
   if (isNew || !sess.title || sess.title === '新对话') {
     sess.title = cleanChatTitle(msgText ? msgText.slice(0, 18) : '图片对话');
     if (isNew) sess.ts = uts;
@@ -609,7 +643,8 @@ ipcMain.handle('chat-send', async (_e, { message, image, sessionId }) => {
   storeSave();
   try { if (ctx.broadcast) ctx.broadcast('chat-sessions-changed', { source: 'send', sessionId: sess.id, title: sess.title }); } catch {}
 
-  let r = await callLLM({ base, key, model, contents, image, protocol }, 120000);
+  // v1.1.11：插件内的 Agent 工具调用已彻底移除，这里只走普通对话 / 看图对话
+  let r = await callLLM({ base, key, model, contents, protocol }, 120000);
   if (!r.ok && r.status === 401) {
     const tip = siteChat
       ? '提示词站 AI 对话 Key 无效或已失效（HTTP 401），请在提示词站「模型服务配置」重新创建，并在本插件「对话设置 → 云景提示词站 · AI 对话」里更新 Key'
@@ -828,4 +863,23 @@ ipcMain.handle('chat-site-save', async (_e, p = {}) => {
     return { ok: true, destination: dest, message: '已保存到我的词库', data: r.data };
   }
   return { ok: true, destination: dest, message: '已提交社区审核，可在提示词站通知中心查看处理结果', data: r.data };
+});
+
+// 把本机图片（PS 选区临时文件等）转成压缩后的 dataURL（长边 ≤ maxEdge，JPEG 90），供对话附件用（v1.1.10）
+ipcMain.handle('image-to-dataurl', async (_e, { path: filePath, maxEdge } = {}) => {
+  try {
+    const { nativeImage } = require('electron');
+    if (!filePath) return { ok: false, error: '没有图片路径' };
+    const img = nativeImage.createFromPath(String(filePath));
+    if (img.isEmpty()) return { ok: false, error: '读不到这张图片' };
+    const size = img.getSize();
+    let im = img;
+    const me = Math.max(256, Math.min(4096, Number(maxEdge) || 2048));
+    if (Math.max(size.width, size.height) > me) {
+      const k = me / Math.max(size.width, size.height);
+      im = img.resize({ width: Math.max(1, Math.round(size.width * k)), height: Math.max(1, Math.round(size.height * k)), quality: 'best' });
+    }
+    const jpg = im.toJPEG(90);
+    return { ok: true, dataUrl: 'data:image/jpeg;base64,' + jpg.toString('base64'), w: size.width, h: size.height };
+  } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
 });

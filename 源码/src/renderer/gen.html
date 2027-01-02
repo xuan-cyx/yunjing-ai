@@ -26,17 +26,27 @@
   #card { --pad: max(20px, calc(14px * var(--zi, 1))); --logo: calc(max(34px, 26px * var(--zi, 1)) * var(--fit, 1)); }
   #body { flex: 1; display: flex; padding: var(--pad); }
   #btnRun {
+    position: relative;
     flex: 1;
     border-radius: 18px;
     background: var(--btn-bg); border: 1px solid var(--glass-border);
     color: var(--accent-text);
-    display: flex; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
     cursor: pointer;
-    transition: background 0.2s, transform 0.15s cubic-bezier(0.34,1.56,0.64,1);
+    transition: background 0.2s, border-color 0.2s, transform 0.15s cubic-bezier(0.34,1.56,0.64,1);
   }
-  #btnRun:hover { background: var(--accent-soft); }
+  #btnRun:hover { background: var(--accent-soft); border-color: var(--accent-border); }
   #btnRun:active { transform: scale(0.97); }
   #btnRun svg { width: var(--logo); height: var(--logo); }
+  #runMeta {
+    display: none;
+    padding: 2px 8px; border-radius: 999px;
+    background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text); font-size: 10.5px; font-weight: 600;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  #runMeta.on { display: inline-block; }
+  body.blindmode #runMeta { display: none !important; }
 </style>
 </head>
 <body>
@@ -46,6 +56,7 @@
   <div id="body">
     <button id="btnRun" title="跑当前发光模块的提示词">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+      <span id="runMeta"></span>
     </button>
   </div>
 </div>
@@ -77,6 +88,20 @@
     btnRunEl.addEventListener('pointerup', end);
     btnRunEl.addEventListener('pointercancel', end);
   });
+
+  function syncMeta(g) {
+    const el = $('runMeta');
+    if (!el || !g) return;
+    const n = Math.max(1, Math.min(100, Number(g.count) || 1));
+    const rc = Array.isArray(g.refs) ? g.refs.length : 0;
+    const parts = [];
+    if (n > 1) parts.push('×' + n);
+    if (rc > 0) parts.push('图 ' + rc);
+    el.textContent = parts.join(' · ');
+    el.classList.toggle('on', parts.length > 0);
+  }
+  window.yunjing.getConfig().then((c) => syncMeta(c && c.gen));
+  if (window.yunjing.onGenVars) window.yunjing.onGenVars(syncMeta);
 
   // 数量在AI生图卡里设（config.gen.count），此处只跑
   $('btnRun').addEventListener('click', async () => {

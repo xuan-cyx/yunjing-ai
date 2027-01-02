@@ -2,15 +2,179 @@
   {
     "id": "ai-gen",
     "icon": "🎨",
-    "label": "生图模式",
+    "label": "AI 生图",
+    "desc": "生图 · 提示词 · 参考图 · 批处理一体工作台",
     "file": "ai-gen.html",
     "width": 440,
+    "height": 600,
+    "ready": true,
+    "core": true,
+    "hubGroup": "core"
+  },
+  {
+    "id": "progress",
+    "icon": "📈",
+    "label": "生图进度",
+    "desc": "实时任务 · 历史画廊 · 一键贴回",
+    "file": "progress.html",
+    "width": 400,
     "height": 520,
     "ready": true,
-    "hubGroup": "create",
-    "companions": [
-      "prompt-box"
-    ]
+    "core": true,
+    "hubGroup": "core"
+  },
+  {
+    "id": "portrait",
+    "icon": "👤",
+    "label": "人像精修",
+    "desc": "本地离线美型肤质 · 蒙版回贴",
+    "file": "portrait.html",
+    "width": 1280,
+    "height": 820,
+    "ready": true,
+    "core": true,
+    "hubGroup": "core",
+    "modal": true
+  },
+  {
+    "id": "chat",
+    "icon": "💬",
+    "label": "AI 对话",
+    "desc": "截屏识图 · 反推词 · 修图问答",
+    "file": "chat.html",
+    "width": 820,
+    "height": 760,
+    "ready": true,
+    "core": true,
+    "hubGroup": "core"
+  },
+  {
+    "id": "prompts",
+    "icon": "📚",
+    "label": "提示词库",
+    "desc": "本地与云端词库 · 双向同步",
+    "file": "prompts.html",
+    "width": 400,
+    "height": 560,
+    "ready": true,
+    "core": true,
+    "hubGroup": "core"
+  },
+  {
+    "id": "settings",
+    "icon": "⚙️",
+    "label": "配置后台",
+    "desc": "渠道 · 账号 · 规则 · 外观 · 扩展",
+    "file": "settings.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "core": true,
+    "hubGroup": "core"
+  },
+  {
+    "id": "autofix",
+    "icon": "🛠️",
+    "label": "自动修图",
+    "desc": "双文件夹流水线批量修图并输出分层 PSD",
+    "file": "autofix.html",
+    "width": 420,
+    "height": 640,
+    "ready": true,
+    "pro": true,
+    "extension": true,
+    "hubGroup": "ext"
+  },
+  {
+    "id": "qpresets",
+    "icon": "⚡",
+    "label": "快捷预设",
+    "desc": "常用 PS 修图动作与自定义预设一键执行",
+    "file": "qpresets.html",
+    "width": 300,
+    "height": 460,
+    "ready": true,
+    "pro": true,
+    "extension": true,
+    "hubGroup": "ext"
+  },
+  {
+    "id": "relight",
+    "icon": "💡",
+    "label": "打光",
+    "desc": "AI 灯光层生成与柔光置入合成",
+    "file": "relight.html",
+    "width": 380,
+    "height": 600,
+    "ready": true,
+    "pro": true,
+    "extension": true,
+    "hubGroup": "ext"
+  },
+  {
+    "id": "glow",
+    "icon": "🌟",
+    "label": "辉光",
+    "desc": "本地实时辉光预览与黑底辉光层贴回",
+    "file": "glow.html",
+    "width": 720,
+    "height": 600,
+    "ready": true,
+    "pro": true,
+    "extension": true,
+    "hubGroup": "ext"
+  },
+  {
+    "id": "fx",
+    "icon": "✨",
+    "label": "特效",
+    "desc": "氛围粒子与风格化特效叠加生成",
+    "file": "fx.html",
+    "width": 380,
+    "height": 520,
+    "ready": true,
+    "pro": true,
+    "extension": true,
+    "hubGroup": "ext"
+  },
+  {
+    "id": "composite",
+    "icon": "🧩",
+    "label": "半合成",
+    "desc": "多元素图层半合成辅助工作流",
+    "file": "composite.html",
+    "width": 380,
+    "height": 520,
+    "ready": true,
+    "pro": true,
+    "extension": true,
+    "hubGroup": "ext"
+  },
+  {
+    "id": "forge",
+    "icon": "🔨",
+    "label": "Forge",
+    "desc": "连接本地 SD WebUI Forge 跑图与预设管理",
+    "file": "forge.html",
+    "width": 400,
+    "height": 640,
+    "ready": true,
+    "pro": true,
+    "extension": true,
+    "hubGroup": "ext"
+  },
+  {
+    "id": "comfy",
+    "icon": "🔗",
+    "label": "ComfyUI",
+    "desc": "连接本地 ComfyUI 原生工作流批量出图",
+    "file": "comfy.html",
+    "width": 400,
+    "height": 600,
+    "ready": true,
+    "pro": true,
+    "extension": true,
+    "hubGroup": "ext"
   },
   {
     "id": "prompt-box",
@@ -20,7 +184,8 @@
     "width": 380,
     "height": 250,
     "ready": true,
-    "hubGroup": "create"
+    "hidden": true,
+    "legacyFragment": true
   },
   {
     "id": "refs",
@@ -28,9 +193,10 @@
     "label": "参考图",
     "file": "refs.html",
     "width": 380,
-    "height": 132,
+    "height": 168,
     "ready": true,
-    "hubGroup": "create"
+    "hidden": true,
+    "legacyFragment": true
   },
   {
     "id": "gen",
@@ -40,58 +206,8 @@
     "width": 240,
     "height": 220,
     "ready": true,
-    "hubGroup": "create"
-  },
-  {
-    "id": "portrait",
-    "icon": "👤",
-    "label": "人像精修",
-    "file": "portrait.html",
-    "width": 1280,
-    "height": 820,
-    "ready": true,
-    "hubGroup": "retouch",
-    "modal": true
-  },
-  {
-    "id": "autofix",
-    "icon": "🛠️",
-    "label": "自动修图",
-    "file": "autofix.html",
-    "width": 420,
-    "height": 640,
-    "ready": true,
-    "hubGroup": "retouch"
-  },
-  {
-    "id": "colorcal",
-    "icon": "🎛️",
-    "label": "校色",
-    "file": "colorcal.html",
-    "width": 380,
-    "height": 330,
-    "ready": true,
-    "hubGroup": "retouch"
-  },
-  {
-    "id": "align",
-    "icon": "🎯",
-    "label": "对齐",
-    "file": "align.html",
-    "width": 240,
-    "height": 220,
-    "ready": true,
-    "hubGroup": "retouch"
-  },
-  {
-    "id": "progress",
-    "icon": "📈",
-    "label": "生图进度",
-    "file": "progress.html",
-    "width": 400,
-    "height": 520,
-    "ready": true,
-    "hubGroup": "flow"
+    "hidden": true,
+    "legacyFragment": true
   },
   {
     "id": "batchall",
@@ -101,7 +217,8 @@
     "width": 320,
     "height": 210,
     "ready": true,
-    "hubGroup": "flow"
+    "hidden": true,
+    "legacyFragment": true
   },
   {
     "id": "anti",
@@ -111,7 +228,30 @@
     "width": 380,
     "height": 330,
     "ready": true,
-    "hubGroup": "flow"
+    "hidden": true,
+    "legacyFragment": true
+  },
+  {
+    "id": "align",
+    "icon": "🎯",
+    "label": "对齐",
+    "file": "align.html",
+    "width": 240,
+    "height": 220,
+    "ready": true,
+    "hidden": true,
+    "legacyFragment": true
+  },
+  {
+    "id": "colorcal",
+    "icon": "🎛️",
+    "label": "校色",
+    "file": "colorcal.html",
+    "width": 380,
+    "height": 330,
+    "ready": true,
+    "hidden": true,
+    "legacyFragment": true
   },
   {
     "id": "lock",
@@ -121,116 +261,8 @@
     "width": 320,
     "height": 200,
     "ready": true,
-    "hubGroup": "flow"
-  },
-  {
-    "id": "prompts",
-    "icon": "📚",
-    "label": "提示词库",
-    "file": "prompts.html",
-    "width": 400,
-    "height": 560,
-    "ready": true,
-    "hubGroup": "tools",
-    "companions": [
-      "fav"
-    ]
-  },
-  {
-    "id": "qpresets",
-    "icon": "⚡",
-    "label": "快捷预设",
-    "file": "qpresets.html",
-    "width": 300,
-    "height": 460,
-    "ready": true,
-    "hubGroup": "tools"
-  },
-  {
-    "id": "chat",
-    "icon": "💬",
-    "label": "AI对话",
-    "file": "chat.html",
-    "width": 820,
-    "height": 760,
-    "ready": true,
-    "hubGroup": "tools"
-  },
-  {
-    "id": "settings",
-    "icon": "⚙️",
-    "label": "设置",
-    "file": "settings.html",
-    "width": 360,
-    "height": 520,
-    "ready": true,
-    "hubGroup": "tools"
-  },
-  {
-    "id": "fx",
-    "icon": "✨",
-    "label": "特效",
-    "file": "fx.html",
-    "width": 380,
-    "height": 520,
-    "ready": true,
-    "pro": true,
-    "hubGroup": "pro_fx"
-  },
-  {
-    "id": "relight",
-    "icon": "💡",
-    "label": "打光",
-    "file": "relight.html",
-    "width": 380,
-    "height": 600,
-    "ready": true,
-    "pro": true,
-    "hubGroup": "pro_fx"
-  },
-  {
-    "id": "glow",
-    "icon": "🌟",
-    "label": "辉光",
-    "file": "glow.html",
-    "width": 720,
-    "height": 600,
-    "ready": true,
-    "pro": true,
-    "hubGroup": "pro_fx"
-  },
-  {
-    "id": "composite",
-    "icon": "🧩",
-    "label": "半合成",
-    "file": "composite.html",
-    "width": 380,
-    "height": 520,
-    "ready": true,
-    "pro": true,
-    "hubGroup": "pro_fx"
-  },
-  {
-    "id": "forge",
-    "icon": "🔨",
-    "label": "Forge",
-    "file": "forge.html",
-    "width": 400,
-    "height": 640,
-    "ready": true,
-    "pro": true,
-    "hubGroup": "pro_adv"
-  },
-  {
-    "id": "comfy",
-    "icon": "🧩",
-    "label": "ComfyUI",
-    "file": "comfy.html",
-    "width": 400,
-    "height": 600,
-    "ready": true,
-    "pro": true,
-    "hubGroup": "pro_adv"
+    "hidden": true,
+    "legacyFragment": true
   },
   {
     "id": "logs",
@@ -240,8 +272,8 @@
     "width": 420,
     "height": 460,
     "ready": true,
-    "pro": true,
-    "hubGroup": "pro_adv"
+    "hidden": true,
+    "legacyFragment": true
   },
   {
     "id": "layout",
@@ -251,8 +283,8 @@
     "width": 280,
     "height": 240,
     "ready": true,
-    "pro": true,
-    "hubGroup": "pro_adv"
+    "hidden": true,
+    "legacyFragment": true
   },
   {
     "id": "statement",
@@ -262,7 +294,8 @@
     "width": 390,
     "height": 560,
     "ready": true,
-    "hubHeader": true
+    "hidden": true,
+    "legacyFragment": true
   },
   {
     "id": "fav",
@@ -272,6 +305,7 @@
     "width": 300,
     "height": 420,
     "ready": true,
-    "hidden": true
+    "hidden": true,
+    "legacyFragment": true
   }
 ]
