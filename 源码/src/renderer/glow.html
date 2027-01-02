@@ -29,19 +29,36 @@
   #stage.cmp #cmpTag { display: block; }
 
   #actions { display: flex; gap: 8px; flex: 0 0 auto; }
-  .abtn { flex: 1 1 0; min-width: 0; height: 40px; border-radius: 12px; border: 1px solid var(--inset-border); background: var(--btn-bg); color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; transition: background 0.15s, opacity 0.15s; }
-  .abtn:hover { background: var(--btn-bg-hover); }
+  .abtn {
+    flex: 1 1 0; min-width: 0; height: 38px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.055);
+    color: #fff; font-size: 12px; font-weight: 500;
+    display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.12s, opacity 0.15s;
+  }
+  .abtn:hover { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.20); }
   .abtn:active { transform: scale(0.97); }
-  .abtn svg { width: 16px; height: 16px; }
-  .abtn.acc { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
-  .abtn.acc:hover { background: var(--accent); color: #fff; }
+  .abtn svg { width: 15px; height: 15px; }
+  .abtn.acc {
+    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 76%, #141824));
+    border: none; color: #fff; font-weight: 600;
+    box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  .abtn.acc:hover { filter: brightness(1.08); }
   .abtn[disabled] { opacity: 0.4; pointer-events: none; }
   .abtn.busy { opacity: 0.6; pointer-events: none; }
 
-  #ctrl { flex: 0 0 232px; width: 232px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
-  #ctrl::-webkit-scrollbar { width: 0; }
-  .grp { border-radius: 12px; background: var(--inset-bg); border: 1px solid var(--inset-border); padding: 8px 10px 6px; display: flex; flex-direction: column; gap: 4px; }
-  .grp .gt { font-size: 10px; letter-spacing: 1px; color: var(--accent-text); font-weight: 700; margin-bottom: 2px; display: flex; align-items: center; }
+  #ctrl { flex: 0 0 236px; width: 236px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+  #ctrl::-webkit-scrollbar { width: 4px; }
+  .grp {
+    border-radius: 13px; background: rgba(255,255,255,0.038);
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 9px 11px 8px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .grp .gt {
+    font-size: 10.5px; letter-spacing: 0.3px; color: var(--accent-text); font-weight: 600;
+    margin-bottom: 2px; display: flex; align-items: center; gap: 6px;
+  }
   .grp .gt .sp { flex: 1; }
   .srow { display: flex; flex-direction: column; gap: 1px; }
   .srow .lab { display: flex; align-items: center; font-size: 10.5px; color: var(--text); cursor: default; }

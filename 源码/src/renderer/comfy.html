@@ -20,8 +20,15 @@
   #ver { font-size: 9px; color: var(--text-dim); max-width: 90px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #top { flex: 0 0 auto; padding: 2px 14px 8px; display: flex; flex-direction: column; gap: 8px; }
   #wfRow { display: flex; align-items: center; gap: 6px; }
-  #wfTrig { flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--inset-border); border-radius: 10px; background: var(--inset-bg); cursor: pointer; font-size: 12px; color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 8px; }
-  #wfTrig:hover { border-color: var(--accent-border); }
+  #wfTrig {
+    flex: 1; min-width: 0; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(255,255,255,0.10); border-radius: 10px;
+    background: rgba(255,255,255,0.045); cursor: pointer;
+    font-size: 12px; font-weight: 500; color: var(--text);
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 10px;
+  }
+  #wfTrig:hover { border-color: var(--accent-border); background: rgba(255,255,255,0.075); }
   #wfList { display: none; position: absolute; z-index: 40; left: 14px; right: 14px; top: 84px; bottom: 10px; overflow-y: auto; background: rgba(24, 26, 34, 0.98); border: 1px solid var(--accent-border); border-radius: 12px; padding: 4px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55); }
   #wfList.on { display: block; }
   .fp-item { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 11.5px; color: var(--text); }
@@ -72,8 +79,15 @@
   #ringSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; display: none; }
   #ringSvg.on { display: block; }
   #ringRect { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 6px var(--accent)); transition: stroke-dasharray 0.35s linear; }
-  #btnRun { margin-left: auto; width: 52px; height: 52px; border-radius: 16px; flex: none; background: var(--btn-bg); border: 1px solid var(--glass-border); color: var(--accent-text); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s, transform 0.15s cubic-bezier(0.34,1.56,0.64,1); }
-  #btnRun:hover { background: var(--accent-soft); }
+  #btnRun {
+    margin-left: auto; width: 46px; height: 46px; border-radius: 14px; flex: none;
+    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 76%, #141824));
+    border: none; color: #fff;
+    box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--accent) 52%, transparent);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: filter 0.15s, transform 0.15s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  #btnRun:hover { filter: brightness(1.08); }
   #btnRun:active { transform: scale(0.97); }
   #btnRun svg { width: 20px; height: 20px; }
   #btnRun.off { border-color: var(--err); color: #fff; }

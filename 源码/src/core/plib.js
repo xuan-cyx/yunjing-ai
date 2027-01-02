@@ -21,66 +21,84 @@ const isFactoryId = (id) => /^factory_/.test(String(id || ''));
 function seedFactoryPrompts(lib) {
   try {
     const dir = path.join(ctx.SRC, 'factory_prompts');
-    if (!fs.existsSync(dir)) return;
-    for (const f of fs.readdirSync(dir)) {
-      if (!f.endsWith('.json')) continue;
-      try {
-        const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-        const name = j.name || j.title;
-        const text = j.text || j.content;
-        if (!name || !text) continue;
-        const grp = (j.group && lib.groups.find((g) => g.id === j.group)) ? j.group : 'other';
-        const pid = 'factory_' + (j.id || name);
-        // 回收站墓碑（0904）：用户删过的工厂词条不再复活；设置卡「恢复系统提示词」清墓碑后照常补种
-        if ((lib.trash || []).some((t) => t.id === pid)) continue;
-        const ex = lib.prompts.find((x) => x.id === pid);
-        if (ex) { ex.name = name; ex.text = text; ex.group = grp; continue; }
-        // 同正文的非工厂词条已在（搬运/手建的副本）=内容已存在，不补种（0909）
-        const nt = normText(text);
-        if (lib.prompts.some((x) => !isFactoryId(x.id) && normText(x.text) === nt)) continue;
-        lib.prompts.push({ id: pid, name, text, group: grp, fav: false, ts: Date.now() });
-      } catch (e) {
-        try { fs.appendFileSync(ctx.glassLogPath(), new Date().toISOString() + ' [plib] 工厂词条解析失败 ' + f + ': ' + (e && e.message) + '\n'); } catch {}
+    const validFactoryIds = new Set();
+    let changed = false;
+    if (fs.existsSync(dir)) {
+      for (const f of fs.readdirSync(dir)) {
+        if (!f.endsWith('.json')) continue;
+        try {
+          const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+          const name = j.name || j.title;
+          const text = j.text || j.content;
+          if (!name || !text) continue;
+          const grp = (j.group && lib.groups.find((g) => g.id === j.group)) ? j.group : 'other';
+          const pid = 'factory_' + (j.id || name);
+          validFactoryIds.add(pid);
+          // 回收站墓碑：用户删过的工厂词条不再复活；「恢复内置基础词条」清墓碑后照常补种
+          if ((lib.trash || []).some((t) => t.id === pid)) continue;
+          const ex = lib.prompts.find((x) => x.id === pid);
+          if (ex) {
+            if (ex.name !== name || ex.text !== text || ex.group !== grp) { ex.name = name; ex.text = text; ex.group = grp; changed = true; }
+            continue;
+          }
+          // 同正文的非工厂词条已在 = 内容已存在，不补种
+          const nt = normText(text);
+          if (lib.prompts.some((x) => !isFactoryId(x.id) && normText(x.text) === nt)) continue;
+          lib.prompts.push({ id: pid, name, text, group: grp, fav: false, ts: Date.now() });
+          changed = true;
+        } catch (e) {
+          try { fs.appendFileSync(ctx.glassLogPath(), new Date().toISOString() + ' [plib] 工厂词条解析失败 ' + f + ': ' + (e && e.message) + '\n'); } catch {}
+        }
       }
     }
-    // 已中招的库一次性清理（0909）：搬运来的副本（带 batch）与某条工厂词条正文相同 → 去副本
-    const facTexts = new Set(lib.prompts.filter((p) => isFactoryId(p.id)).map((p) => normText(p.text)));
-    const before = lib.prompts.length;
-    lib.prompts = lib.prompts.filter((p) => !(p.batch && !isFactoryId(p.id) && facTexts.has(normText(p.text))));
-    const removed = before - lib.prompts.length;
-    if (removed) { try { fs.appendFileSync(ctx.glassLogPath(), new Date().toISOString() + ' [plib] 清理与内置词条同文本的搬运副本 ' + removed + ' 条\n'); } catch {} }
-    // 老库遗留的「内置」分组：词条已归语义组，空壳清掉
-    const fac = lib.groups.find((g) => g.id === 'factory');
-    if (fac && !lib.prompts.some((p) => p.group === 'factory')) {
-      lib.groups = lib.groups.filter((g) => g.id !== 'factory');
+    // 平滑清理已下架的旧内置词条（100% 保留用户自建词条与云端词条）
+    const beforeP = lib.prompts.length;
+    lib.prompts = lib.prompts.filter((p) => !isFactoryId(p.id) || validFactoryIds.has(String(p.id || '')));
+    const pruned = beforeP - lib.prompts.length;
+    if (pruned) {
+      changed = true;
+      try { fs.appendFileSync(ctx.glassLogPath(), new Date().toISOString() + ' [plib] 清理已精简下架的旧内置词条 ' + pruned + ' 条\n'); } catch {}
     }
+    if (Array.isArray(lib.trash)) {
+      const beforeT = lib.trash.length;
+      lib.trash = lib.trash.filter((t) => !isFactoryId(t && t.id) || validFactoryIds.has(String(t.id || '')));
+      if (lib.trash.length !== beforeT) changed = true;
+    }
+    // 清理无任何词条挂靠的旧空分组（有用户词条的分组照常保留）
+    const retiredEmpty = new Set(['factory', 'body', 'upper', 'lower', 'prop', 'hair', 'cloth', 'gfx']);
+    const beforeG = lib.groups.length;
+    lib.groups = lib.groups.filter((g) => !(retiredEmpty.has(g.id) && !lib.prompts.some((p) => p.group === g.id)));
+    if (lib.groups.length !== beforeG) changed = true;
+    if (changed) plibSave();
   } catch (e) {}
 }
 
-// 内置默认分组（logo版提示词库）：一次性种入，此后用户可自由改名/换图标/删除
+// 内置基础分组（精简为 5 个基础语义分组）：一次性种入，此后用户可自由改名/换图标/删除
 // icon为PLIB_ICONS的key（渲染端解析，缺省回退tag图标）；Forge组用专属F标
 const DEF_GROUPS = [
-  ['hair', '头发'], ['face', '面部'], ['body', '全身'], ['upper', '上半身'], ['lower', '下半身'],
-  ['cloth', '服饰'], ['prop', '道具'], ['scene', '场照'], ['bg', '背景'], ['gfx', '特效'], ['other', '其他'],
-  ['forge', 'Forge'],
+  ['face', '面部'], ['scene', '场景'], ['bg', '背景'], ['other', '其他'], ['forge', 'Forge'],
 ];
 function seedDefaultGroups(lib) {
-  // F→Forge更名（老库一次性），不吃seed标志
-  const fg = lib.groups.find((g) => g.id === 'forge');
-  if (fg && fg.name === 'F') { fg.name = 'Forge'; if (!fg.icon) fg.icon = 'forgeF'; plibSave(); }
-  if (lib.defGroupsV1) return;
-  // 默认分组插到最前（老分组/内置组靠后），网格里第一眼看到的是语义分组
+  // 旧分组名称温和刷新（仅当仍是默认旧名时更新，尊重用户自定义改名）
+  const renameMap = { hair: ['头发', '发丝'], scene: ['场照', '场景'], gfx: ['特效', '光影特效'] };
+  for (const g of lib.groups) {
+    if (g.id === 'forge' && g.name === 'F') { g.name = 'Forge'; if (!g.icon) g.icon = 'forgeF'; plibSave(); }
+    const rm = renameMap[g.id];
+    if (rm && g.name === rm[0]) { g.name = rm[1]; plibSave(); }
+  }
+  if (lib.defGroupsV3) return;
   const add = [];
   for (const [id, name] of DEF_GROUPS) {
     if (!lib.groups.find((g) => g.id === id)) add.push({ id, name, icon: id === 'forge' ? 'forgeF' : id });
   }
-  lib.groups = add.concat(lib.groups);
-  // 老「默认」组若还是空的就撤掉——被11个语义分组取代；有内容则保留不动
+  if (add.length) lib.groups = add.concat(lib.groups);
   const dg = lib.groups.find((g) => g.id === 'default');
   if (dg && !lib.prompts.some((p) => p.group === 'default')) {
     lib.groups = lib.groups.filter((g) => g.id !== 'default');
   }
   lib.defGroupsV1 = true;
+  lib.defGroupsV2 = true;
+  lib.defGroupsV3 = true;
   plibSave();
 }
 

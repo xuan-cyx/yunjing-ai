@@ -79,22 +79,24 @@
   #gallery.on { display: block; }
   .gal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
   .gal-card {
-    position: relative; display: flex; flex-direction: column; gap: 4px;
-    padding: 5px; border-radius: 11px;
-    background: var(--inset-bg); border: 1px solid var(--inset-border);
+    position: relative; display: flex; flex-direction: column; gap: 5px;
+    padding: 6px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
     cursor: pointer; min-width: 0;
+    transition: border-color .15s ease, transform .12s ease, background .15s ease;
   }
-  .gal-card:hover { border-color: var(--accent-border); }
-  .gal-thumb-wrap { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.2); }
+  .gal-card:hover { border-color: var(--accent-border); background: rgba(255, 255, 255, 0.065); transform: translateY(-1px); }
+  .gal-thumb-wrap { position: relative; aspect-ratio: 1; border-radius: 9px; overflow: hidden; background: rgba(0,0,0,0.28); }
   .gal-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .gal-card.placed .gal-thumb { opacity: 0.55; }
+  .gal-card.placed .gal-thumb { opacity: 0.58; }
   .gal-meta { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0; }
   .gal-time { font-size: 9.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .gal-pick {
-    height: 18px; padding: 0 5px; border: none; border-radius: 5px;
-    background: var(--btn-bg); color: var(--text); font-size: 9.5px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    height: 19px; padding: 0 6px; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;
+    background: var(--btn-bg); color: var(--text); font-size: 9.5px; font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    transition: background .14s, border-color .14s, color .14s;
   }
-  .gal-pick:hover { background: var(--accent-soft); color: var(--accent-text); }
+  .gal-pick:hover { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
 
   /* ---------- 一批 = 一个气泡组 ---------- */
   .gitem {

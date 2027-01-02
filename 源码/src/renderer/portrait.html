@@ -833,11 +833,21 @@
 
   /* ===== Progressive Responsive Breakpoints (Strict >= 11.5px text floor!) ===== */
   @media (max-width: 1560px) { .hide-lg { display: none !important; } }
+  @media (max-width: 1520px) {
+    #topbar { gap: 5px; padding: 0 8px 0 10px; }
+    #topbar .brand { font-size: 13px; gap: 6px; }
+    #topbar .btn { padding: 0 8px; font-size: 12px; gap: 4px; }
+    #topbar .pill { padding: 0 7px; font-size: 11px; gap: 4px; }
+    #topbar .seg button { padding: 0 8px; font-size: 11.5px; }
+    .t-sep { margin: 0 1px; }
+    .win-ctrls { flex-shrink: 0; padding-left: 5px; margin-left: 2px; gap: 2px; }
+    .win-btn { width: 26px; height: 26px; }
+  }
   @media (max-width: 1320px) {
     .hide-md { display: none !important; }
-    #topbar { gap: 5px; padding: 0 8px 0 10px; }
-    #topbar .btn { padding: 0 8px; font-size: 12px; gap: 4px; }
-    #topbar .brand { font-size: 13.5px; gap: 6px; }
+    #topbar { gap: 4px; padding: 0 7px 0 9px; }
+    #topbar .btn { padding: 0 7px; font-size: 11.5px; gap: 4px; }
+    #topbar .brand { font-size: 13px; gap: 5px; }
     #inspector { flex: 0 0 324px; }
   }
   @media (max-width: 1160px) {
@@ -891,7 +901,7 @@
     <div class="brand">
       <img src="../yunjing-mark.png" alt="云景" />
       <span>云景 · 人像精修</span>
-      <span class="ver-badge">v2.0.1</span>
+      <span class="ver-badge">v2.1.0</span>
     </div>
     <span id="psStatusPill" class="pill off"><span class="dot"></span>PS 未连接</span>
     <span id="enginePill" class="pill hide-md" title="本地离线模型状态"><span class="dot"></span>模型准备中</span>

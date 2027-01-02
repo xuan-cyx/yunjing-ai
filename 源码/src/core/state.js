@@ -16,13 +16,13 @@ const modById = Object.fromEntries(MODULES.map((m) => [m.id, m]));
 // ---------- 配置（默认值；loadConfig原地覆写，对象引用永不变） ----------
 const config = {
   ballPos: null,
+  islandPos: null,
   hubPos: null,
   hubOpen: false,
   cards: {},                       // id -> {x, y, open}
-  // style=底板风格(classic/frost/gradient/sharp)；uiMode=修图模式(novice新手/blind盲人极简)；
-  // ballMiddle=小球中键动作(layout循环切布局/gather收纳释放/hub开关控制台/pass锁定开关；左键固定收纳释放)
-  // bgFile=背景图片/视频绝对路径(空=无)，bgOpacity=背景媒体不透明度
-  ui: { theme: 'dark', blur: 36, tint: 0.32, accent: '#ff7a59', style: 'classic', uiMode: 'novice', ballMiddle: 'layout', bgFile: '', bgOpacity: 0.6, psOnlyTop: true, psDialogTop: true, enabledExtensions: [] },   // psOnlyTop: 卡牌只浮在PS之上（0909 晚改默认开：默认关时用户不知有此功能，照样反馈"挡浏览器"）；psDialogTop: PS 弹窗/浮动面板压在卡牌上（0910）
+  // style=底板风格(classic/frost/gradient/sharp/glacier/leica)；uiMode=修图模式(novice新手/blind极简)；
+  // ballMiddle=小球中键动作(layout/gather/hub/pass/snip)；cardRadius=卡片圆角(6..28)；borderGlow=边缘微光(0..100)
+  ui: { theme: 'dark', blur: 36, tint: 0.32, accent: '#38bdf8', style: 'glacier', uiMode: 'novice', ballMiddle: 'layout', cardRadius: 20, borderGlow: 55, showIsland: true, showBall: true, bgFile: '', bgOpacity: 0.6, psOnlyTop: true, psDialogTop: true, enabledExtensions: [] },
   api: { base: 'https://api.momoapi.icu', key: '', model: '', models: [] },   // 旧结构，迁移后作为momo镜像保留
   provider: 'aji',
   providers: {
@@ -669,6 +669,7 @@ ipcMain.handle('set-config', (e, patch) => {
     ctx.broadcast('ui-vars', config.ui);   // 界面参数实时应用到所有窗口
     if (ctx.applyAllUiZoom) { try { ctx.applyAllUiZoom(); } catch (e) {} }   // 界面字号=全卡统一 Electron zoom，字和控件一起缩放
     if ((patch.ui.psOnlyTop !== undefined || patch.ui.psDialogTop !== undefined) && ctx.fgwatchSync) { try { ctx.fgwatchSync(); } catch (e) {} }   // 「只浮在PS之上」/「弹窗优先」开关即时生效
+    if ((patch.ui.showIsland !== undefined || patch.ui.showBall !== undefined) && ctx.applyDockVisibility) { try { ctx.applyDockVisibility(); } catch (e) {} }
   }
   if (patch.gen) ctx.broadcast('gen-vars', config.gen);   // 提示词等跨卡片同步
   if (patch.provider && config.providers[patch.provider]) {

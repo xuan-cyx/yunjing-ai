@@ -47,6 +47,9 @@
     transition: background 0.16s, border-color 0.16s, color 0.16s;
   }
   .hbtn:hover { background: var(--btn-bg-hover); border-color: rgba(255, 255, 255, 0.22); color: #fff; }
+  .hbtn.on { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  #btnStatement { position: relative; }
+  #btnStatement.has-update::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
   #btnClose { padding: 0; width: 26px; font-size: 15px; }
 
   /* 精简快捷条：2 个最高频直达入口 */
@@ -185,6 +188,7 @@
   <div id="head">
     <span class="title"><span class="yj-logo-chip"><img src="../yunjing-mark.png" alt="云景"></span><span>云景 AI</span></span>
     <div class="sp"></div>
+    <button class="hbtn" id="btnStatement" type="button" title="打开云景 AI 说明、快捷键与开源许可">说明</button>
     <button class="hbtn" id="btnTidy" type="button" title="一键整理已打开卡片">整理</button>
     <button class="hbtn" id="btnHideAll" type="button" title="一键收起所有卡片">收起</button>
     <button class="hbtn" id="btnClose" type="button" title="收起控制台">×</button>
@@ -224,6 +228,7 @@
   }
 
   $('btnClose').addEventListener('click', () => window.yunjing.closeSelf());
+  $('btnStatement').addEventListener('click', () => window.yunjing.openCard('statement'));
   $('btnTidy').addEventListener('click', async () => {
     const r = await window.yunjing.tidyWorkbench();
     if (r && !r.ok && r.error) showTip(r.error);
@@ -306,6 +311,7 @@
     function applyStates(st) {
       if (!st) return;
       for (const id in cardEls) cardEls[id].classList.toggle('open', !!st[id]);
+      if ($('btnStatement')) $('btnStatement').classList.toggle('on', !!st.statement);
     }
     window.yunjing.getCardStates().then(applyStates);
     if (window.yunjing.onCardStates) window.yunjing.onCardStates(applyStates);
@@ -321,7 +327,9 @@
       window.yunjing.onGenVars((g) => { if (g && cardEls['ai-gen']) cardEls['ai-gen'].classList.toggle('batch-live', g.batchAll === '1'); });
     }
     function applyUpdateDot(st) {
-      if (cardEls.settings) cardEls.settings.classList.toggle('has-update', !!(st && st.hasUpdate));
+      const has = !!(st && st.hasUpdate);
+      if (cardEls.settings) cardEls.settings.classList.toggle('has-update', has);
+      if ($('btnStatement')) $('btnStatement').classList.toggle('has-update', has);
     }
     if (window.yunjing.appUpdateState) window.yunjing.appUpdateState().then(applyUpdateDot).catch(() => {});
     if (window.yunjing.onUpdateState) window.yunjing.onUpdateState(applyUpdateDot);

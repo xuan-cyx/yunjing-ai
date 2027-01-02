@@ -161,6 +161,22 @@
   }
   .kbdDesc { font-size: 10px; color: var(--text-dim); min-width: 0; flex: 1; line-height: 1.4; }
 
+  /* 参考借鉴与致谢列表 */
+  .refList { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+  .refItem {
+    padding: 7px 9px; border-radius: 10px;
+    background: var(--inset-bg); border: 1px solid var(--inset-border);
+    min-width: 0;
+  }
+  .refName {
+    font-size: 10.7px; font-weight: 700; color: var(--accent-text);
+    margin-bottom: 2px; line-height: 1.35;
+  }
+  .refName .refRole {
+    font-weight: 500; font-size: 9.6px; color: var(--text-dim); margin-left: 5px;
+  }
+  .refDesc { font-size: 9.9px; line-height: 1.5; color: var(--text-dim); }
+
   /* 编号声明条目 */
   .defList { display: flex; flex-direction: column; gap: 6px; }
   .defItem { display: flex; align-items: flex-start; gap: 7px; font-size: 10.7px; line-height: 1.62; }
@@ -227,7 +243,7 @@
     <button class="navPill active" data-target="secAbout">核心能力</button>
     <button class="navPill" data-target="secKeys">快捷键</button>
     <button class="navPill" data-target="secLinks">入口反馈</button>
-    <button class="navPill" data-target="secThanks">致谢致歉</button>
+    <button class="navPill" data-target="secThanks">参考致谢</button>
     <button class="navPill" data-target="secLicense">免责许可</button>
   </div>
   <div id="body" data-nodrag>
@@ -236,38 +252,38 @@
         <span class="heroMark"><img src="../yunjing-mark.png" alt="云景AI插件"></span>
         <div class="heroTxt">
           <div class="heroTitle">云景 AI 插件</div>
-          <div class="heroSub">YUNJING AI PLUGIN · v2.0.1</div>
+          <div class="heroSub">YUNJING AI PLUGIN · v2.1.0</div>
           <div class="tags">
             <span class="tag">MIT-NC 非商用开源</span>
-            <span class="tag soft">基于橙AIper魔改</span>
+        <span class="tag soft">Yunjing Studio</span>
           </div>
         </div>
       </div>
 
       <section class="sec" id="secAbout">
-        <h4>关于这一版 · v2.0.1</h4>
-        <p><span class="hl">云景AI插件</span>由<span class="hl">云景工作室</span>基于原插件<span class="hl">橙AIper</span>魔改，专为云景系列工作流适配。原版<span class="hl">橙AIper</span>由<span class="hl">橙子是oranG（橙子）</span>开发并完全开源免费；本魔改版同样<span class="hl">完全开源、免费、非商用（MIT-NC）</span>。如遇收费、倒卖、付费入群，请及时举报——原版的功劳与光芒永远属于橙子。</p>
+        <h4>核心能力 · v2.1.0</h4>
+        <p><span class="hl">云景 AI 插件</span>面向摄影摄像与后期修图工作流设计，与云景官网、云景提示词站深度互通。本项目遵循 <span class="hl">MIT-NC（非商用）</span> 开源许可，完全免费开放；基于早期开源插件 <span class="hl">橙AIper</span> 二次重构演进，原作者的贡献与开源精神值得长期尊重。</p>
         <div class="featGrid">
           <div class="featCard">
+            <div class="featTitle">一体化 AI 生图</div>
+            <div class="featDesc">融合参数胶囊、提示词编辑与历史记录、多图参考（PS 选区 / 框选截屏 / 剪贴板粘贴 / 拖拽），以及批处理与校色对齐。</div>
+          </div>
+          <div class="featCard">
             <div class="featTitle">本地人像精修</div>
-            <div class="featDesc">支持多人合照分人角色预设（女/男/童）与单脸同步，预设支持 JSON 导入/导出，回贴独立智能对象+羽化蒙版；v1.1.11 重做质感磨皮算法，美体滑杆/预设/小头全生效，手动液化更流畅；v1.1.11 识脸支持小脸补扫与横躺照片兜底，读图改异步不卡界面；v1.1.11 压低预览分辨率与纹理上限、分屏拖动改逐帧、批量识别释放结果内存，修复识别中途崩溃与对比/精修卡顿；v1.1.11 打开工作台自动弹出「选择 PS 文档」勾选窗（默认只勾当前文档，可多选/全选）。</div>
+            <div class="featDesc">纯本地离线 GPU/CPU 算力，支持脸型、五官、肤质细节、皮肤肤色（严格护背景零偏色）与美体联动，无损智能对象回贴 PS。</div>
           </div>
           <div class="featCard">
-            <div class="featTitle">批处理与画廊</div>
-            <div class="featDesc">批处理支持逐图色卡校准；生图进度卡新增历史成图画廊（筛选/搜词/取词/右键大图）。</div>
+            <div class="featTitle">云景账号与同步</div>
+            <div class="featDesc">本地与云端提示词库融合并双向同步；AI 对话支持多图识图、提示词反推、一键贴回生成与云端会话同步。</div>
           </div>
           <div class="featCard">
-            <div class="featTitle">云景账号与对话</div>
-            <div class="featDesc">统一融合提示词库与官方双向同步；AI 对话支持重试、换模型重试、一键存本地及全局统一字号。</div>
-          </div>
-          <div class="featCard">
-            <div class="featTitle">在线更新与精简</div>
-            <div class="featDesc">官网直链优先（已预留）+ GitHub 自动兜底（含下载校验、运行中检测、退出覆盖清冗余），清理退役冗余文件。</div>
+            <div class="featTitle">配置后台与更新</div>
+            <div class="featDesc">双栏集中管理生图/对话渠道、缓存、选区规则、外观主题与 8 个按需扩展模块；内置校验与自动更新管线。</div>
           </div>
         </div>
         <div id="updBox" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <span id="updInfo" style="flex:1;min-width:120px;font-size:11px;color:var(--text-dim)">当前 v2.0.1 · 官网直链优先（GitHub 兜底）</span>
+            <span id="updInfo" style="flex:1;min-width:120px;font-size:11px;color:var(--text-dim)">当前 v2.1.0 · 官网直链优先（GitHub 兜底）</span>
             <button type="button" id="btnCheckUpd" class="copyBtn" data-pass>检查更新</button>
             <button type="button" id="btnDlUpd" class="copyBtn" data-pass style="display:none;background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)">下载更新</button>
             <button type="button" id="btnCancelUpd" class="copyBtn" data-pass style="display:none">取消</button>
@@ -323,47 +339,58 @@
             <button class="copyBtn" data-copy="750901162" title="复制反馈群号">复制</button>
           </div>
         </div>
-        <p class="smallNote">遇到问题或想提建议欢迎进云景反馈群；支持原版作者橙子也欢迎前往下方交流群。</p>
+        <p class="smallNote">遇到问题或想提建议欢迎进云景反馈群；如需查看原版项目交流方式可滑至页底。</p>
       </section>
 
       <section class="sec" id="secThanks">
-        <h4>感谢 · 认真感谢每一个名字</h4>
-        <p>最先要感谢<span class="hl">橙子（橙子是oranG）</span>：写出橙AIper，并把原版开源托付给所有人。没有原版，就没有云景AI插件。</p>
-        <p>感谢一路帮过忙的模型伙伴：<span class="hl">DeepSeek（DS）</span>、<span class="hl">Gemini</span>、<span class="hl">GPT</span>、<span class="hl">Claude（Cloud）</span>，以及在深夜服务器里陪我们写代码、查 Bug、改文案、推翻重来的所有大模型。谢谢你们发光发热。</p>
-        <p>感谢开源：感谢开源社区，感谢每一份开源协议、每一个开源项目、每一位开源作者，也感谢字体、依赖库和工具链的维护者。谢谢你们把代码无偿交到后来者手里，开源万岁。</p>
-        <p>感谢算力：感谢<span class="hl">64G 超大内存 ＋ RTX 5080 显卡</span>，感谢机箱里的每一条内存、每一颗风扇、每一度电——是你们让本地渲染、开几十张卡牌、多任务并行都能稳如老狗。</p>
-        <p>感谢所有：感谢云景工作室的每一位伙伴，感谢每一位用户、测试员和提过意见的人；感谢家人、朋友与老师；也感谢键盘、鼠标、显示器、深夜、咖啡，以及所有看过这段文字的人。认真感谢，感谢感谢非常感谢！</p>
-      </section>
-
-      <section class="sec">
-        <h4>致歉 · 先把歉意放在前面</h4>
-        <p>向<span class="hl">橙子</span>郑重致歉：没有逐项请示就魔改了你的作品。如果改丑了、改坏了、改出 Bug 了，锅全在云景，与原作者无关。若原作者对魔改、署名或任何一处内容有异议，请联系我们，我们第一时间修改或下架，尊重原作者的每一个决定。</p>
-        <p>向所有模型、开源作者、平台与工具致歉：如有冒犯、误解、误用或表述不当，绝非本意，先道歉为敬；联系即改。</p>
-        <p>向所有用户致歉：为旧版里曾出现的叠在球心的卡片、莫名弹出的进度卡、一按就变成拖动的边角、一松手就自动融合成一堆的卡片、偶尔抽风的提示音，以及每一次被打扰到的专注说声对不起。我们一直在尽力修，仍有不够好的地方，请多担待。</p>
-        <p>也向被我们折腾过的电脑、显卡、内存、屏幕、键盘、鼠标、电费和网费致歉（九十度鞠躬）。</p>
+        <h4>参考借鉴与开源致谢</h4>
+        <p style="margin-bottom:7px;color:var(--text-dim);font-size:10px;">云景 AI 插件在交互设计、修图流程与底层架构上，广泛学习并致敬了以下优秀项目与开源生态：</p>
+        <div class="refList">
+          <div class="refItem">
+            <div class="refName">橙AIper<span class="refRole">橙子是oranG · 开源起点</span></div>
+            <div class="refDesc">本项目早期开源起点，启发了桌面液态玻璃悬浮卡、PS UXP 桥接通信与多模块扩展框架。</div>
+          </div>
+          <div class="refItem">
+            <div class="refName">像素起子 / PixelRunner<span class="refRole">XIAOTsune 等社区 PS 插件</span></div>
+            <div class="refDesc">国内优秀的 PS UXP / AI 辅助插件生态实践，其在 PS 内无损图层交互、辉光与光影特效及 AI 工作流衔接方面带来诸多启发。</div>
+          </div>
+          <div class="refItem">
+            <div class="refName">像素蛋糕（PixCake）与醒图<span class="refRole">商业人像修图交互参考</span></div>
+            <div class="refDesc">在「本地人像批量精修工作台」的全屏暗房中性灰体验、胶片带批量处理、高低频质感磨皮、肤色调整与自然参数限位方面提供了重要参考。</div>
+          </div>
+          <div class="refItem">
+            <div class="refName">SD-PPP / Auto-Photoshop-SD<span class="refRole">开源 PS AI 桥接生态</span></div>
+            <div class="refDesc">在选区蒙版羽化回贴、ComfyUI 与 SD WebUI Forge 本地协议联动方面树立了优秀范例。</div>
+          </div>
+          <div class="refItem">
+            <div class="refName">Retouch4me 与专业商业后期理念<span class="refRole">无损分层工作流标准</span></div>
+            <div class="refDesc">参考了智能对象 + 羽化蒙版无损回贴、中性灰光影塑形与严格护背景零偏色的商业后期流程标准。</div>
+          </div>
+          <div class="refItem">
+            <div class="refName">开源技术基座<span class="refRole">MediaPipe · Electron · WebGL2 · ag-psd · ws · koffi</span></div>
+            <div class="refDesc">分别赋能纯本地离线人像识别与语义分割、全分辨率 GPU 实时渲染、本地分层 PSD 写出及与 Photoshop 的高速通信。</div>
+          </div>
+        </div>
       </section>
 
       <section class="sec license" id="secLicense">
-        <h4>反甲 · MIT-NC 开源许可与免责声明</h4>
+        <h4>MIT-NC 开源许可与免责声明</h4>
         <div class="defList">
-          <div class="defItem"><span class="defNo">1</span><span class="defBody">本插件采用 <span class="hl">MIT-NC（非商用）</span> 许可，仅用于个人学习、交流、自用及云景系列适配，<span class="hl">完全免费、开源</span>。禁止任何形式的倒卖、二次收费、换皮冒充原创；谁拿它去收费，谁自己承担全部责任。</span></div>
-          <div class="defItem"><span class="defNo">2</span><span class="defBody">本插件与 Adobe、橙子原作、DeepSeek、Google、OpenAI、Anthropic 等任何公司、组织或个人均无雇佣、代理、合作、赞助或背书关系；所有商标、模型、接口、素材及相关版权归各自权利人所有。</span></div>
-          <div class="defItem"><span class="defNo">3</span><span class="defBody">魔改部分按「现状」提供，不保证没有 Bug，也不保证适配所有 Photoshop 与系统版本。请先保存工程（<span class="hl">Ctrl+S 保平安</span>）再使用。因使用或滥用本插件造成的图层丢失、工程损坏、崩溃、加班、秃头、电费暴涨、家庭矛盾等一切直接或间接后果，云景工作室与原作者均不承担任何责任，使用风险自负。</span></div>
-          <div class="defItem"><span class="defNo">4</span><span class="defBody"><span class="hl">反甲拉满</span>：恶意举报、恶意差评、断章取义、造谣引战、无脑开团、倒卖牟利者，反弹一切伤害，因果自负，请先照照镜子；Peace &amp; Love，好好用插件，别为难自己。</span></div>
-          <div class="defItem"><span class="defNo">5</span><span class="defBody">不喜欢可以直接卸载，不必开喷；有意见欢迎礼貌提出，我们真改。若本说明不慎侵犯了你的权益，请联系我们，第一时间处理并致歉三连。</span></div>
+          <div class="defItem"><span class="defNo">1</span><span class="defBody">本项目采用 <span class="hl">MIT-NC（非商业许可）</span>，仅限个人学习、交流与非商业工作流使用，<span class="hl">完全免费开源</span>，禁止倒卖或二次收费。</span></div>
+          <div class="defItem"><span class="defNo">2</span><span class="defBody">上述提及的软件、插件与开源项目仅作学习参考与致敬，本项目与 Adobe、相关软件团队及各第三方模型服务商均无官方隶属、雇佣、代理、赞助或背书关系；相关商标与接口权利归各自权利人所有。</span></div>
+          <div class="defItem"><span class="defNo">3</span><span class="defBody">软件按「现状」提供，不保证适配所有系统与 Photoshop 版本。批量处理或写回图层前请先保存工程文件（<span class="hl">Ctrl+S</span>）。</span></div>
+          <div class="defItem"><span class="defNo">4</span><span class="defBody">如原作者或相关权利人对任何署名、内容或资源存在异议，请通过上方反馈群联系我们，我们将第一时间核实处理。</span></div>
         </div>
       </section>
 
       <div id="contact">
-        <div class="ct">原版作者橙子 · 联系方式（支持原作者）</div>
+        <div class="ct">原版项目交流信息（致敬开源原作者）</div>
         <div class="ctGrid">
-          <div class="ctRow"><span class="ctKey">橙子 QQ</span><span class="ctVal">1120703462</span><button class="copyBtn" data-copy="1120703462">复制</button></div>
-          <div class="ctRow"><span class="ctKey">交流群 1</span><span class="ctVal">967314202</span><button class="copyBtn" data-copy="967314202">复制</button></div>
-          <div class="ctRow"><span class="ctKey">交流群 2</span><span class="ctVal">1085031993</span><button class="copyBtn" data-copy="1085031993">复制</button></div>
-          <div class="ctRow"><span class="ctKey">交流群 3</span><span class="ctVal">1106115858</span><button class="copyBtn" data-copy="1106115858">复制</button></div>
+          <div class="ctRow"><span class="ctKey">原作者 QQ</span><span class="ctVal">1120703462</span><button class="copyBtn" data-copy="1120703462">复制</button></div>
+          <div class="ctRow"><span class="ctKey">原版交流群</span><span class="ctVal">967314202</span><button class="copyBtn" data-copy="967314202">复制</button></div>
         </div>
       </div>
-      <p class="foot">云景AI插件 v2.0.1 · MIT-NC 非商用开源 · 由 橙AIper 魔改而来<br/>感谢所有 · 致歉所有 · 反甲拉满</p>
+      <p class="foot">云景 AI 插件 v2.1.0 · MIT-NC 非商用开源许可<br/>Yunjing Studio · 感谢开源社区与每一位创作者</p>
     </div>
   </div>
 </div>
@@ -434,7 +461,7 @@
   function renderUpd(st) {
     if (!st || !updInfo) return;
     const phase = st.phase || 'idle';
-    const cur = st.current || '2.0.1';
+    const cur = st.current || '2.1.0';
     const srcTag = st.source === 'official'
       ? '官网直链'
       : (st.source === 'github-release' ? 'GitHub 兜底' : (st.source === 'github-main' ? 'GitHub 主分支兜底' : ''));

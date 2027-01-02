@@ -37,29 +37,37 @@
   }
   #track { display: flex; gap: 10px; transition: transform 0.28s cubic-bezier(0.22,1,0.36,1); will-change: transform; }
   .fx-el {
-    flex: 0 0 88px; width: 88px; height: 72px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-    cursor: pointer; opacity: 0.5;
-    background: var(--inset-bg);
-    border: 1px solid var(--inset-border);
-    border-radius: 12px; color: var(--text);
-    transition: transform 0.2s, opacity 0.2s, border-color 0.2s, box-shadow 0.2s, color 0.2s;
+    flex: 0 0 88px; width: 88px; height: 74px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    cursor: pointer; opacity: 0.55;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px; color: var(--text);
+    transition: transform 0.2s, opacity 0.2s, border-color 0.2s, background 0.2s, color 0.2s;
   }
-  .fx-el svg { width: 28px; height: 28px; }
-  .fx-el:hover { opacity: 0.85; }
+  .fx-el svg { width: 25px; height: 25px; }
+  .fx-el:hover { opacity: 0.88; background: rgba(255,255,255,0.07); }
   .fx-el.focus {
-    opacity: 1; border-color: var(--accent-text); color: var(--accent-text);
-    transform: scale(1.1);
-    box-shadow: 0 0 18px -2px var(--accent);
+    opacity: 1;
+    background: linear-gradient(180deg, var(--accent-soft), rgba(255,255,255,0.03));
+    border-color: var(--accent-border);
+    color: var(--accent-text);
+    transform: scale(1.06);
+    box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 45%, transparent);
     z-index: 1;
   }
   .fx-el .nm { font-size: 11.5px; font-weight: 600; }
 
-  .hint2 { font-size: 9.5px; color: var(--text-dim); text-align: center; }
+  .hint2 { font-size: 10px; color: var(--text-dim); text-align: center; }
 
   /* ---------- 参数区 ---------- */
-  .sec { font-size: 11px; font-weight: 700; color: #fff; margin: 4px 0 2px; }
-  .prow { margin: 2px 0 6px; }
+  #params {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 10px 12px; border-radius: 14px;
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .sec { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.85); margin: 2px 0; }
+  .prow { margin: 2px 0 4px; }
   .phead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
   .phead label { font-size: 11px; color: var(--text); font-weight: 600; }
   .phead .pnum { font-size: 11px; color: var(--accent-text); font-weight: 700; font-variant-numeric: tabular-nums; }

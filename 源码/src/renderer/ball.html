@@ -139,8 +139,8 @@
   }
   #bmenu.side-left  { right: calc(50% + 56px); --mslide: 10px; }
   #bmenu.side-right { left: calc(50% + 56px); --mslide: -10px; }
-  #bmenu.below { top: max(12px, calc(50% - 155px)); }
-  #bmenu.above { bottom: max(12px, calc(50% - 155px)); }
+  #bmenu.below { top: max(12px, calc(50% - 122px)); }
+  #bmenu.above { bottom: max(12px, calc(50% - 122px)); }
   /* 收起：滑回球侧淡出，动画走完再移除 */
   #bmenu.out { animation: menuout 0.15s ease-in forwards; pointer-events: none; }
   @keyframes menuout {
@@ -192,6 +192,36 @@
   .bmenu-item.quit svg { color: color-mix(in srgb, var(--err) 65%, #fff); }
   .bmenu-item.quit:hover { background: color-mix(in srgb, var(--err) 24%, transparent); }
   .bmenu-item.quit.confirm { background: color-mix(in srgb, var(--err) 32%, transparent); color: color-mix(in srgb, var(--err) 65%, #fff); }
+  /* 极简 2×2 系统控制栅格（重构原「拉回最前」冗余竖排区块） */
+  .bmenu-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
+  }
+  .bmenu-tile {
+    position: relative;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; padding: 0 8px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 6px 14px rgba(0,0,0,0.32);
+    background:
+      linear-gradient(0deg, var(--lg-tile-bg), var(--lg-tile-bg)),
+      linear-gradient(165deg, rgba(20, 20, 26, calc(var(--mirror-tint, 0.32) * 0.8 + 0.24)) 0%, rgba(8, 8, 12, calc(var(--mirror-tint, 0.32) * 0.8 + 0.24)) 100%);
+    color: var(--text, #fff); font-size: 11.5px; font-weight: 500;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.12s;
+  }
+  .bmenu-tile:hover { border-color: var(--accent-border); color: #fff; }
+  .bmenu-tile:active { transform: scale(0.95); }
+  .bmenu-tile svg { width: 14px; height: 14px; color: var(--accent-text); flex: none; }
+  .bmenu-tile .bdot {
+    width: 6px; height: 6px; border-radius: 50%; flex: none;
+    background: rgba(255,255,255,0.22); transition: background .2s, box-shadow .2s;
+  }
+  .bmenu-tile.on { border-color: var(--accent-border); color: var(--accent-text); background: linear-gradient(0deg, var(--accent-soft), var(--accent-soft)), rgba(18,20,28,0.82); }
+  .bmenu-tile.on .bdot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .bmenu-tile.quit svg { color: color-mix(in srgb, var(--err) 72%, #fff); }
+  .bmenu-tile.quit:hover { border-color: color-mix(in srgb, var(--err) 55%, transparent); background: color-mix(in srgb, var(--err) 22%, rgba(18,20,28,0.82)); }
+  .bmenu-tile.quit.confirm { border-color: var(--err); background: color-mix(in srgb, var(--err) 36%, rgba(18,20,28,0.9)); color: #ffd4d1; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -273,18 +303,18 @@
     if (menuOpen) { e.stopPropagation(); window.yunjing.ballMenu(false); }
   }, true);
 
-  // ---------- 全局快捷菜单：条目渲染 + 状态同步 + 穿透热区上报 ----------
-  // 主进程扩窗后发来球心在窗口内的坐标(cx,cy)和菜单侧向；收起时窗口已复原
+  // ---------- 全局快捷菜单：4 项核心直达 + 2×2 极简控制栅格（重构原冗长「拉回最前」区块） ----------
   const MENU_ITEMS = [
-    { id: 'aigen',    ico: 'gen',      label: 'AI 生图',    accent: true, act: () => { window.yunjing.openCard('ai-gen'); window.yunjing.ballMenu(false); } },
-    { id: 'snip',     ico: 'refs',     label: '框选截屏',   act: () => { window.yunjing.ballMenu(false); setTimeout(() => { if (window.yunjing.screenSnip) window.yunjing.screenSnip({ mode: 'ref', autoAppend: true }); }, 140); } },
-    { id: 'portrait', ico: 'portrait', label: '人像精修',   act: () => { window.yunjing.openCard('portrait'); window.yunjing.ballMenu(false); } },
-    { sep: true },
-    { id: 'hub',      ico: 'brand',    label: '控制台',     act: () => window.yunjing.toggleHub() },
-    { id: 'settings', ico: 'settings', label: '配置后台',   act: () => { window.yunjing.openCard('settings'); window.yunjing.ballMenu(false); } },
-    { id: 'pass',     ico: 'lock',     label: '锁定', toggle: true, act: () => window.yunjing.setConfig({ locked: !st.pass }) },
-    { id: 'top',      ico: 'refresh',  label: '拉回最前',   act: () => { window.yunjing.reassertTop(); window.yunjing.ballMenu(false); } },
-    { id: 'quit',     ico: 'power',    label: '退出云景AI', quit: true },
+    { id: 'aigen',    ico: 'ai-gen',   label: 'AI 生图',  accent: true, act: () => { window.yunjing.openCard('ai-gen'); window.yunjing.ballMenu(false); } },
+    { id: 'portrait', ico: 'portrait', label: '人像精修', act: () => { window.yunjing.openCard('portrait'); window.yunjing.ballMenu(false); } },
+    { id: 'snip',     ico: 'camera',   label: '框选截屏', act: () => { window.yunjing.ballMenu(false); setTimeout(() => { if (window.yunjing.screenSnip) window.yunjing.screenSnip({ mode: 'ref', autoAppend: true }); }, 140); } },
+    { id: 'hub',      ico: 'layout',   label: '控制台',   act: () => window.yunjing.toggleHub() },
+  ];
+  const MENU_GRID = [
+    { id: 'top',      ico: 'top',      label: '置顶', title: '拉回最前', act: () => { window.yunjing.reassertTop(); window.yunjing.ballMenu(false); } },
+    { id: 'pass',     ico: 'lock',     label: '锁定', title: '切换点击穿透', toggle: true, act: () => window.yunjing.setConfig({ locked: !st.pass }) },
+    { id: 'settings', ico: 'settings', label: '后台', title: '打开配置后台', act: () => { window.yunjing.openCard('settings'); window.yunjing.ballMenu(false); } },
+    { id: 'quit',     ico: 'power',    label: '退出', title: '退出云景 AI', quit: true },
   ];
   const st = { pass: false };
   let bmenu = null, quitArmTimer = null, rectTimer = null;
@@ -294,7 +324,7 @@
     const rects = [];
     const br = ball.getBoundingClientRect();
     rects.push({ x: br.x, y: br.y, w: br.width, h: br.height });
-    document.querySelectorAll('.bmenu-item').forEach((el) => {
+    document.querySelectorAll('.bmenu-item, .bmenu-tile').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width > 0) rects.push({ x: r.x, y: r.y, w: r.width, h: r.height });
     });
@@ -302,7 +332,8 @@
   }
   function syncMenuStates() {
     if (!bmenu) return;
-    bmenu.querySelector('[data-mid="pass"]').classList.toggle('on', st.pass);
+    const pEl = bmenu.querySelector('[data-mid="pass"]');
+    if (pEl) pEl.classList.toggle('on', st.pass);
   }
   function buildMenu(side, below) {
     if (bmenu) bmenu.remove();
@@ -310,19 +341,27 @@
     bmenu.id = 'bmenu';
     bmenu.className = 'on side-' + side + ' ' + (below ? 'below' : 'above');
     for (const it of MENU_ITEMS) {
-      if (it.sep) {
-        const sep = document.createElement('div');
-        sep.className = 'bmenu-sep';
-        bmenu.appendChild(sep);
-        continue;
-      }
       const el = document.createElement('div');
-      el.className = 'bmenu-item' + (it.quit ? ' quit' : '') + (it.accent ? ' accent-item' : '');
+      el.className = 'bmenu-item' + (it.accent ? ' accent-item' : '');
       el.setAttribute('data-mid', it.id);
+      el.innerHTML = (window.YUNJING_ICONS[it.ico] || '') + '<span class="bl">' + it.label + '</span>';
+      el.addEventListener('click', () => it.act());
+      bmenu.appendChild(el);
+    }
+    const sep = document.createElement('div');
+    sep.className = 'bmenu-sep';
+    bmenu.appendChild(sep);
+
+    const grid = document.createElement('div');
+    grid.className = 'bmenu-grid';
+    for (const it of MENU_GRID) {
+      const el = document.createElement('div');
+      el.className = 'bmenu-tile' + (it.quit ? ' quit' : '');
+      el.setAttribute('data-mid', it.id);
+      if (it.title) el.title = it.title;
       el.innerHTML = (window.YUNJING_ICONS[it.ico] || '') + '<span class="bl">' + it.label + '</span>'
         + (it.toggle ? '<span class="bdot"></span>' : '');
       if (it.quit) {
-        // 退出：二段确认（原生confirm在透明窗会卡死，禁用）
         el.addEventListener('click', () => {
           if (el.classList.contains('confirm')) {
             clearTimeout(quitArmTimer);
@@ -330,7 +369,7 @@
             return;
           }
           el.classList.add('confirm');
-          el.querySelector('.bl').textContent = '确认退出?';
+          el.querySelector('.bl').textContent = '确认?';
           quitArmTimer = setTimeout(() => {
             el.classList.remove('confirm');
             el.querySelector('.bl').textContent = it.label;
@@ -339,8 +378,9 @@
       } else {
         el.addEventListener('click', () => it.act());
       }
-      bmenu.appendChild(el);
+      grid.appendChild(el);
     }
+    bmenu.appendChild(grid);
     document.body.appendChild(bmenu);
     syncMenuStates();
   }

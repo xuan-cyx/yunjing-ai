@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<link rel="stylesheet" href="theme.css" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+
+  #stage {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding-top: 8px;
+    pointer-events: none;
+  }
+
+  #island {
+    position: relative;
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 38px; padding: 0 8px 0 9px;
+    border-radius: 999px;
+    background: linear-gradient(165deg, rgba(16, 20, 28, 0.92) 0%, rgba(9, 12, 18, 0.95) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.35);
+    color: var(--text);
+    pointer-events: auto;
+    transition: height .22s cubic-bezier(.22,1,.36,1), padding .22s cubic-bezier(.22,1,.36,1), border-color .18s ease, box-shadow .22s ease;
+    overflow: hidden;
+    max-width: 620px;
+  }
+  #island::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+    background: conic-gradient(from 210deg, color-mix(in srgb, var(--accent) 68%, transparent) 0deg, rgba(255,255,255,0.08) 120deg, color-mix(in srgb, var(--accent) 32%, rgba(255,255,255,0.22)) 240deg, color-mix(in srgb, var(--accent) 68%, transparent) 360deg);
+    opacity: calc(var(--border-glow, 0.55) * 0.95);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  #island.expanded {
+    height: 44px; padding: 0 10px;
+    border-color: color-mix(in srgb, var(--accent) 42%, rgba(255,255,255,0.16));
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 18px -6px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  #island.generating {
+    border-color: var(--accent-border);
+  }
+
+  /* 拖拽手柄：品牌标 + PS 状态点 */
+  #brandGrip {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 26px; padding: 0 4px 0 1px; border-radius: 999px;
+    cursor: grab; flex-shrink: 0;
+  }
+  #brandGrip:active { cursor: grabbing; }
+  #brandGrip img { width: 20px; height: 20px; border-radius: 6px; display: block; object-fit: contain; }
+  #psDot {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.28);
+    transition: background .2s, box-shadow .2s;
+  }
+  #psDot.on { background: #34d399; box-shadow: 0 0 7px rgba(52, 211, 153, 0.72); }
+
+  /* 紧凑态信息区 */
+  #compactInfo {
+    display: inline-flex; align-items: center; gap: 7px;
+    min-width: 0; padding: 0 6px 0 2px;
+    cursor: pointer; flex-shrink: 0;
+  }
+  #island.expanded #compactInfo { display: none; }
+  #statusText {
+    font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, 0.92);
+    letter-spacing: 0.2px; white-space: nowrap;
+  }
+  #progBar {
+    display: none; width: 42px; height: 4px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14); overflow: hidden; flex-shrink: 0;
+  }
+  #island.generating #progBar { display: block; }
+  #progFill {
+    display: block; height: 100%; width: 12%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #fff));
+    transition: width .25s ease;
+  }
+
+  /* 紧凑态 2 个极速小钮 */
+  #quickMini {
+    display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  }
+  #island.expanded #quickMini { display: none; }
+  .mini-btn {
+    width: 24px; height: 24px; border: 1px solid rgba(255,255,255,0.09); border-radius: 999px;
+    background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.88);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s, border-color .15s, color .15s, transform .1s;
+  }
+  .mini-btn:hover { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  .mini-btn:active { transform: scale(0.92); }
+  .mini-btn svg { width: 13px; height: 13px; }
+
+  /* 展开态工具条 */
+  #tools {
+    display: none; align-items: center; gap: 2px; flex-shrink: 0;
+  }
+  #island.expanded #tools { display: inline-flex; }
+  .tsep { width: 1px; height: 15px; background: rgba(255,255,255,0.12); margin: 0 2px; flex-shrink: 0; }
+  .tbtn {
+    height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 999px;
+    background: transparent; color: rgba(255, 255, 255, 0.88);
+    font-size: 11px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 3px;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    transition: background .14s ease, border-color .14s ease, color .14s ease, transform .1s ease;
+  }
+  .tbtn svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .tbtn:hover { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.14); color: #fff; }
+  .tbtn.pri { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); font-weight: 600; }
+  .tbtn.pri:hover { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+  .tbtn:active { transform: scale(0.94); }
+
+  /* 岛内轻量反馈 Toast（出现在胶囊下方，零遮挡） */
+  #toast {
+    margin-top: 7px; padding: 4px 12px; border-radius: 999px;
+    background: rgba(14, 18, 26, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+    font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.92);
+    opacity: 0; transform: translateY(-4px);
+    transition: opacity .18s ease, transform .18s ease;
+    pointer-events: none; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.ok { border-color: color-mix(in srgb, #34d399 48%, transparent); color: #a7f3d0; }
+  #toast.err { border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<div id="stage">
+  <div id="island">
+    <div id="brandGrip" title="拖动调整位置（靠近顶部居中自动磁吸） · 双击复位顶中">
+      <img src="../yunjing-mark.png" alt="云景" draggable="false" />
+      <span id="psDot" title="Photoshop 连接状态"></span>
+    </div>
+
+    <div id="compactInfo" title="点击展开/打开进度">
+      <span id="statusText">云景 AI</span>
+      <span id="progBar"><i id="progFill"></i></span>
+    </div>
+
+    <div id="quickMini">
+      <button class="mini-btn" id="mSnip" type="button" title="框选截屏（入参考图）"></button>
+      <button class="mini-btn" id="mGen" type="button" title="打开 AI 生图工作台"></button>
+    </div>
+
+    <div id="tools">
+      <button class="tbtn pri" id="tGen" type="button" title="打开 AI 生图"></button>
+      <button class="tbtn" id="tSnip" type="button" title="框选截屏并加入参考图"></button>
+      <button class="tbtn" id="tPaste" type="button" title="一键把剪贴板图片加入参考图"></button>
+      <button class="tbtn" id="tPort" type="button" title="打开人像精修"></button>
+      <button class="tbtn" id="tChat" type="button" title="打开 AI 对话"></button>
+      <span class="tsep"></span>
+      <button class="tbtn" id="tTidy" type="button" title="一键整理已打开卡片"></button>
+      <button class="tbtn" id="tGather" type="button" title="收纳 / 释放全部悬浮卡片"></button>
+      <button class="tbtn" id="tTop" type="button" title="将悬浮卡片拉回最前"></button>
+      <button class="tbtn" id="tHub" type="button" title="展开 / 收起控制台"></button>
+    </div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const I = window.YUNJING_ICONS || {};
+  const island = $('island');
+  const toastEl = $('toast');
+
+  const setBtn = (id, ico, label) => {
+    const el = $(id);
+    if (!el) return;
+    el.innerHTML = (I[ico] || '') + (label ? '<span>' + label + '</span>' : '');
+  };
+  setBtn('mSnip', 'camera', '');
+  setBtn('mGen', 'ai-gen', '');
+  setBtn('tGen', 'ai-gen', '生图');
+  setBtn('tSnip', 'camera', '截屏');
+  setBtn('tPaste', 'paste', '贴图');
+  setBtn('tPort', 'portrait', '人像');
+  setBtn('tChat', 'chat', '对话');
+  setBtn('tTidy', 'tidy', '整理');
+  setBtn('tGather', 'gather', '显隐');
+  setBtn('tTop', 'top', '置顶');
+  setBtn('tHub', 'layout', '主控');
+
+  let toastTimer = null;
+  function showToast(msg, cls) {
+    toastEl.textContent = msg;
+    toastEl.className = 'show' + (cls ? ' ' + cls : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.className = ''; }, 1800);
+  }
+
+  // 热区上报：精确同步胶囊位置，周围透明区域 100% 鼠标穿透给 PS
+  function reportRects() {
+    if (!window.yunjing || !window.yunjing.setPassRects) return;
+    const r = island.getBoundingClientRect();
+    const rects = [{ x: Math.max(0, r.x - 4), y: Math.max(0, r.y - 4), w: r.width + 8, h: r.height + 8 }];
+    window.yunjing.setPassRects(rects);
+  }
+  let leaveTimer = null;
+  function setExpanded(on) {
+    clearTimeout(leaveTimer);
+    island.classList.toggle('expanded', !!on);
+    setTimeout(reportRects, 20);
+    setTimeout(reportRects, 240);
+  }
+  island.addEventListener('mouseenter', () => setExpanded(true));
+  island.addEventListener('mouseleave', () => {
+    leaveTimer = setTimeout(() => setExpanded(false), 180);
+  });
+
+  // 品牌标拖拽灵动岛 / 双击回顶中
+  let down = false, dragStarted = false, sx = 0, sy = 0;
+  $('brandGrip').addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    down = true; dragStarted = false; sx = e.screenX; sy = e.screenY;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!down || dragStarted) return;
+    if (Math.abs(e.screenX - sx) + Math.abs(e.screenY - sy) > 5) {
+      dragStarted = true;
+      if (window.yunjing.islandDragStart) window.yunjing.islandDragStart(sx, sy);
+    }
+  });
+  const endDrag = () => {
+    if (dragStarted && window.yunjing.islandDragEnd) window.yunjing.islandDragEnd();
+    down = false; dragStarted = false;
+  };
+  window.addEventListener('mouseup', endDrag);
+  window.addEventListener('blur', endDrag);
+  $('brandGrip').addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    if (window.yunjing.islandResetPos) window.yunjing.islandResetPos();
+    showToast('已复位顶部居中 ✓', 'ok');
+  });
+
+  // 右键灵动岛：快捷打开「外观与悬浮窗」
+  island.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (window.yunjing.openSettingsTab) window.yunjing.openSettingsTab('appearance');
+    else if (window.yunjing.openCard) window.yunjing.openCard('settings');
+  });
+
+  // 快捷动作
+  const runSnip = () => {
+    if (window.yunjing.screenSnip) window.yunjing.screenSnip({ mode: 'ref', autoAppend: true });
+    showToast('框选屏幕截图…');
+  };
+  const runPaste = async () => {
+    if (!window.yunjing.refPaste) { showToast('当前环境不支持贴图', 'err'); return; }
+    try {
+      const r = await window.yunjing.refPaste();
+      if (r && r.ok && r.files && r.files.length) {
+        const cfg = await window.yunjing.getConfig();
+        const cur = (cfg && cfg.gen && Array.isArray(cfg.gen.refs)) ? cfg.gen.refs.slice() : [];
+        const merged = cur.concat(r.files.filter((f) => !cur.includes(f))).slice(0, 10);
+        await window.yunjing.setConfig({ gen: { refs: merged } });
+        showToast('已贴入参考图 ✓ (' + merged.length + '/10)', 'ok');
+      } else {
+        showToast((r && r.error) || '剪贴板里没有图片', 'err');
+      }
+    } catch (e) { showToast('贴图失败', 'err'); }
+  };
+
+  $('mSnip').addEventListener('click', runSnip);
+  $('mGen').addEventListener('click', () => window.yunjing.openCard('ai-gen'));
+  $('compactInfo').addEventListener('click', () => {
+    if (island.classList.contains('generating')) window.yunjing.openCard('progress');
+    else setExpanded(!island.classList.contains('expanded'));
+  });
+  $('tGen').addEventListener('click', () => window.yunjing.openCard('ai-gen'));
+  $('tSnip').addEventListener('click', runSnip);
+  $('tPaste').addEventListener('click', runPaste);
+  $('tPort').addEventListener('click', () => window.yunjing.openCard('portrait'));
+  $('tChat').addEventListener('click', () => window.yunjing.openCard('chat'));
+  $('tTidy').addEventListener('click', async () => {
+    if (!window.yunjing.tidyWorkbench) return;
+    const r = await window.yunjing.tidyWorkbench();
+    showToast(r && r.ok ? '已整理卡片 ✓' : ((r && r.error) || '没有可整理的卡片'), r && r.ok ? 'ok' : '');
+  });
+  $('tGather').addEventListener('click', () => { if (window.yunjing.ballGather) window.yunjing.ballGather(); });
+  $('tTop').addEventListener('click', () => {
+    if (window.yunjing.reassertTop) window.yunjing.reassertTop();
+    showToast('已拉回最前 ✓', 'ok');
+  });
+  $('tHub').addEventListener('click', () => { if (window.yunjing.toggleHub) window.yunjing.toggleHub(); });
+
+  // PS 状态同步
+  function setPs(on) { $('psDot').classList.toggle('on', !!on); }
+  if (window.yunjing.isPSConnected) window.yunjing.isPSConnected().then(setPs).catch(() => {});
+  if (window.yunjing.onPSStatus) window.yunjing.onPSStatus((s) => setPs(s && s.connected));
+
+  // 生图进度实时同步进灵动岛
+  function syncTasks(tasks) {
+    const list = Array.isArray(tasks) ? tasks : [];
+    const active = list.filter((t) => t && (t.status === 'running' || t.status === 'pending' || t.status === 'queued'));
+    if (!active.length) {
+      island.classList.remove('generating');
+      $('statusText').textContent = '云景 AI';
+      reportRects();
+      return;
+    }
+    const batchId = active[0].batchId;
+    const batch = batchId ? list.filter((t) => t.batchId === batchId) : active;
+    const done = batch.filter((t) => t.status === 'done' || t.status === 'placed').length;
+    const total = Math.max(1, batch.length);
+    const pct = Math.max(12, Math.round((done / total) * 100));
+    island.classList.add('generating');
+    $('statusText').textContent = '生图中 ' + done + '/' + total;
+    $('progFill').style.width = pct + '%';
+    reportRects();
+  }
+  if (window.yunjing.getGenTasks) window.yunjing.getGenTasks().then(syncTasks).catch(() => {});
+  if (window.yunjing.onGenTasks) window.yunjing.onGenTasks(syncTasks);
+
+  reportRects();
+  window.addEventListener('resize', reportRects);
+</script>
+<script src="glass.js"></script>
+</body>
+</html>

@@ -123,6 +123,33 @@ html[data-style="sharp"] select,
 html[data-style="sharp"] .pill,
 html[data-style="sharp"] .hbtn { border-radius: 3px !important; }
 
+/* glacier 冰川暗房：冷调石墨底 + 清透青蓝微光边，云景标志性现代影像语言 */
+html[data-style="glacier"] {
+  --lg-base:
+    radial-gradient(125% 90% at 14% 0%, rgba(56, 189, 248, 0.13) 0%, rgba(0, 0, 0, 0) 48%),
+    radial-gradient(120% 85% at 96% 100%, color-mix(in srgb, var(--accent) 11%, transparent) 0%, rgba(0, 0, 0, 0) 52%),
+    linear-gradient(165deg, rgb(18 22 30 / calc(0.56 + var(--mirror-tint, 0.32))) 0%, rgb(10 13 19 / calc(0.64 + var(--mirror-tint, 0.32))) 100%);
+  --lg-convex: inset 0 1px 0 rgba(186, 230, 253, 0.16);
+  --lg-ring: conic-gradient(from 210deg,
+    color-mix(in srgb, var(--accent) 72%, rgba(255,255,255,0.22)) 0deg,
+    rgba(255, 255, 255, 0.08) 110deg,
+    rgba(186, 230, 253, 0.36) 220deg,
+    rgba(255, 255, 255, 0.08) 300deg,
+    color-mix(in srgb, var(--accent) 72%, rgba(255,255,255,0.22)) 360deg);
+  --inset-bg: rgba(15, 20, 28, 0.42);
+  --lg-tile-bg: rgba(255, 255, 255, 0.06);
+}
+
+/* leica 徕卡中灰：纯中性无偏色暗房灰底 + 克制精密细框，不干扰摄影调色判断 */
+html[data-style="leica"] {
+  --lg-base:
+    linear-gradient(180deg, rgb(38 39 42 / calc(0.62 + var(--mirror-tint, 0.32))) 0%, rgb(26 27 30 / calc(0.68 + var(--mirror-tint, 0.32))) 100%);
+  --lg-convex: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --lg-ring: conic-gradient(rgba(255, 255, 255, 0.24) 0 360deg);
+  --inset-bg: rgba(0, 0, 0, 0.26);
+  --lg-tile-bg: rgba(255, 255, 255, 0.06);
+}
+
 /* neon 赛博霓虹：深空底+青品双色霓虹描边环（纯静态——透明窗禁滤镜禁常驻动画的铁律） */
 html[data-style="neon"] {
   --lg-base:
@@ -564,6 +591,7 @@ html[data-style="graphite"] .lg::after {
   border-radius: inherit;
   padding: 1px;
   background: var(--lg-ring);
+  opacity: var(--border-glow, 0.55);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -793,53 +821,83 @@ body.lockedon .lg-grip, body.lockedon .lg-edge { display: none; }
   pointer-events: none;
 }
 
-/* ============ 滑块手柄放大（0907#4 用户反馈"滑块的按钮要大一些"） ============
-   所有卡片 range 滑块的圆钮统一放大到好抓的尺寸，--zi 补偿=缩放卡片时手柄视觉尺寸恒定。
-   默认系统 thumb 只有 ~12px，高频拖动小滑块极易脱手；这组覆盖进各类卡片（param-controls/params/autofix词条）。 */
-input[type="range"]::-webkit-slider-thumb {
+/* ============ 滑块手柄精修（云景 2.0 现代暗房细轨滑块） ============
+   精致 14px 滑钮 + 4px 细轨道，--zi 补偿缩放时视觉尺寸恒定。 */
+input[type="range"] {
   -webkit-appearance: none;
-  width: calc(20px * var(--zi, 1));
-  height: calc(20px * var(--zi, 1));
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
-  cursor: grab;
-  margin-top: calc(-6px * var(--zi, 1));   /* thumb比轨道高，负margin让圆心贴合轨道中线 */
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
 }
-input[type="range"]::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.12); }
 input[type="range"]::-webkit-slider-runnable-track {
-  height: calc(8px * var(--zi, 1));
-  border-radius: calc(4px * var(--zi, 1));
+  height: calc(4px * var(--zi, 1));
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.16);
 }
-input[type="range"] { cursor: pointer; min-width: 0; max-width: 100%; }
-/* ============ 云景造型统一（X1.00 云景版） ============
-   方润图标语言：卡片 22px 圆角、按钮 10px 圆角；标题居中不溢出、窄卡自动换行、长文不撑破卡片。
-   只收敛外部造型与排版约束，不改任何卡片原有功能与配色语义。 */
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: calc(14px * var(--zi, 1));
+  height: calc(14px * var(--zi, 1));
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: grab;
+  margin-top: calc(-5px * var(--zi, 1));
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 1px 5px rgba(0, 0, 0, 0.5);
+}
+input[type="range"]::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.16); }
+/* ============ 云景造型统一（云景 2.0 暗房玻璃视觉体系） ============
+   统一卡片圆角、顶栏细分隔、表单控件与交互反馈；透明窗根容器严禁 backdrop-filter。 */
 :root {
   --r-card: 22px;
   --r-btn: 10px;
+  --r-sec: 14px;
+  --line-subtle: rgba(255, 255, 255, 0.08);
+  --surface-card: rgba(255, 255, 255, 0.038);
+  --surface-hover: rgba(255, 255, 255, 0.075);
 }
 .lg { border-radius: var(--r-card) !important; overflow-wrap: anywhere; }
+.lg button, .lg .hbtn, .lg .mbtn, .lg .abtn, .lg .fbtn { transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease; }
 .lg input:focus-visible, .lg textarea:focus-visible, .lg select:focus-visible {
   border-color: var(--accent-border);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 .lg ::-webkit-scrollbar { width: 5px; height: 5px; }
 .lg ::-webkit-scrollbar-track { background: transparent; }
-.lg ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.20); border-radius: 999px; }
-.lg ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.36); }
+.lg ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; }
+.lg ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.34); }
 .lg img, .lg video, .lg canvas { max-width: 100%; }
 .lg #body, .lg #wrap, .lg .row { min-width: 0; }
-.lg #head { min-width: 0; }
-.lg #head .hbtn { flex-shrink: 0; }
-.lg #head .title { min-width: 0; flex-shrink: 1; line-height: 1.25; align-items: center; }
+.lg #head { min-width: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); margin-bottom: 6px; padding-bottom: 9px !important; }
+.lg #head .hbtn { flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.07); }
+.lg #head .hbtn:hover { border-color: rgba(255, 255, 255, 0.16); }
+.lg #head .title { min-width: 0; flex-shrink: 1; line-height: 1.25; align-items: center; letter-spacing: 0.2px; }
 .lg #head .title:not(:has(.yj-logo-chip)) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg #head .title svg { flex: none; }
 .lg #head input, .lg #head select { min-width: 0; max-width: 100%; }
 .lg .lg-close { flex: none; }
-/* 极窄卡片（如提示词库被拉到最窄）：带搜索框的标题行自动排成两行，标题居第一行、搜索框占满第二行，绝不顶出圆角 */
+.yj-sec {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 11px; border-radius: var(--r-sec);
+  background: var(--surface-card);
+  border: 1px solid var(--line-subtle);
+}
+.yj-sec-hd {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.78);
+  letter-spacing: 0.2px;
+}
+.yj-sec-hd::after {
+  content: ''; flex: 1; height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.10), transparent);
+}
 @media (max-width: 250px) {
   .lg #head:has(input) { flex-wrap: wrap; row-gap: 5px; padding: 10px 12px 6px !important; position: relative; }
   .lg #head:has(input) .title { flex: 1 1 100%; justify-content: center; }

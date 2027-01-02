@@ -35,7 +35,7 @@
   // 球页豁免（球是主题色玻璃球不铺图）；同一路径只建一次媒体元素，滑杆只改opacity
   let bgEl = null, bgSrc = '';
   function applyBgMedia(ui) {
-    if (/ball\.html$/.test(location.pathname)) return;
+    if (/(ball|island)\.html$/.test(location.pathname)) return;
     const lg = document.querySelector('.lg');
     if (!lg) return;
     const file = (ui && typeof ui.bgFile === 'string') ? ui.bgFile : '';
@@ -72,7 +72,16 @@
     if (ui.tint != null) r.setProperty('--mirror-tint', String(ui.tint));
     if (ui.accent) r.setProperty('--accent', ui.accent);
     if (ui.psBase) r.setProperty('--ps-base', ui.psBase);   // 「跟随PS」主题的自适应底色
-    // 底板风格（classic/frost/gradient/sharp），theme.css按data-style整套换材质
+    if (ui.cardRadius != null) {
+      const rad = Math.max(6, Math.min(28, Number(ui.cardRadius) || 20));
+      r.setProperty('--r-card', rad + 'px');
+      r.setProperty('--r-sec', Math.max(6, Math.round(rad * 0.68)) + 'px');
+    }
+    if (ui.borderGlow != null) {
+      const gl = Math.max(0, Math.min(100, Number(ui.borderGlow))) / 100;
+      r.setProperty('--border-glow', String(gl));
+    }
+    // 底板风格（classic/frost/gradient/sharp/glacier/leica...），theme.css按data-style整套换材质
     document.documentElement.setAttribute('data-style', ui.style || 'classic');
     userFontScale = (Number(ui.fontScale) || 100) / 100;   // 文字大小滑杆（0905）
     applyBlindMode(ui.uiMode === 'blind');

@@ -255,22 +255,18 @@ const FACTORY_KEEP = [
   '002_cg_face_g2_full.json',
   '003_cg_face_g1_mid.json',
   '004_cg_face_g1_full.json',
-  // 0905内置扩编（桌面云景CG修脸成品包收编；id已按铁律去ff_前缀改ocg_*）
   '005_natural_face_x1.json',
   '006_hair_layers.json',
-  '007_chest_boost.json',
   '008_cg_face_g3_mid.json',
   '009_cg_face_g3_full.json',
 ];
 function purgeLegacyFactory(dir, isDocs) {
-  // 0907修（用户实测惨案）：旧写法"不在白名单且非user_就删"会把用户拖进文件夹的预设当垃圾清掉——
-  // 拖入→点刷新→文件被物理删除，重启也回不来。清理只许点名已知旧工厂前缀(ff_/og_)，
-  // 用户的文件永远不是清理对象（哪怕名字随意、格式不对也留着不动）。
+  // 仅清理明确已下架的旧工厂预设，用户自存文件永不动
   try {
     for (const f of fs.readdirSync(dir)) {
       if (!f.endsWith('.json')) continue;
       if (FACTORY_KEEP.includes(f)) continue;
-      if (/^(ff|og)_/i.test(f)) { try { fs.unlinkSync(path.join(dir, f)); } catch {} }
+      if (/^(ff|og)_/i.test(f) || f === '007_chest_boost.json') { try { fs.unlinkSync(path.join(dir, f)); } catch {} }
     }
   } catch {}
 }

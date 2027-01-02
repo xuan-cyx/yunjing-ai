@@ -304,6 +304,11 @@ const API = {
   onPortraitOpened: (cb) => ipcRenderer.on('portrait-opened', (_e, d) => cb(d)),
   restoreSelection: (ctx) => ipcRenderer.invoke('restore-selection', ctx),
 
+  // --- 顶部灵动岛 ---
+  islandDragStart: (sx, sy) => ipcRenderer.send('island-drag-start', sx, sy),
+  islandDragEnd: () => ipcRenderer.send('island-drag-end'),
+  islandResetPos: () => ipcRenderer.send('island-reset-pos'),
+
   // --- 提前贴回（0916）：进度卡每批的云景 logo 钮——已生成好的现在就打组贴回，这批剩下的完成后不自动贴 ---
   earlyPlace: (batchId, dry) => ipcRenderer.invoke('early-place', { batchId, dry: !!dry }),
   placeSelected: (batchId, ids) => ipcRenderer.invoke('place-selected', { batchId, ids: Array.isArray(ids) ? ids : [] }),

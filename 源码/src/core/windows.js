@@ -21,6 +21,9 @@ const TILE_GAP = 6;                 // 卡片边缘磁吸贴边缝隙（DIP，6p
 const HUB_W = 396, HUB_H = 468;    // 云景 AI 2.0 精简控制台（2×3 核心大卡）
 
 let ballWin = null;
+let islandWin = null;
+const ISLAND_WW = 640, ISLAND_WH = 124;
+let islandDragTimer = null, islandDragOff = null, islandIgnoreState = null;
 let hubWin = null;
 const cardWins = {};               // id -> BrowserWindow
 
@@ -289,6 +292,81 @@ function ballCenterFromLegacy(pos, wa) {
   const cy = Math.min(Math.max(cy0, wa.y + BALL_HALF + EDGE_GAP), wa.y + wa.height - BALL_HALF - EDGE_GAP);
   return [cx, cy];
 }
+function applyDockVisibility() {
+  const showIsland = !(config.ui && config.ui.showIsland === false);
+  const showBall = !(config.ui && config.ui.showBall === false);
+  if (islandWin && !islandWin.isDestroyed()) {
+    try { if (showIsland) { islandWin.showInactive(); islandWin.moveTop(); } else islandWin.hide(); } catch {}
+  } else if (showIsland) {
+    createIslandWindow();
+  }
+  if (ballWin && !ballWin.isDestroyed()) {
+    try { if (showBall) { ballWin.showInactive(); ballWin.moveTop(); } else ballWin.hide(); } catch {}
+  }
+}
+function createIslandWindow() {
+  const wa = screen.getPrimaryDisplay().workArea;
+  let x = (wa.x + (wa.width - ISLAND_WW) / 2) | 0;
+  let y = (wa.y + 4) | 0;
+  if (Array.isArray(config.islandPos) && config.islandPos.length === 2) {
+    const px = Number(config.islandPos[0]), py = Number(config.islandPos[1]);
+    if (Number.isFinite(px) && Number.isFinite(py)) {
+      x = Math.min(Math.max(px, wa.x - 160), wa.x + wa.width - ISLAND_WW + 160);
+      y = Math.min(Math.max(py, wa.y - 4), wa.y + wa.height - 60);
+    }
+  }
+  islandWin = new BrowserWindow(glassWinOpts({
+    width: ISLAND_WW, height: ISLAND_WH, x, y, resizable: false,
+  }));
+  islandWin.loadFile(path.join(ctx.SRC, 'renderer', 'island.html'));
+  islandWin.setAlwaysOnTop(true, 'screen-saver');
+  guardZoomKeys(islandWin);
+  islandWin.webContents.on('did-finish-load', () => { try { islandWin.webContents.setZoomFactor(1); } catch {} });
+  if (config.ui && config.ui.showIsland === false) { try { islandWin.hide(); } catch {} }
+}
+function resetIslandPos() {
+  config.islandPos = null;
+  saveConfig();
+  if (!islandWin || islandWin.isDestroyed()) return;
+  const wa = screen.getPrimaryDisplay().workArea;
+  const x = (wa.x + (wa.width - ISLAND_WW) / 2) | 0;
+  const y = (wa.y + 4) | 0;
+  try { islandWin.setBounds({ x, y, width: ISLAND_WW, height: ISLAND_WH }); } catch {}
+}
+function islandFollowTick() {
+  if (!islandWin || islandWin.isDestroyed() || !islandDragOff) return;
+  const c = screen.getCursorScreenPoint();
+  const wa = screen.getPrimaryDisplay().workArea;
+  let nx = (c.x + islandDragOff.dx) | 0;
+  let ny = (c.y + islandDragOff.dy) | 0;
+  const cx = nx + ISLAND_WW / 2;
+  const midX = wa.x + wa.width / 2;
+  // 靠近屏幕顶部居中自动柔和磁吸
+  if (Math.abs(cx - midX) < 26 && ny < wa.y + 32) {
+    nx = (midX - ISLAND_WW / 2) | 0;
+    ny = (wa.y + 4) | 0;
+  } else {
+    nx = Math.min(Math.max(nx, wa.x - 160), wa.x + wa.width - ISLAND_WW + 160);
+    ny = Math.min(Math.max(ny, wa.y - 4), wa.y + wa.height - 60);
+  }
+  try { islandWin.setPosition(nx, ny); } catch {}
+  config.islandPos = [nx, ny];
+}
+ipcMain.on('island-drag-start', (_e, sx, sy) => {
+  if (!islandWin || islandWin.isDestroyed()) return;
+  const c0 = (Number.isFinite(sx) && Number.isFinite(sy)) ? { x: sx, y: sy } : screen.getCursorScreenPoint();
+  const b = islandWin.getBounds();
+  islandDragOff = { dx: b.x - c0.x, dy: b.y - c0.y };
+  clearInterval(islandDragTimer);
+  islandDragTimer = setInterval(islandFollowTick, 16);
+});
+ipcMain.on('island-drag-end', () => {
+  clearInterval(islandDragTimer);
+  islandDragTimer = null; islandDragOff = null;
+  saveConfig();
+});
+ipcMain.on('island-reset-pos', () => resetIslandPos());
+
 function createBallWindow() {
   const wa = screen.getPrimaryDisplay().workArea;
   const [cx0, cy0] = ballCenterFromLegacy(config.ballPos, wa);
@@ -410,6 +488,16 @@ setInterval(() => {
       // 生图落盘/base64编码把主线程一堵，钩子回调排不上号=全系统鼠标肉眼卡顿（用户实报"关软件就好"）。
       // 球页面的mousemove只在拖动中用（拖动必然从非穿透态的mousedown开始），穿透期根本不需要转发。
       ballWin.setIgnoreMouseEvents(wantIgnore);
+    }
+  }
+  // 灵动岛穿透判定：胶囊及展开条外 100% 鼠标穿透给 PS（零全局钩子）
+  if (islandWin && !islandWin.isDestroyed() && islandWin.isVisible()) {
+    const ib = islandWin.getBounds();
+    const insideI = p.x >= ib.x && p.x <= ib.x + ib.width && p.y >= ib.y && p.y <= ib.y + ib.height;
+    const wantIgnoreI = islandDragOff ? false : (insideI ? !cursorOnPassRect(islandWin, p) : true);
+    if (wantIgnoreI !== islandIgnoreState) {
+      islandIgnoreState = wantIgnoreI;
+      islandWin.setIgnoreMouseEvents(wantIgnoreI);
     }
   }
   // 堆牌方向键（0906用户裁定）：光标悬在堆上时 ↑=切出上面那张 ↓=反向轮换；
@@ -1457,7 +1545,8 @@ ipcMain.on('reassert-top', () => {
 function enforceZOrder() {
   try {
     if (hubWin && !hubWin.isDestroyed() && hubWin.isVisible()) hubWin.moveTop();
-    if (ballWin && !ballWin.isDestroyed()) ballWin.moveTop();
+    if (islandWin && !islandWin.isDestroyed() && islandWin.isVisible()) islandWin.moveTop();
+    if (ballWin && !ballWin.isDestroyed() && ballWin.isVisible()) ballWin.moveTop();
     if (ctx.viewerOnTop) ctx.viewerOnTop();   // 看图层开着时压过球（它是全屏临时层，关了就没了）
     if (ctx.portraitOnTop) ctx.portraitOnTop();   // 人像精修全屏覆盖工作台开着时始终压顶
   } catch {}
@@ -1546,7 +1635,6 @@ function openSettingsTab(tab) {
 }
 function resolveCardAlias(id) {
   if (id === 'logs') return { settingsTab: 'logs' };
-  if (id === 'statement') return { settingsTab: 'about' };
   if (LEGACY_CARD_ALIAS[id]) return { id: LEGACY_CARD_ALIAS[id] };
   return { id };
 }
@@ -3411,6 +3499,9 @@ ctx.suspendFloatingForPortrait = suspendFloatingForPortrait;
 ctx.glassWinOpts = glassWinOpts;   // 看图层等非卡牌窗口复用同一套透明窗选项（0913）
 ctx.getBallWin = () => ballWin;
 ctx.createBallWindow = createBallWindow;
+ctx.getIslandWin = () => islandWin;
+ctx.createIslandWindow = createIslandWindow;
+ctx.applyDockVisibility = applyDockVisibility;
 ctx.toggleHub = toggleHub;
 ctx.openCard = openCard;
 ctx.focusOrOpenCard = focusOrOpenCard;

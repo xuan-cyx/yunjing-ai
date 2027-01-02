@@ -124,6 +124,8 @@ app.whenReady().then(() => {
   try { if (ctx.updaterAutoStart) ctx.updaterAutoStart(); } catch (e) {}
   ctx.startBridgeServer();
   ctx.createBallWindow();
+  ctx.createIslandWindow();
+  if (ctx.applyDockVisibility) ctx.applyDockVisibility();
   const config = ctx.config;
   // 开机编排：小云景先亮 → 其余窗口静默加载（球上波纹+进度环）→ 齐了从球心绽放飞位
   ctx.beginBootChoreo();

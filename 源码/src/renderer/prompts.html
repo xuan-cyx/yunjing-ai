@@ -46,12 +46,29 @@
   #faceA, #faceB, #faceC, #faceD { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
   #faceB { display: none; }
 
-  /* 分组logo网格（正面整面）：一排4个，本地与云端融合统一卡片，滚轮上下滑 */
+  /* 分类工具栏：从 4 列分类网格中解耦「＋分组 / 删分组 / 导入」，让分类网格 100% 纯净整齐 */
+  #grpToolbar {
+    display: flex; align-items: center; gap: 5px;
+    padding: 0 14px 7px; flex-shrink: 0;
+  }
+  #grpToolbar .gtb-lab { font-size: 10.5px; color: var(--text-dim); margin-right: auto; letter-spacing: 0.2px; }
+  .gtb {
+    height: 24px; padding: 0 8px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.08); background: var(--btn-bg);
+    color: var(--text-dim); font-size: 10.5px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .gtb:hover { background: var(--btn-bg-hover); color: #fff; border-color: rgba(255,255,255,0.16); }
+  .gtb.on { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+  .gtb svg { width: 12px; height: 12px; }
+
+  /* 分类图标网格：一排 4 个，本地与云端融合统一卡片 */
   #groups {
     flex: 1; min-height: 0;
     display: grid; grid-template-columns: repeat(4, 1fr);
     grid-auto-rows: min-content;
-    gap: 7px; padding: 2px 10px 14px 14px;
+    gap: 8px; padding: 2px 10px 14px 14px;
     overflow-y: auto; overflow-x: hidden;
     scrollbar-gutter: stable;
   }
@@ -61,7 +78,7 @@
   .gsec {
     grid-column: 1 / -1;
     display: flex; align-items: center; gap: 7px;
-    margin: 6px 1px 1px; font-size: 10.5px; font-weight: 500;
+    margin: 8px 1px 1px; font-size: 10.5px; font-weight: 600;
     color: var(--text-dim); letter-spacing: 0.2px;
   }
   .gsec::after {
@@ -70,13 +87,13 @@
   }
   .gtile.cdim { opacity: 0.42; cursor: default; }
   .gcloud {
-    position: absolute; top: 5px; left: 5px;
+    position: absolute; top: 6px; left: 6px;
     width: 6px; height: 6px; border-radius: 50%;
     background: #38bdf8; box-shadow: 0 0 6px rgba(56, 189, 248, 0.55);
   }
   .gcloud.priv { background: #fbbf24; box-shadow: 0 0 6px rgba(251, 191, 36, 0.55); }
 
-  /* 背面顶栏：返回 + 当前分组logo/名/条数 */
+  /* 列表顶栏：返回 + 当前分组图标/名称/条数 */
   #gbar {
     display: flex; align-items: center; gap: 8px;
     padding: 2px 14px 8px; flex-shrink: 0;
@@ -88,34 +105,41 @@
   .gtile {
     position: relative;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 4px; padding: 13px 2px;
-    border-radius: 13px;
-    background: var(--btn-bg);
-    border: 1px solid transparent;
+    gap: 6px; padding: 11px 4px 10px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.07);
     cursor: pointer; min-width: 0;
+    transition: background .15s ease, border-color .15s ease, transform .12s ease;
   }
-  .gtile:hover { background: var(--btn-bg-hover); }
-  .gtile.cur { background: var(--accent-soft); border-color: var(--accent-border); box-shadow: 0 0 9px var(--accent-soft); }
+  .gtile:hover { background: rgba(255, 255, 255, 0.085); border-color: rgba(255, 255, 255, 0.16); transform: translateY(-1px); }
+  .gtile.cur { background: linear-gradient(180deg, var(--accent-soft), rgba(255,255,255,0.03)); border-color: var(--accent-border); }
+  .gtile-ico {
+    width: 34px; height: 34px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.07);
+    flex-shrink: 0;
+  }
+  .gtile.cur .gtile-ico { background: var(--accent-soft); border-color: var(--accent-border); }
   .gtile svg {
-    width: 29px; height: 29px; stroke-width: 1.45;
+    width: 19px; height: 19px; stroke-width: 1.7;
     color: var(--text); flex-shrink: 0;
     transition: transform 0.15s;
   }
-  .gtile:hover svg { transform: scale(1.1); }
+  .gtile:hover svg { transform: scale(1.08); }
   .gtile.cur svg { color: var(--accent-text); }
-  /* 文字标注跟随全局修图模式（控制台-设置）：新手=显示，盲人=纯图标（glass.js挂body.blindmode） */
+  /* 极简纯图标模式跟随全局设置（兼容 body.blindmode 类名） */
   .gtile .glab {
-    font-size: 10.5px; color: var(--text-dim);
+    font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.82);
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .gtile.cur .glab { color: var(--accent-text); }
-  /* 盲人模式：常态纯图标；悬停=小翻牌亮名字（图标压扁→名字弹开，压扁-弹开安全手法迷你版） */
-  body.blindmode .gtile svg {
+  body.blindmode .gtile .gtile-ico {
     position: absolute; left: 50%; top: 50%;
     transform: translate(-50%, -50%) scaleX(1);
     transition: transform 0.12s ease-in;
   }
-  body.blindmode .gtile:hover svg { transform: translate(-50%, -50%) scaleX(0); }
+  body.blindmode .gtile:hover .gtile-ico { transform: translate(-50%, -50%) scaleX(0); }
   body.blindmode .gtile .glab {
     position: absolute; left: 0; right: 0; top: 50%;
     transform: translateY(-50%) scaleX(0);
@@ -328,14 +352,14 @@
   #ifootCnt { font-size: 10px; color: var(--text-dim); }
   #iempty { text-align: center; font-size: 11.5px; color: var(--text-dim); padding: 26px 10px; line-height: 1.8; }
 
-  /* ---------- 云景提示词站：双向同步状态条 / 本地·云端切换 / 云端分类合集浏览 ---------- */
+  /* 云景提示词站：轻量单行状态条 */
   #siteBar {
-    flex: none; margin: 0 14px 8px; padding: 7px 9px;
-    border-radius: 13px; background: var(--inset-bg); border: 1px solid var(--inset-border);
-    display: flex; flex-direction: column; gap: 5px; min-width: 0;
+    flex: none; margin: 0 14px 8px; padding: 6px 8px;
+    border-radius: 12px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex; flex-direction: column; gap: 4px; min-width: 0;
   }
-  #siteBar.connected { border-color: var(--accent-border); }
-  #siteBar.err { border-color: rgba(248, 113, 113, 0.55); }
+  #siteBar.connected { border-color: color-mix(in srgb, var(--accent) 32%, rgba(255,255,255,0.08)); }
+  #siteBar.err { border-color: rgba(248, 113, 113, 0.45); }
   #siteBarRow { display: flex; align-items: center; gap: 5px; min-width: 0; }
   #siteAcc {
     flex: 1; min-width: 0; height: 26px; padding: 0 7px; gap: 5px;
@@ -451,6 +475,12 @@
   </div>
   <div id="flipWrap">
     <div id="faceA">
+      <div id="grpToolbar" data-pass>
+        <span class="gtb-lab">基础分类</span>
+        <button class="gtb" id="gtbAdd" type="button" data-pass title="新建分组">＋ 分组</button>
+        <button class="gtb" id="gtbDel" type="button" data-pass title="切换删除分组模式">删分组</button>
+        <button class="gtb" id="gtbImp" type="button" data-pass data-act="import" title="批量导入本地文件夹或恢复内置基础词条">导入</button>
+      </div>
       <div id="groups" data-pass></div>
     </div>
     <div id="faceB">
@@ -493,13 +523,13 @@
         <div class="sp"></div>
       </div>
       <div id="isrc">
-        <button class="fbtn" id="ibtnDir" data-pass title="选一个文件夹：txt / md / json / csv / 带提示词元数据的png 全部识别，子文件夹一起扫">选择文件夹</button>
-        <button class="fbtn" id="ibtnPlugin" data-pass title="把本机云景魔改版插件里的提示词预设复制过来（原插件数据不动；其他旧版云景插件只列名字不可搬）">搬运插件</button>
-        <button class="fbtn" id="ibtnRestore" data-pass title="把删除过的提示词整体找回（含内置词条）；库里已有同样内容的不会重复放回">恢复系统提示词</button>
-        <button class="fbtn" id="ibtnCarry" data-pass style="display:none" title="把最近一次从插件搬来的词条整批移出云景库（原有词条不动；插件里的文件从未被改动）">搬回</button>
+        <button class="fbtn" id="ibtnDir" data-pass title="选一个文件夹：txt / md / json / csv / 带提示词元数据的 png 全部识别，子文件夹一起扫">选择文件夹</button>
+        <button class="fbtn" id="ibtnPlugin" data-pass style="display:none" aria-hidden="true"></button>
+        <button class="fbtn" id="ibtnRestore" data-pass title="找回已删除的词条并补齐内置基础词条（已有同内容不会重复）">恢复内置基础词条</button>
+        <button class="fbtn" id="ibtnCarry" data-pass style="display:none" aria-hidden="true"></button>
         <span id="isrcLab"></span>
       </div>
-      <div id="ilist"><div id="iempty">选一个文件夹，或搬运魔改版插件里的提示词<br><span style="font-size:10px;opacity:0.75">按文件名自动分组，亮边的是没把握的，导入前可手改</span></div></div>
+      <div id="ilist"><div id="iempty">选择一个本地文件夹（支持 txt / md / json / csv / 带提示词元数据的 png）<br><span style="font-size:10px;opacity:0.75">按文件名自动分组，高亮项可手动微调后再导入</span></div></div>
       <div id="ifoot">
         <button class="fbtn icon" id="ibtnAll" data-pass title="全选 / 全不选"></button>
         <span id="ifootCnt"></span>
@@ -762,7 +792,10 @@
       const el = document.createElement('div');
       el.className = 'gtile' + (curGroup === grp.id ? ' cur' : '') + (delMode ? ' del' : '');
       el.setAttribute('data-pass', '');   // 锁定模式热区
-      el.innerHTML = groupIcon(grp);
+      const icoBox = document.createElement('span');
+      icoBox.className = 'gtile-ico';
+      icoBox.innerHTML = groupIcon(grp);
+      el.appendChild(icoBox);
       const lab = document.createElement('span');
       lab.className = 'glab';
       lab.textContent = grp.name || '';
@@ -781,8 +814,7 @@
       }
       const mc = (unified.localMerged.get(grp.id) || []).length;
       el.title = (grp.name || '') + (cnt[grp.id] ? '（' + cnt[grp.id] + '条' + (mc ? ' · 含云端' + mc + '条' : '') + '）' : '（空）')
-        + (delMode ? ' · 点击删除该分组' : ' · 点击翻牌进入 · 右键改名/换图标');
-      // 纯图标（盲人模式）：名字只在悬停提示里；点logo=翻牌进组；删除模式下点logo=删组
+        + (delMode ? ' · 点击删除该分组' : ' · 点击进入 · 右键改名/换图标');
       el.addEventListener('click', () => {
         if (delMode) { removeGroup(grp); return; }
         curGroup = grp.id; selId = null;
@@ -792,35 +824,12 @@
       g.appendChild(el);
     });
 
-    // ＋新建分组 / －删除模式开关 / 批量导入（纯图标操作钮）
-    const mkLab = (t) => { const s = document.createElement('span'); s.className = 'glab'; s.textContent = t; return s; };
-    const add = document.createElement('div');
-    add.className = 'gtile op';
-    add.setAttribute('data-pass', '');
-    add.innerHTML = I_PLUS;
-    add.appendChild(mkLab('加分组'));
-    add.title = '新建分组';
-    add.addEventListener('click', () => { delMode = false; editGroup(null); });
-    g.appendChild(add);
-
-    const minus = document.createElement('div');
-    minus.className = 'gtile op' + (delMode ? ' on' : '');
-    minus.setAttribute('data-pass', '');
-    minus.innerHTML = I_MINUS;
-    minus.appendChild(mkLab('减分组'));
-    minus.title = delMode ? '退出删除模式' : '删除分组（点亮后点要删的logo，词条并入「其他」不丢）';
-    minus.addEventListener('click', () => { delMode = !delMode; renderGroups(); });
-    g.appendChild(minus);
-
-    const imp = document.createElement('div');
-    imp.className = 'gtile op';
-    imp.setAttribute('data-pass', '');
-    imp.setAttribute('data-act', 'import');
-    imp.innerHTML = I_INBOX;
-    imp.appendChild(mkLab('批量导入'));
-    imp.title = '批量导入提示词：选文件夹 / 搬运云景魔改版插件（自动分组，导入前可手改）';
-    imp.addEventListener('click', () => { delMode = false; openImport(); });
-    g.appendChild(imp);
+    // 同步顶部解耦工具栏按钮状态
+    const gtbDel = $('gtbDel');
+    if (gtbDel) {
+      gtbDel.classList.toggle('on', !!delMode);
+      gtbDel.textContent = delMode ? '完成删除' : '删分组';
+    }
 
     // 云端扩展分类与合集（与本地完全一致的 4 列卡片样式）
     if (unified.cloudTiles.length) {
@@ -834,7 +843,10 @@
         const el = document.createElement('div');
         el.className = 'gtile' + (curGroup === tile.id ? ' cur' : '') + (delMode ? ' cdim' : '');
         el.setAttribute('data-pass', '');
-        el.innerHTML = cloudIconFor(tile);
+        const icoBox = document.createElement('span');
+        icoBox.className = 'gtile-ico';
+        icoBox.innerHTML = cloudIconFor(tile);
+        el.appendChild(icoBox);
         const dot = document.createElement('span');
         dot.className = 'gcloud' + (tile.isPrivate ? ' priv' : '');
         el.appendChild(dot);
@@ -1305,17 +1317,13 @@
   $('ibtnBack').innerHTML = I_BACK;
   $('ibtnAll').innerHTML = I_CHECKALL;
   $('ibtnDir').innerHTML = I_FOLDER + '<span>选择文件夹</span>';
-  $('ibtnPlugin').innerHTML = I_PLUG + '<span>搬运插件</span>';
-  $('ibtnRestore').innerHTML = I_RESTORE + '<span>恢复系统提示词</span>';
-  // 搬回键：库里存在"最近从插件搬来的一批"才现身（重启后也在）；点击=整批移出云景库，
-  // 库里原有词条/搬运时因重复没入库的对象都不带批次标记，天然不动；插件侧文件从未被碰过
+  if ($('ibtnPlugin')) $('ibtnPlugin').style.display = 'none';
+  $('ibtnRestore').innerHTML = I_RESTORE + '<span>恢复内置基础词条</span>';
+  if ($('gtbAdd')) $('gtbAdd').addEventListener('click', () => { delMode = false; editGroup(null); });
+  if ($('gtbDel')) $('gtbDel').addEventListener('click', () => { delMode = !delMode; renderGroups(); });
+  if ($('gtbImp')) $('gtbImp').addEventListener('click', () => { delMode = false; openImport(); });
   async function syncCarryBack() {
-    try {
-      const st = await window.yunjing.plibCarryStatus();
-      const btn = $('ibtnCarry');
-      btn.style.display = st && st.batch ? '' : 'none';
-      if (st && st.batch) btn.textContent = '搬回 ' + st.count + ' 条';
-    } catch (e) {}
+    if ($('ibtnCarry')) $('ibtnCarry').style.display = 'none';
   }
   $('ibtnCarry').addEventListener('click', async () => {
     const r = await window.yunjing.plibCarryBack();

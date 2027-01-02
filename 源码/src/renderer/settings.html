@@ -261,7 +261,7 @@
 <div id="card" class="lg">
   <div id="head">
     <span class="title"><span id="setIco"></span>云景配置后台</span>
-    <span class="ver" id="hdrVer">v2.0.1</span>
+    <span class="ver" id="hdrVer">v2.1.0</span>
     <div class="sp"></div>
   </div>
 
@@ -425,6 +425,8 @@
           <div class="label">底板与字号</div>
           <div class="row"><span class="sub-slider-lab">背景不透明</span><input type="range" id="tint" min="0" max="100" step="1" data-pass /><span class="val" id="tintVal">32%</span></div>
           <div class="row"><span class="sub-slider-lab">界面字号</span><input type="range" id="fontScale" min="85" max="125" step="5" data-pass /><span class="val" id="fontScaleVal">100%</span></div>
+          <div class="row"><span class="sub-slider-lab">卡片圆角</span><input type="range" id="cardRadius" min="6" max="28" step="1" data-pass /><span class="val" id="cardRadiusVal">20px</span></div>
+          <div class="row"><span class="sub-slider-lab">边缘微光</span><input type="range" id="borderGlow" min="0" max="100" step="5" data-pass /><span class="val" id="borderGlowVal">55%</span></div>
           <div class="row">
             <button class="btn" id="btnBgPick" type="button" style="flex:1" data-pass>选择背景图片 / 视频</button>
             <button class="btn" id="btnBgClear" type="button" data-pass>清除背景</button>
@@ -437,18 +439,24 @@
           <div class="label">修图模式</div>
           <div id="modeRow">
             <button class="btn" type="button" data-mode="novice" data-pass>新手模式（带标注）</button>
-            <button class="btn" type="button" data-mode="blind" data-pass>盲人模式（纯图标）</button>
+            <button class="btn" type="button" data-mode="blind" data-pass>极简模式（纯图标）</button>
           </div>
         </div>
 
         <div class="sec">
-          <div class="label">悬浮球中键与置顶层级</div>
+          <div class="label">灵动岛、悬浮球与置顶层级<span class="lsub">两者可自由组合，至少保留一个入口</span></div>
+          <div class="swrow"><span class="swlab">开启顶部灵动岛<span class="lsub" style="margin-left:6px">实时生图进度 / 贴图 / 截屏 / 整理</span></span><div class="sw" id="swShowIsland" data-pass></div></div>
+          <div class="swrow"><span class="swlab">显示桌面悬浮球</span><div class="sw" id="swShowBall" data-pass></div></div>
+          <div class="row" style="margin-top:2px">
+            <button class="btn" id="btnResetIsland" type="button" data-pass>灵动岛回顶部居中</button>
+          </div>
+          <div class="label" style="margin-top:6px">悬浮球中键动作</div>
           <div id="ballRow">
             <button class="btn" type="button" data-act="layout" data-pass>切换布局</button>
             <button class="btn" type="button" data-act="gather" data-pass>收纳 / 释放</button>
             <button class="btn" type="button" data-act="hub" data-pass>开关控制台</button>
             <button class="btn" type="button" data-act="pass" data-pass>锁定开关</button>
-            <button class="btn" type="button" data-act="snip" data-pass>框选截屏（参考图 / AI 识图）</button>
+            <button class="btn" type="button" data-act="snip" data-pass>框选截屏</button>
           </div>
           <div class="swrow" style="margin-top:4px"><span class="swlab">卡牌只浮在 PS 之上</span><div class="sw" id="swPsTop" data-pass></div></div>
           <div class="swrow" id="rowPsDlg"><span class="swlab">PS 弹窗 / 浮动面板压在卡牌上</span><div class="sw" id="swPsDlg" data-pass></div></div>
@@ -498,7 +506,7 @@
           <div id="updProg" style="display:none;height:5px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden">
             <i id="updProgFill" style="display:block;height:100%;width:0%;background:var(--accent);transition:width .16s ease"></i>
           </div>
-          <div class="modeDesc" id="updStat">当前版本 v2.0.1 · 官网直链优先（已预留），当前由 GitHub 兜底检查</div>
+          <div class="modeDesc" id="updStat">当前版本 v2.1.0 · 官网直链优先（已预留），当前由 GitHub 兜底检查</div>
           <div id="updWarn" style="display:none;padding:8px 10px;border-radius:9px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.38);font-size:11px;color:#fde68a">
             <div id="updWarnList"></div>
             <div class="row" style="margin-top:6px"><button class="btn" id="btnUpdRecheck" type="button" data-pass>重新检测</button><button class="btn" id="btnUpdWarnClose" type="button" data-pass>知道了</button></div>
@@ -516,6 +524,9 @@
             · <strong>悬浮球</strong>：左键收纳/释放，右键快捷菜单，中键动作可在「外观与悬浮窗」自定义。<br/>
             · <strong>授权许可</strong>：云景 AI 采用 <strong>MIT-NC（非商用）</strong> 许可，仅供个人学习与非商业用途使用。
           </div>
+          <div class="row" style="margin-top:4px">
+            <button class="btn accent" id="btnOpenStatement" type="button" data-pass>打开完整说明窗口 ↗</button>
+          </div>
         </div>
       </div>
     </div>
@@ -526,8 +537,8 @@
   const $ = (id) => document.getElementById(id);
   const I = window.YUNJING_ICONS || {};
   $('setIco').innerHTML = I.settings || '';
-  const DEFAULTS = { tint: 0.32, accent: '#ff7a59', style: 'classic', bgFile: '', bgOpacity: 0.6, fontScale: 100, uiMode: 'novice' };
-  const QUICK_COLORS = ['#ff7a59', '#38bdf8', '#2dd4bf', '#a78bfa', '#f472b6', '#fbbf24'];
+  const DEFAULTS = { tint: 0.32, accent: '#38bdf8', style: 'glacier', cardRadius: 20, borderGlow: 55, showIsland: true, showBall: true, bgFile: '', bgOpacity: 0.6, fontScale: 100, uiMode: 'novice' };
+  const QUICK_COLORS = ['#38bdf8', '#2dd4bf', '#818cf8', '#ff7a59', '#e6b86a', '#f472b6', '#34d399', '#60a5fa', '#fb7185', '#cbd5e1'];
   const BUILTIN_GEN = ['aji', 'grs', 'custom'];
 
   // ---- 侧边分页 ----
@@ -871,6 +882,8 @@
 
   // ================= 4. 外观与悬浮窗 =================
   const THEMES = [
+    { name: '冰川暗房', accent: '#38bdf8', tint: 0.34, style: 'glacier', prev: 'border-radius:10px;background:radial-gradient(circle at 20% 10%,rgba(56,189,248,.45),transparent 58%),linear-gradient(165deg,#182030,#0a0e16);box-shadow:inset 0 0 0 1px rgba(56,189,248,.42)' },
+    { name: '徕卡中灰', accent: '#e6b86a', tint: 0.38, style: 'leica', prev: 'border-radius:8px;background:linear-gradient(180deg,#2c2d31,#1c1d20);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)' },
     { name: '云景经典', accent: '#ff7a59', tint: 0.32, style: 'classic', prev: 'border-radius:10px;background:linear-gradient(165deg,rgba(74,74,88,.95),rgba(18,18,26,.98))' },
     { name: '磨砂灰', accent: '#0a84ff', tint: 0.40, style: 'frost', prev: 'border-radius:10px;background:linear-gradient(170deg,#565a68,#3a3d4a)' },
     { name: '幻彩渐变', accent: '#bf5af2', tint: 0.36, style: 'gradient', prev: 'border-radius:10px;background:linear-gradient(155deg,#8b3fd9,#2a1f3d 52%,#5b2a86)' },
@@ -956,10 +969,14 @@
 
   const syncTint = (a) => { $('tint').value = Math.round(a * 100); $('tintVal').textContent = Math.round(a * 100) + '%'; };
   const syncFont = (v) => { const n = Math.max(85, Math.min(125, Number(v) || 100)); $('fontScale').value = n; $('fontScaleVal').textContent = n + '%'; };
+  const syncRadius = (v) => { const n = Math.max(6, Math.min(28, Number(v) || 20)); $('cardRadius').value = n; $('cardRadiusVal').textContent = n + 'px'; };
+  const syncGlow = (v) => { const n = Math.max(0, Math.min(100, v == null ? 55 : Number(v))); $('borderGlow').value = n; $('borderGlowVal').textContent = n + '%'; };
   const syncBg = () => { $('bgStat').textContent = bgFile ? ('当前：' + bgFile.split(/[\\/]/).pop()) : '未设置背景媒体'; };
   const syncBgOp = (a) => { $('bgOp').value = Math.round(a * 100); $('bgOpVal').textContent = Math.round(a * 100) + '%'; };
   $('tint').addEventListener('input', () => { const a = Number($('tint').value) / 100; syncTint(a); saveUI({ tint: a }); });
   $('fontScale').addEventListener('input', () => { const v = Number($('fontScale').value); syncFont(v); saveUI({ fontScale: v }); });
+  $('cardRadius').addEventListener('input', () => { const v = Number($('cardRadius').value); syncRadius(v); saveUI({ cardRadius: v }); });
+  $('borderGlow').addEventListener('input', () => { const v = Number($('borderGlow').value); syncGlow(v); saveUI({ borderGlow: v }); });
   $('bgOp').addEventListener('input', () => { const a = Number($('bgOp').value) / 100; syncBgOp(a); saveUI({ bgOpacity: a }); });
   $('btnBgPick').addEventListener('click', async () => { const r = await window.yunjing.bgPick(); if (r && r.ok) { bgFile = r.file; syncBg(); saveUI({ bgFile }); } });
   $('btnBgClear').addEventListener('click', () => { bgFile = ''; syncBg(); saveUI({ bgFile: '' }); });
@@ -969,7 +986,27 @@
   const syncBallBtns = (a) => document.querySelectorAll('#ballRow [data-act]').forEach((b) => b.classList.toggle('on', b.dataset.act === a));
   document.querySelectorAll('#ballRow [data-act]').forEach((b) => b.addEventListener('click', () => { syncBallBtns(b.dataset.act); saveUI({ ballMiddle: b.dataset.act }); }));
 
-  let psOnlyTop = true, psDialogTop = true;
+  let psOnlyTop = true, psDialogTop = true, showIsland = true, showBall = true;
+  function syncDock() {
+    $('swShowIsland').classList.toggle('on', showIsland);
+    $('swShowBall').classList.toggle('on', showBall);
+  }
+  $('swShowIsland').addEventListener('click', () => {
+    if (showIsland && !showBall) { showBall = true; }
+    showIsland = !showIsland;
+    syncDock(); saveUI({ showIsland, showBall });
+  });
+  $('swShowBall').addEventListener('click', () => {
+    if (showBall && !showIsland) { showIsland = true; }
+    showBall = !showBall;
+    syncDock(); saveUI({ showIsland, showBall });
+  });
+  $('btnResetIsland').addEventListener('click', () => {
+    if (window.yunjing.islandResetPos) window.yunjing.islandResetPos();
+    const b = $('btnResetIsland');
+    b.textContent = '已回顶部居中 ✓';
+    setTimeout(() => { b.textContent = '灵动岛回顶部居中'; }, 1200);
+  });
   function syncPsTop() { $('swPsTop').classList.toggle('on', psOnlyTop); $('rowPsDlg').classList.toggle('sub-disabled', !psOnlyTop); }
   function syncPsDlg() { $('swPsDlg').classList.toggle('on', psDialogTop); }
   $('swPsTop').addEventListener('click', () => { psOnlyTop = !psOnlyTop; syncPsTop(); saveUI({ psOnlyTop }); });
@@ -977,7 +1014,8 @@
 
   $('btnReset').addEventListener('click', () => {
     curStyle = DEFAULTS.style; syncThemeCur(); applyAccentHex(DEFAULTS.accent, false);
-    syncTint(DEFAULTS.tint); syncFont(DEFAULTS.fontScale); syncModeBtns(DEFAULTS.uiMode);
+    syncTint(DEFAULTS.tint); syncFont(DEFAULTS.fontScale); syncRadius(DEFAULTS.cardRadius); syncGlow(DEFAULTS.borderGlow);
+    syncModeBtns(DEFAULTS.uiMode); showIsland = true; showBall = true; syncDock();
     bgFile = ''; syncBg(); syncBgOp(DEFAULTS.bgOpacity);
     saveUI(DEFAULTS);
     $('btnReset').textContent = '已恢复 ✓';
@@ -1044,7 +1082,7 @@
   });
   function renderUpdState(st) {
     if (!st) return;
-    const cur = st.current || '2.0.1';
+    const cur = st.current || '2.1.0';
     $('hdrVer').textContent = 'v' + cur;
     $('navAbout').classList.toggle('has-dot', !!st.hasUpdate);
     const phase = st.phase || 'idle';
@@ -1074,6 +1112,12 @@
       $('updWarnList').innerHTML = '<strong>请先处理以下任务后再更新：</strong><br/>' + pf.reasons.map((x) => '· ' + String(x).replace(/</g, '&lt;')).join('<br/>');
       $('updWarn').style.display = 'block';
     } else $('updConfirm').style.display = 'block';
+  }
+  if ($('btnOpenStatement')) {
+    $('btnOpenStatement').addEventListener('click', () => {
+      if (window.yunjing.focusCard) window.yunjing.focusCard('statement');
+      else window.yunjing.openCard('statement');
+    });
   }
   $('btnCheckUpd').addEventListener('click', async () => { renderUpdState({ checking: true, phase: 'checking' }); renderUpdState(await window.yunjing.appCheckUpdate()); });
   $('btnDlUpd').addEventListener('click', async () => { const r = await window.yunjing.appDownloadUpdate(); if (r && r.state) renderUpdState(r.state); });
@@ -1123,6 +1167,11 @@
     curStyle = ui.style || DEFAULTS.style; syncThemeCur();
     applyAccentHex(/^#[0-9a-f]{6}$/i.test(ui.accent) ? ui.accent : DEFAULTS.accent, false);
     syncTint(ui.tint); syncFont(Number(ui.fontScale) || 100);
+    syncRadius(ui.cardRadius != null ? ui.cardRadius : DEFAULTS.cardRadius);
+    syncGlow(ui.borderGlow != null ? ui.borderGlow : DEFAULTS.borderGlow);
+    showIsland = ui.showIsland !== false;
+    showBall = ui.showBall !== false;
+    syncDock();
     bgFile = ui.bgFile || ''; syncBg(); syncBgOp(ui.bgOpacity != null ? Number(ui.bgOpacity) : 0.6);
     syncModeBtns(ui.uiMode === 'blind' ? 'blind' : 'novice');
     syncBallBtns(ui.ballMiddle || 'layout');

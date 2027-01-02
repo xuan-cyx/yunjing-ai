@@ -20,14 +20,29 @@
     -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent 100%); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent 100%); }
   #list::-webkit-scrollbar { width: 4px; }
   #list::-webkit-scrollbar-thumb { background: var(--btn-bg-hover); border-radius: 2px; }
-  .grp { grid-column: 1 / -1; font-size: 10.5px; color: var(--text-dim); letter-spacing: 1px; padding: 6px 4px 0; }
-  .tile { position: relative; display: flex; align-items: center; gap: 7px; padding: 9px 9px 9px 10px; min-width: 0; border-radius: 12px; background: var(--inset-bg); border: 1px solid var(--inset-border); cursor: pointer; transition: background 0.15s, border-color 0.15s; }
-  .tile:hover { border-color: var(--accent-border); }
+  .grp {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 7px;
+    font-size: 10.5px; font-weight: 600; color: var(--text-dim); letter-spacing: 0.4px;
+    padding: 8px 2px 2px;
+  }
+  .grp::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0.10), transparent); }
+  .tile {
+    position: relative; display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; min-width: 0; border-radius: 13px;
+    background: rgba(255,255,255,0.042); border: 1px solid rgba(255,255,255,0.075);
+    cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.12s;
+  }
+  .tile:hover { background: rgba(255,255,255,0.08); border-color: var(--accent-border); transform: translateY(-1px); }
   .tile.busy { border-color: var(--accent-text); background: var(--accent-soft); pointer-events: none; }
   .tile.ok { border-color: var(--ok, #30d158); }
   .tile.err { border-color: var(--err); }
-  .tile .ico { flex-shrink: 0; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; color: var(--accent-text); font-size: 12px; }
-  .tile .ico svg { width: 16px; height: 16px; }
+  .tile .ico {
+    flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent-soft); color: var(--accent-text); font-size: 12px;
+  }
+  .tile .ico svg { width: 15px; height: 15px; }
   .tile .name { flex: 1; min-width: 0; font-size: 12px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile .spin { width: 11px; height: 11px; border: 2px solid var(--btn-bg-hover); border-top-color: var(--accent-text); border-radius: 50%; animation: spin 0.8s linear infinite; display: none; flex-shrink: 0; }
   .tile.busy .spin { display: block; }

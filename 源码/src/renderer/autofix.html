@@ -16,33 +16,39 @@
   #body::-webkit-scrollbar { width: 5px; }
   #body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 3px; }
 
-  .lbl { font-size: 11px; color: #fff; opacity: 0.82; letter-spacing: 1px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lbl {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.82); letter-spacing: 0.3px;
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   .row { display: flex; align-items: center; gap: 7px; }
   select, input[type="text"] {
-    height: 28px; padding: 0 8px; border-radius: 9px;
-    border: 1px solid var(--inset-border); background: var(--inset-bg); color: var(--text);
+    height: 28px; padding: 0 9px; border-radius: 9px;
+    border: 1px solid rgba(255,255,255,0.10); background: rgba(0,0,0,0.24); color: var(--text);
     font-size: 11px; outline: none; min-width: 0;
   }
   select option { background: #222; }
   .dirRow { display: flex; align-items: center; gap: 7px; }
   .dirPath {
     flex: 1; min-width: 0; height: 28px; line-height: 28px; padding: 0 9px;
-    border-radius: 9px; background: var(--inset-bg); border: 1px solid var(--inset-border);
+    border-radius: 9px; background: rgba(0,0,0,0.24); border: 1px solid rgba(255,255,255,0.09);
     font-size: 10.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .mbtn {
-    height: 28px; padding: 0 11px; border: none; border-radius: 9px;
-    background: var(--btn-bg); color: var(--text); font-size: 11px; cursor: pointer; flex: none; white-space: nowrap;
+    height: 28px; padding: 0 11px; border: 1px solid rgba(255,255,255,0.09); border-radius: 9px;
+    background: var(--btn-bg); color: var(--text); font-size: 11px; font-weight: 500; cursor: pointer; flex: none; white-space: nowrap;
   }
-  .mbtn:hover { background: var(--btn-bg-hover); }
+  .mbtn:hover { background: var(--btn-bg-hover); border-color: rgba(255,255,255,0.18); }
   .mbtn.accent { background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border); }
 
   /* 工序行 */
   .step {
-    border: 1px solid var(--inset-border); border-radius: 12px;
-    background: var(--inset-bg); padding: 8px 9px; display: flex; flex-direction: column; gap: 7px;
-    cursor: grab;   /* 长按1秒进入编辑模式(iOS抖动)后可拖拽排序 */
+    border: 1px solid rgba(255,255,255,0.085); border-radius: 13px;
+    background: rgba(255,255,255,0.04); padding: 9px 10px; display: flex; flex-direction: column; gap: 7px;
+    cursor: grab;
+    transition: border-color .15s, background .15s;
   }
+  .step:hover { border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.055); }
   /* iOS风格编辑模式：长按蓄力微缩 → 全体抖动(相位错开) → 拖拽行放大浮起 */
   .step.holding { transform: scale(0.975); transition: transform 0.35s ease; }
   @keyframes stepJig {
@@ -60,7 +66,12 @@
     position: relative; z-index: 5;
   }
   .step .top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .step .no { font-size: 12px; font-weight: 700; color: var(--accent-text); flex: none; width: 18px; }
+  .step .no {
+    width: 20px; height: 20px; border-radius: 50%; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--accent-soft); border: 1px solid var(--accent-border);
+    font-size: 10.5px; font-weight: 700; color: var(--accent-text);
+  }
   .step select.part { width: 82px; flex: none; }
   .step select.prov { width: 96px; flex: none; }
   /* 工序移动反馈：换位后目标行闪一下，肉眼可见"动了" */
@@ -91,11 +102,12 @@
   #estimate { font-size: 10.5px; color: var(--text-dim); }
   #progress { font-size: 11px; color: var(--accent-text); min-height: 15px; }
   #btnRun {
-    height: 34px; border: 1px solid var(--accent-border); border-radius: 11px;
-    background: var(--accent-soft); color: var(--accent-text);
-    font-size: 12.5px; font-weight: 700; cursor: pointer; flex: 1;
+    height: 36px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 76%, #141824));
+    color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; flex: 1;
+    box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--accent) 55%, transparent);
   }
-  #btnRun:hover { filter: brightness(1.2); }
+  #btnRun:hover { filter: brightness(1.08); }
   #btnRun:disabled { opacity: 0.45; cursor: default; }
   #btnStop { display: none; }
   body.running #btnStop { display: block; }
